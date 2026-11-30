@@ -9975,6 +9975,37 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                 <button id="btn-clear-heatmap"class="btn"style="margin-top: 10px;">Limpiar Rastro del Terreno</button>
             </section>
 
+            <!-- Sección: Analítica de Deposición y Balance de Masa (Sin emojis) -->
+            <section class="panel-section" id="deposition-analytics-panel">
+                <div class="section-title">
+                    <span>Analítica de Deposición</span>
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Modo de deposición:</div>
+                <select id="select-deposition-mode" class="select-version" style="margin-bottom: 8px;">
+                    <option value="packets" selected>Paquetes de Masa (Físico)</option>
+                    <option value="legacy_strip">Franja Clásica (Referencia)</option>
+                </select>
+                <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Paleta del mapa:</div>
+                <select id="select-heatmap-palette" class="select-version" style="margin-bottom: 8px;">
+                    <option value="water" selected>Agua / Trazador</option>
+                    <option value="uniformity">Uniformidad (Sub / Opt / Sobre)</option>
+                </select>
+                <div id="analytics-metrics-box" style="font-size: 10.5px; line-height: 1.45; background: rgba(15, 23, 42, 0.04); border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 8px; margin-bottom: 8px; font-family: var(--font-mono);">
+                    <div>Dosis Media/Máx/Mín: <b id="an-dose-mmm">0.0 / 0.0 / 0.0 L/ha</b></div>
+                    <div>Uniformidad CV / CU: <b id="an-cv-cu">0.0% / 100.0%</b></div>
+                    <div>Sub / Opt / Sobre: <b id="an-zones">0% / 0% / 0%</b></div>
+                    <div style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed #cbd5e1;">
+                        Emitida: <b id="an-bal-emit">0.000</b> kg | Aire: <b id="an-bal-air">0.000</b> kg
+                    </div>
+                    <div>Suelo: <b id="an-bal-dep">0.000</b> kg | Evap: <b id="an-bal-evap">0.000</b> kg</div>
+                    <div>Fuera: <b id="an-bal-out">0.000</b> kg | Err: <b id="an-bal-err">0.00%</b></div>
+                    <div style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed #cbd5e1;">
+                        Maniobra Bat: <b id="an-batt-maneuver">+0.0%</b> | Fís: <b id="an-perf-ms">0.0 ms</b>
+                    </div>
+                </div>
+                <button type="button" id="btn-refresh-analytics" class="btn">Actualizar Analítica</button>
+            </section>
+
             <!-- Sección: Perfil de Controles y Versión -->
             <section class="panel-section">
                 <div class="section-title">
@@ -12685,6 +12716,9 @@ const CONFIG = {
         dyeDose: 2.0,           // Dosis de colorante morado en L/ha (ajustable de 1.0 a 4.0 L/ha)
         waterColorEnabled: true, // Tinte azul del agua (true = azul/turquesa demostración, false = solo oscurecimiento húmedo realista)
         maxManualSpeed: 13.8,   // Velocidad máxima manual garantizada (13.8 m/s • 49.7 km/h)
+        depositionMode: 'packets', // 'packets' (paquetes agregados acoplados al aire) | 'legacy_strip' (franja clásica reversible)
+        heatmapPalette: 'water', // 'water' (agua/trazador) | 'uniformity' (subdosificación / óptimo / sobredosificación)
+        packetWindowSec: 0.05,  // Ventana de agrupación numérica de paquetes de masa (segundos)
         
         // Boquillas centrífugas situadas bajo los 4 motores
         nozzles: [
@@ -12802,6 +12836,15 @@ const CONFIG = {
         durationSeconds: 300.0, // 5 minutos de autonomía de vuelo continuo (300 segundos)
         lowThreshold: 30.0,     // 30% advertencia de batería baja
         criticalThreshold: 20.0, // 20% retorno automático al helipuerto (RTH)
+        // Ajuste incremental acotado por maniobras exigentes (cabeceos, aceleraciones y frenados bruscos)
+        maneuverAccelDeadzoneMs2: 1.6,   // m/s^2: operación suave por debajo no penaliza
+        maneuverAccelSpanMs2: 4.5,       // m/s^2 sobre zona muerta para esfuerzo completo
+        maneuverTiltDeadzoneRad: 0.16,   // rad (~9.2 deg): actitud normal sin penalización
+        maneuverTiltSpanRad: 0.22,       // rad adicionales hasta cabeceo máximo
+        maneuverRateDeadzoneRadS: 0.55,  // rad/s: variaciones suaves ignoradas
+        maneuverRateSpanRadS: 2.0,       // rad/s de tasa de actitud exigente
+        maneuverSmoothingTauS: 0.65,     // s: constante temporal de suavizado exponencial
+        maneuverMaxPenaltyFraction: 0.12 // máx +12% incremental acotado (no incluye luces ni aspersión)
     }
 };
 
@@ -13462,6 +13505,12 @@ class HeatmapSystem {
         // Cola de paquetes de aspersión con retardo físico de caída hacia el suelo
         this.fallingSprayQueue = [];
         this.nozzleLastImpactPos = [null, null, null, null];
+        this._scratchColor = { r: 0, g: 0, b: 0, a: 0 };
+        this._kernelMaxCells = 65536;
+        this._kernelIdx = new Int32Array(this._kernelMaxCells);
+        this._kernelW = new Float32Array(this._kernelMaxCells);
+        this._kernelGx = new Int16Array(this._kernelMaxCells);
+        this._kernelGy = new Int16Array(this._kernelMaxCells);
     }
 
     /**
@@ -13492,6 +13541,9 @@ class HeatmapSystem {
         this.dirtyMaxX = -1;
         this.dirtyMaxY = -1;
         this.dirty = true;
+        if (typeof window !== 'undefined' && window.app && window.app.orchestrator && typeof window.app.orchestrator.resetMassState === 'function') {
+            window.app.orchestrator.resetMassState();
+        }
     }
 
     clear() {
@@ -13518,7 +13570,42 @@ class HeatmapSystem {
         };
     }
 
-    _computePixelColor(dose, isDye, concFactor) {
+    _computeUniformityPixelColor(dose, targetDose, out) {
+        const tgt = Math.max(1.0, targetDose || this.REF_FULL_OPACITY_DOSE_L_HA || 70.0);
+        const ratio = dose / tgt;
+        const dst = out || { r: 0, g: 0, b: 0, a: 0 };
+        const alpha = Math.min(255, Math.max(45, Math.round(Math.min(1.0, ratio / 0.85) * 235)));
+        if (ratio < 0.80) {
+            // Subdosificación (< 80% de dosis objetivo): rojo a ámbar
+            const t = Math.max(0.0, Math.min(1.0, ratio / 0.80));
+            dst.r = Math.round(239 + (245 - 239) * t);
+            dst.g = Math.round(68 + (158 - 68) * t);
+            dst.b = Math.round(68 + (11 - 68) * t);
+            dst.a = alpha;
+        } else if (ratio <= 1.20) {
+            // Rango óptimo (80% - 120%): verde/esmeralda
+            const t = (ratio - 0.80) / 0.40;
+            dst.r = Math.round(34 + (16 - 34) * t);
+            dst.g = Math.round(197 + (185 - 197) * t);
+            dst.b = Math.round(94 + (129 - 94) * t);
+            dst.a = Math.min(255, Math.max(150, alpha));
+        } else {
+            // Sobredosificación (> 120%): violeta a magenta
+            const t = Math.max(0.0, Math.min(1.0, (ratio - 1.20) / 0.80));
+            dst.r = Math.round(147 + (217 - 147) * t);
+            dst.g = Math.round(51 + (70 - 51) * t);
+            dst.b = Math.round(234 + (239 - 234) * t);
+            dst.a = 245;
+        }
+        return dst;
+    }
+
+    _computePixelColor(dose, isDye, concFactor, out) {
+        const dst = out || { r: 0, g: 0, b: 0, a: 0 };
+        const palette = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.heatmapPalette) || 'water';
+        if (palette === 'uniformity') {
+            return this._computeUniformityPixelColor(dose, this.REF_FULL_OPACITY_DOSE_L_HA, dst);
+        }
         const opacity = Math.min(1.0, dose / this.REF_FULL_OPACITY_DOSE_L_HA);
         const alpha = Math.min(255, Math.round(opacity * 255));
 
@@ -13526,18 +13613,18 @@ class HeatmapSystem {
             // Trazador morado agrícola:
             // - Baja concentración (1 L/ha en 70 L/ha -> concFactor ~0.15): lila / lavanda translúcido acuoso
             // - Alta concentración (4 L/ha en 40 L/ha -> concFactor ~1.0): púrpura / morado real intenso y saturado
-            const r = Math.round(140 + 55 * (1.0 - concFactor * 0.5) + 30 * opacity);
-            const g = Math.round(Math.max(12, (160 - 145 * concFactor) * (1.0 - 0.3 * opacity)));
-            const b = Math.round(200 + 55 * opacity);
-            return { r, g, b, a: alpha };
+            dst.r = Math.round(140 + 55 * (1.0 - concFactor * 0.5) + 30 * opacity);
+            dst.g = Math.round(Math.max(12, (160 - 145 * concFactor) * (1.0 - 0.3 * opacity)));
+            dst.b = Math.round(200 + 55 * opacity);
+            dst.a = alpha;
+            return dst;
         } else {
             // Agua pura: color turquesa más claro y luminoso #34eee2 / rgb(52, 238, 226)
-            return {
-                r: Math.round(52 * (0.85 + 0.15 * opacity)),
-                g: Math.round(238 * (0.85 + 0.15 * opacity)),
-                b: Math.round(226 * (0.85 + 0.15 * opacity)),
-                a: alpha
-            };
+            dst.r = Math.round(52 * (0.85 + 0.15 * opacity));
+            dst.g = Math.round(238 * (0.85 + 0.15 * opacity));
+            dst.b = Math.round(226 * (0.85 + 0.15 * opacity));
+            dst.a = alpha;
+            return dst;
         }
     }
 
@@ -14137,6 +14224,231 @@ class HeatmapSystem {
     }
 
     /**
+     * Deposita un paquete numérico agregado de masa en la malla de deposición
+     * usando un kernel espacial gaussiano truncado exactamente normalizado (suma de pesos = 1).
+     * Unidades de entrada: packet.massKg [kg] (= litros de caldo acuoso), packet.pos [m], packet.sigmaM [m].
+     */
+    depositMassPacket(packet) {
+        if (!packet || packet.massKg <= 1e-12 || !this.doseGrid || !this.imageData) {
+            return { depositedKg: 0.0, outOfDomainKg: (packet && packet.massKg > 0) ? packet.massKg : 0.0 };
+        }
+
+        const resX = this.resX;
+        const resY = this.resY;
+        const halfW = this.fieldWidth * 0.5;
+        const halfL = this.fieldLength * 0.5;
+        const meterPerPixX = this.fieldWidth / resX;
+        const meterPerPixZ = this.fieldLength / resY;
+        const invMeterPerPixX = resX / this.fieldWidth;
+        const invMeterPerPixZ = resY / this.fieldLength;
+        const pixelAreaM2 = meterPerPixX * meterPerPixZ;
+        const invPixAreaHa = 10000.0 / pixelAreaM2;
+
+        const px = packet.pos.x;
+        const pz = packet.pos.z;
+        const sigma = Math.max(0.28, packet.sigmaM || 0.55);
+        const R = Math.min(3.5, Math.max(0.70, 2.25 * sigma));
+        const R2 = R * R;
+        const invR2 = 1.0 / R2;
+        const invTwoSig2 = 0.5 / (sigma * sigma);
+
+        // Soporte discreto sin recortar borde para contabilizar exactamente masa fuera de dominio
+        const gy0 = Math.floor((pz - R + halfL) * invMeterPerPixZ);
+        const gy1 = Math.ceil((pz + R + halfL) * invMeterPerPixZ);
+        const gx0Global = Math.floor((px - R + halfW) * invMeterPerPixX);
+        const gx1Global = Math.ceil((px + R + halfW) * invMeterPerPixX);
+
+        // Paso adaptativo del soporte si algún radio excepcional superara el buffer preasignado
+        const estCells = Math.max(1, (gx1Global - gx0Global + 1) * (gy1 - gy0 + 1));
+        if (estCells > this._kernelMaxCells) {
+            this._kernelMaxCells = estCells + 4096;
+            this._kernelIdx = new Int32Array(this._kernelMaxCells);
+            this._kernelW = new Float32Array(this._kernelMaxCells);
+            this._kernelGx = new Int16Array(this._kernelMaxCells);
+            this._kernelGy = new Int16Array(this._kernelMaxCells);
+        }
+
+        let totalWeight = 0.0;
+        let inDomainWeight = 0.0;
+        let count = 0;
+
+        for (let gy = gy0; gy <= gy1; gy++) {
+            const wz = (gy + 0.5) * meterPerPixZ - halfL;
+            const dz = wz - pz;
+            const dz2 = dz * dz;
+            if (dz2 >= R2) continue;
+
+            const spanX = Math.sqrt(R2 - dz2);
+            const gxA = Math.floor((px - spanX + halfW) * invMeterPerPixX);
+            const gxB = Math.ceil((px + spanX + halfW) * invMeterPerPixX);
+            const inRowY = (gy >= 0 && gy < resY);
+            const rowBase = gy * resX;
+
+            for (let gx = gxA; gx <= gxB; gx++) {
+                const wx = (gx + 0.5) * meterPerPixX - halfW;
+                const dx = wx - px;
+                const rSq = dx * dx + dz2;
+                if (rSq >= R2) continue;
+
+                const w = Math.exp(-rSq * invTwoSig2) * (1.0 - rSq * invR2);
+                if (w <= 1e-7) continue;
+
+                totalWeight += w;
+                if (inRowY && gx >= 0 && gx < resX) {
+                    inDomainWeight += w;
+                    this._kernelIdx[count] = rowBase + gx;
+                    this._kernelW[count] = w;
+                    this._kernelGx[count] = gx;
+                    this._kernelGy[count] = gy;
+                    count++;
+                }
+            }
+        }
+
+        if (totalWeight <= 1e-12) {
+            return { depositedKg: 0.0, outOfDomainKg: packet.massKg };
+        }
+
+        const massPerWeight = packet.massKg / totalWeight;
+        const depositedKg = massPerWeight * inDomainWeight;
+        const outOfDomainKg = Math.max(0.0, packet.massKg - depositedKg);
+
+        if (packet.targetDoseLHa && packet.targetDoseLHa > 0) {
+            this.REF_FULL_OPACITY_DOSE_L_HA = packet.targetDoseLHa;
+        }
+
+        const isDye = !!(typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.dyeEnabled);
+        const dyeDose = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.dyeDose) ? CONFIG.spray.dyeDose : 2.0;
+        const targetDose = packet.targetDoseLHa || ((typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.targetDose) ? CONFIG.spray.targetDose : 70.0);
+        const conc = Math.min(1.0, dyeDose / Math.max(5.0, targetDose));
+        const concFactor = Math.min(1.0, Math.max(0.12, conc / 0.10));
+        const isSpreader = !!packet.isSpreader;
+
+        let pMinX = resX, pMinY = resY, pMaxX = -1, pMaxY = -1;
+        const imgData = this.imageData.data;
+        const scratch = this._scratchColor;
+
+        for (let k = 0; k < count; k++) {
+            const idx = this._kernelIdx[k];
+            const cellMassKg = this._kernelW[k] * massPerWeight;
+            const addedDose = cellMassKg * invPixAreaHa;
+            const newDose = this.doseGrid[idx] + addedDose;
+            this.doseGrid[idx] = newDose;
+
+            const gx = this._kernelGx[k];
+            const gy = this._kernelGy[k];
+            const col = isSpreader
+                ? this._computeUreaPixelColor(newDose, gx, gy)
+                : this._computePixelColor(newDose, isDye, concFactor, scratch);
+
+            const pIdx = idx * 4;
+            imgData[pIdx + 0] = col.r;
+            imgData[pIdx + 1] = col.g;
+            imgData[pIdx + 2] = col.b;
+            imgData[pIdx + 3] = col.a;
+
+            if (gx < pMinX) pMinX = gx;
+            if (gx > pMaxX) pMaxX = gx;
+            if (gy < pMinY) pMinY = gy;
+            if (gy > pMaxY) pMaxY = gy;
+        }
+
+        if (count > 0 && pMaxX >= pMinX && pMaxY >= pMinY) {
+            this.dirty = true;
+            if (pMinX < this.dirtyMinX) this.dirtyMinX = pMinX;
+            if (pMinY < this.dirtyMinY) this.dirtyMinY = pMinY;
+            if (pMaxX > this.dirtyMaxX) this.dirtyMaxX = pMaxX;
+            if (pMaxY > this.dirtyMaxY) this.dirtyMaxY = pMaxY;
+        }
+
+        this.totalLitersDeposited += depositedKg;
+        this.impactCount++;
+        this._updateAgronomicCoverageFromPacket(packet, depositedKg, R);
+
+        return { depositedKg: depositedKg, outOfDomainKg: outOfDomainKg };
+    }
+
+    /**
+     * Actualiza la cobertura agronómica de las 80 hileras a partir de un paquete depositado.
+     */
+    _updateAgronomicCoverageFromPacket(packet, depositedKg, radiusM) {
+        if (!packet || depositedKg <= 1e-12) return;
+        const px = packet.pos.x;
+        const pz = packet.pos.z;
+        const rFoot = Math.max(0.75, radiusM || 1.2);
+        if (Math.abs(pz) + rFoot < 7.50) return;
+
+        const minX = Math.max(-50.0, px - rFoot);
+        const maxX = Math.min(50.0, px + rFoot);
+        if (minX >= maxX) return;
+
+        const cMin = Math.max(0, Math.floor((minX + 50.0) / 0.50));
+        const cMax = Math.min(this.SEGMENTS_PER_ROW - 1, Math.floor((maxX + 50.0) / 0.50));
+        const MIN_DOSE_100_PCT = this.MIN_COVERAGE_DOSE_L_HA || 10.0;
+        const rSqMax = rFoot * rFoot;
+
+        // Primero calcular peso normalizado sobre las celdas alcanzadas para repartir la dosis real
+        let weightSum = 0.0;
+        for (let r = 0; r < this.NUM_ROWS; r++) {
+            const dz = this.rowZCenters[r] - pz;
+            if (Math.abs(dz) > rFoot) continue;
+            const dz2 = dz * dz;
+            for (let c = cMin; c <= cMax; c++) {
+                const dx = (-50.0 + (c + 0.5) * 0.50) - px;
+                const d2 = dx * dx + dz2;
+                if (d2 <= rSqMax) {
+                    weightSum += Math.max(0.05, 1.0 - d2 / rSqMax);
+                }
+            }
+        }
+        if (weightSum <= 1e-9) return;
+
+        const invWeightSum = 1.0 / weightSum;
+        let deltaNorthM2 = 0.0;
+        let deltaSouthM2 = 0.0;
+
+        for (let r = 0; r < this.NUM_ROWS; r++) {
+            const dz = this.rowZCenters[r] - pz;
+            if (Math.abs(dz) > rFoot) continue;
+            const dz2 = dz * dz;
+            const isNorth = (r >= 40);
+            const baseIdx = r * this.SEGMENTS_PER_ROW;
+
+            for (let c = cMin; c <= cMax; c++) {
+                const dx = (-50.0 + (c + 0.5) * 0.50) - px;
+                const d2 = dx * dx + dz2;
+                if (d2 > rSqMax) continue;
+
+                const w = Math.max(0.05, 1.0 - d2 / rSqMax);
+                const cellMassKg = depositedKg * (w * invWeightSum);
+                const cellDoseLHa = (cellMassKg / this.CELL_AREA_M2) * 10000.0;
+
+                const idx = baseIdx + c;
+                const curDose = this.cellDose[idx] || 0.0;
+                const newDose = curDose + cellDoseLHa;
+                this.cellDose[idx] = newDose;
+
+                const oldCov = Math.min(1.0, curDose / MIN_DOSE_100_PCT);
+                const newCov = Math.min(1.0, newDose / MIN_DOSE_100_PCT);
+                const deltaCov = newCov - oldCov;
+                if (deltaCov > 0) {
+                    this.cellCoverage[idx] = newCov;
+                    if (isNorth) deltaNorthM2 += deltaCov * this.CELL_AREA_M2;
+                    else deltaSouthM2 += deltaCov * this.CELL_AREA_M2;
+                }
+            }
+        }
+
+        if (deltaNorthM2 > 0) {
+            this.northCoveredM2 = Math.min(this.CROP_SECTION_NORTH_M2, this.northCoveredM2 + deltaNorthM2);
+        }
+        if (deltaSouthM2 > 0) {
+            this.southCoveredM2 = Math.min(this.CROP_SECTION_SOUTH_M2, this.southCoveredM2 + deltaSouthM2);
+        }
+        this.coveredAreaM2 = Math.min(this.CROP_TOTAL_M2, this.northCoveredM2 + this.southCoveredM2);
+    }
+
+    /**
      * Actualiza la cobertura agronómica de las 80 hileras de cultivo al depositarse el paquete
      */
     _updateAgronomicCoverage(parcel) {
@@ -14273,6 +14585,795 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = HeatmapSystem;
 }
 
+    </script>
+    <script>
+/**
+ * physics_orchestrator.js - Orquestador Modular y Transporte por Paquetes Agregados de Masa
+ * Convenciones unicas (SI / Three.js diestro):
+ *   +X = Este, +Y = Arriba, +Z = Norte
+ *   Direccion de viento (deg): 0 = hacia +Z (Norte), 90 = hacia +X (Este),
+ *                              180 = hacia -Z (Sur), 270 = hacia -X (Oeste)
+ *   Masa liquida: 1 kg = 1 L (rho_w = 1000 kg/m^3). Dosis = (masaKg / areaM2) * 10000 [L/ha].
+ */
+
+class DeterministicPRNG {
+    constructor(seed = null) {
+        this._seeded = (seed !== null && seed !== undefined);
+        this._state = this._seeded ? (seed >>> 0) : 0;
+    }
+
+    setSeed(seed) {
+        if (seed === null || seed === undefined) {
+            this._seeded = false;
+            return;
+        }
+        this._seeded = true;
+        this._state = (seed >>> 0) || 1;
+    }
+
+    next() {
+        if (!this._seeded) return Math.random();
+        let t = (this._state += 0x6D2B79F5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296.0;
+    }
+}
+
+/**
+ * Etapa 2: Fuente unica de verdad de viento y campo aerodinamico local.
+ * Evita duplicacion entre viento ambiental, DownwashSystem y SpraySystem.
+ */
+class AirflowField {
+    constructor() {
+        this._scratchWind = { x: 0.0, y: 0.0, z: 0.0 };
+    }
+
+    /**
+     * Convierte viento en grados a vector horizontal SI [m/s].
+     * Siempre convierte deg -> rad = deg * (Math.PI / 180.0).
+     */
+    getWindVector(windConfig, outVec) {
+        const dst = outVec || this._scratchWind;
+        const cfg = windConfig || (typeof CONFIG !== 'undefined' ? CONFIG.wind : null);
+        if (!cfg) {
+            dst.x = 0.0;
+            dst.y = 0.0;
+            dst.z = 0.0;
+            return dst;
+        }
+        const speed = (cfg.randomizeSpeed && cfg.currentSpeed !== undefined)
+            ? (cfg.currentSpeed || 0.0)
+            : (cfg.speed || 0.0);
+        const dirDeg = (cfg.randomizeSpeed && cfg.currentDirection !== undefined)
+            ? (cfg.currentDirection !== undefined ? cfg.currentDirection : 0.0)
+            : (cfg.direction !== undefined ? cfg.direction : 0.0);
+        const dirRad = dirDeg * (Math.PI / 180.0);
+        dst.x = speed * Math.sin(dirRad);
+        dst.y = 0.0;
+        dst.z = speed * Math.cos(dirRad);
+        return dst;
+    }
+
+    /**
+     * Evalua velocidad local del aire (m/s) en pos = { x, y, z } sin aplicar viento dos veces.
+     */
+    sampleAirVelocity(pos, droneState, vmdUm, swathWidthM, downwashSystem, outVel) {
+        const vel = outVel || { x: 0.0, y: 0.0, z: 0.0 };
+
+        if (downwashSystem && downwashSystem.enabled && typeof downwashSystem.getAirVelocityAt === 'function') {
+            downwashSystem.getAirVelocityAt(pos, vel);
+            return vel;
+        }
+
+        const cfgWind = (typeof CONFIG !== 'undefined' && CONFIG.wind) ? CONFIG.wind : null;
+        this.getWindVector(cfgWind, vel);
+
+        // Columna descendente coherente bajo el dron (solo componente vertical si downwashSystem esta inactivo)
+        if (droneState && droneState.position) {
+            const dx = pos.x - droneState.position.x;
+            const dz = pos.z - droneState.position.z;
+            const horizDist = Math.hypot(dx, dz);
+            const fD = Math.max(0.0, Math.min(1.0, ((vmdUm || 200.0) - 50.0) / 450.0));
+            const downwashRadius = Math.max(3.2, (swathWidthM || 7.2) * 0.60);
+            if (horizDist < downwashRadius && pos.y <= droneState.position.y + 0.5) {
+                const fallFactor = Math.max(0.45, 1.0 - (horizDist / downwashRadius) * 0.45);
+                const vDown = (droneState.isFlying !== false ? (1.45 + 5.45 * Math.pow(fD, 0.85)) : 1.45) * fallFactor;
+                vel.y = -Math.max(Math.abs(vel.y), vDown);
+            }
+        }
+        return vel;
+    }
+}
+
+/**
+ * Etapa 4: Agrupador numerico de masa emitida por ventana temporal, boquilla y clase de gota.
+ */
+class MassPacketAggregator {
+    constructor(options = {}) {
+        this.packetWindowSec = options.packetWindowSec || 0.05;
+        this.liquidClasses = [
+            { name: 'fine',   massFrac: 0.25, diamScale: 0.78 },
+            { name: 'medium', massFrac: 0.50, diamScale: 1.00 },
+            { name: 'coarse', massFrac: 0.25, diamScale: 1.18 }
+        ];
+        this.spreaderClasses = [
+            { name: 'granule', massFrac: 1.00, diamScale: 1.00, fixedDiamM: 0.0028 }
+        ];
+
+        this.accumDt = 0.0;
+        this.pendingMassKg = 0.0;
+        this._lastEmissionCtx = null;
+        this._scratchRight = new THREE.Vector3(1, 0, 0);
+        this._scratchFwd = new THREE.Vector3(0, 0, 1);
+        this._scratchDown = new THREE.Vector3(0, -1, 0);
+    }
+
+    reset() {
+        this.accumDt = 0.0;
+        this.pendingMassKg = 0.0;
+        this._lastEmissionCtx = null;
+    }
+
+    getPendingMassKg() {
+        return this.pendingMassKg;
+    }
+
+    /**
+     * Acumula la masa real emitida en dt [kg] y emite paquetes cuando se alcanza packetWindowSec.
+     */
+    accumulate(dt, ctx, transport, prng) {
+        if (!ctx || dt <= 0 || ctx.flowRateLMin <= 1e-6) return 0.0;
+        const win = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.packetWindowSec > 0.005)
+            ? CONFIG.spray.packetWindowSec
+            : this.packetWindowSec;
+
+        const frameMassKg = (ctx.flowRateLMin / 60.0) * dt;
+        this.pendingMassKg += frameMassKg;
+        this.accumDt += dt;
+        this._lastEmissionCtx = ctx;
+
+        if (transport && transport.balance) {
+            transport.balance.emittedKg += frameMassKg;
+        }
+
+        if (this.accumDt >= win) {
+            this.flush(transport, prng);
+        }
+        return frameMassKg;
+    }
+
+    /**
+     * Vacia la masa acumulada pendiente hacia el transportador sin dejar masa huerfana al cortar aspersion.
+     */
+    flush(transport, prng) {
+        if (this.pendingMassKg <= 1e-12 || !this._lastEmissionCtx || !transport) {
+            this.accumDt = 0.0;
+            this.pendingMassKg = 0.0;
+            return 0;
+        }
+
+        const ctx = this._lastEmissionCtx;
+        const totalMass = this.pendingMassKg;
+        this.pendingMassKg = 0.0;
+        this.accumDt = 0.0;
+
+        const isSpreader = !!ctx.isSpreader;
+        const classes = isSpreader ? this.spreaderClasses : this.liquidClasses;
+        const nozzles = (ctx.nozzlePositions && ctx.nozzlePositions.length > 0)
+            ? ctx.nozzlePositions
+            : [ctx.dronePos || { x: 0, y: 2.5, z: 0 }];
+        const nNozzles = nozzles.length;
+        const massPerNozzle = totalMass / nNozzles;
+
+        if (ctx.droneQuat) {
+            this._scratchRight.set(1, 0, 0).applyQuaternion(ctx.droneQuat);
+            this._scratchFwd.set(0, 0, 1).applyQuaternion(ctx.droneQuat);
+            this._scratchDown.set(0, -1, 0).applyQuaternion(ctx.droneQuat).normalize();
+        } else {
+            this._scratchRight.set(1, 0, 0);
+            this._scratchFwd.set(0, 0, 1);
+            this._scratchDown.set(0, -1, 0);
+        }
+
+        const vmdUm = Math.max(50.0, ctx.vmdUm || 200.0);
+        const fD = Math.max(0.0, Math.min(1.0, (vmdUm - 50.0) / 450.0));
+        const maxFlowRef = ctx.maxFlowRate || 40.0;
+        const fQ = Math.max(0.0, Math.min(1.0, (ctx.flowRateLMin || 15.0) / maxFlowRef));
+        const swathWidthM = Math.max(3.5, ctx.swathWidthM || 7.2);
+        const exitSpeed = isSpreader ? 9.5 : (6.5 * (0.86 + fQ * 0.26));
+        const droneInherit = isSpreader ? 0.22 : (0.22 + fD * 0.22);
+        const velX = (ctx.droneVel && typeof ctx.droneVel.x === 'number') ? ctx.droneVel.x : 0.0;
+        const velY = (ctx.droneVel && typeof ctx.droneVel.y === 'number') ? ctx.droneVel.y : 0.0;
+        const velZ = (ctx.droneVel && typeof ctx.droneVel.z === 'number') ? ctx.droneVel.z : 0.0;
+        const dronePosX = (ctx.dronePos && typeof ctx.dronePos.x === 'number') ? ctx.dronePos.x : 0.0;
+        const dronePosZ = (ctx.dronePos && typeof ctx.dronePos.z === 'number') ? ctx.dronePos.z : 0.0;
+
+        let spawned = 0;
+        for (let n = 0; n < nNozzles; n++) {
+            const np = nozzles[n];
+            const jitter = prng ? ((prng.next() - 0.5) * 0.04) : 0.0;
+            const relX = np.x - dronePosX;
+            const relZ = np.z - dronePosZ;
+            const relH = Math.hypot(relX, relZ);
+            const radX = relH > 1e-4 ? (relX / relH) : ((n % 2 === 0 ? -1 : 1) * this._scratchRight.x);
+            const radZ = relH > 1e-4 ? (relZ / relH) : ((n % 2 === 0 ? -1 : 1) * this._scratchRight.z);
+
+            const radialSpreadVel = isSpreader ? 3.8 : (exitSpeed * 0.36 * (0.85 - fD * 0.25));
+            const axialDownVel = isSpreader ? 5.8 : (exitSpeed * (0.78 + fD * 0.45));
+
+            for (let c = 0; c < classes.length; c++) {
+                const cls = classes[c];
+                const pkgMassKg = massPerNozzle * cls.massFrac;
+                if (pkgMassKg <= 1e-12) continue;
+
+                const diamM = cls.fixedDiamM ? cls.fixedDiamM : ((vmdUm * cls.diamScale) * 1e-6);
+                const diamUm = diamM * 1e6;
+
+                transport.spawnPacket({
+                    x: np.x + radX * jitter,
+                    y: Math.max(0.15, np.y - 0.05),
+                    z: np.z + radZ * jitter,
+                    vx: this._scratchDown.x * axialDownVel + radX * radialSpreadVel + velX * droneInherit,
+                    vy: this._scratchDown.y * axialDownVel + velY * 0.25,
+                    vz: this._scratchDown.z * axialDownVel + radZ * radialSpreadVel + velZ * droneInherit,
+                    massKg: pkgMassKg,
+                    initialMassKg: pkgMassKg,
+                    diameterM: diamM,
+                    initialDiameterM: diamM,
+                    diamUm: diamUm,
+                    sigmaM: isSpreader ? 1.15 : (0.38 + (swathWidthM * 0.06)),
+                    isSpreader: isSpreader,
+                    swathWidthM: swathWidthM,
+                    flowRateLMin: ctx.flowRateLMin || 0.0,
+                    targetDoseLHa: ctx.targetDoseLHa || 70.0,
+                    maxLifeS: isSpreader ? 2.5 : 4.2
+                });
+                spawned++;
+            }
+        }
+        return spawned;
+    }
+}
+
+/**
+ * Etapa 5: Transporte agregado en SI con subpasos fijos y balance explicito de masa.
+ */
+class MassPacketTransport {
+    constructor(maxPackets = 2400) {
+        this.maxPackets = maxPackets;
+        this.packets = new Array(maxPackets);
+        for (let i = 0; i < maxPackets; i++) {
+            this.packets[i] = {
+                active: false,
+                pos: { x: 0, y: 0, z: 0 },
+                vel: { x: 0, y: 0, z: 0 },
+                massKg: 0,
+                initialMassKg: 0,
+                diameterM: 200e-6,
+                initialDiameterM: 200e-6,
+                diamUm: 200,
+                sigmaM: 0.55,
+                isSpreader: false,
+                swathWidthM: 7.2,
+                flowRateLMin: 15,
+                targetDoseLHa: 70,
+                ageS: 0,
+                maxLifeS: 4.0
+            };
+        }
+        this.spawnHead = 0;
+        this.substepDt = 1.0 / 60.0;
+        this.dtAccum = 0.0;
+        this._scratchAir = { x: 0, y: 0, z: 0 };
+        this.balance = {
+            emittedKg: 0.0,
+            depositedKg: 0.0,
+            interceptedKg: 0.0, // Categoria futura explicita: 0 hasta existir modelo foliar fisico
+            evaporatedKg: 0.0,
+            outOfDomainKg: 0.0,
+            recycledKg: 0.0
+        };
+    }
+
+    reset() {
+        for (let i = 0; i < this.maxPackets; i++) {
+            this.packets[i].active = false;
+            this.packets[i].massKg = 0;
+        }
+        this.spawnHead = 0;
+        this.dtAccum = 0.0;
+        this.balance.emittedKg = 0.0;
+        this.balance.depositedKg = 0.0;
+        this.balance.interceptedKg = 0.0;
+        this.balance.evaporatedKg = 0.0;
+        this.balance.outOfDomainKg = 0.0;
+        this.balance.recycledKg = 0.0;
+    }
+
+    spawnPacket(spec) {
+        let chosen = null;
+        for (let a = 0; a < 32; a++) {
+            const p = this.packets[this.spawnHead];
+            this.spawnHead = (this.spawnHead + 1) % this.maxPackets;
+            if (!p.active) {
+                chosen = p;
+                break;
+            }
+        }
+        if (!chosen) {
+            chosen = this.packets[this.spawnHead];
+            this.spawnHead = (this.spawnHead + 1) % this.maxPackets;
+            if (chosen.active && chosen.massKg > 0) {
+                this.balance.outOfDomainKg += chosen.massKg;
+                this.balance.recycledKg += chosen.massKg;
+            }
+        }
+        chosen.active = true;
+        chosen.pos.x = spec.x;
+        chosen.pos.y = spec.y;
+        chosen.pos.z = spec.z;
+        chosen.vel.x = spec.vx;
+        chosen.vel.y = spec.vy;
+        chosen.vel.z = spec.vz;
+        chosen.massKg = spec.massKg;
+        chosen.initialMassKg = spec.initialMassKg;
+        chosen.diameterM = spec.diameterM;
+        chosen.initialDiameterM = spec.initialDiameterM;
+        chosen.diamUm = spec.diamUm;
+        chosen.sigmaM = spec.sigmaM;
+        chosen.isSpreader = !!spec.isSpreader;
+        chosen.swathWidthM = spec.swathWidthM;
+        chosen.flowRateLMin = spec.flowRateLMin;
+        chosen.targetDoseLHa = spec.targetDoseLHa;
+        chosen.ageS = 0.0;
+        chosen.maxLifeS = spec.maxLifeS || 4.0;
+    }
+
+    getActiveMassKg() {
+        let sum = 0.0;
+        for (let i = 0; i < this.maxPackets; i++) {
+            if (this.packets[i].active) sum += this.packets[i].massKg;
+        }
+        return sum;
+    }
+
+    getActiveCount() {
+        let c = 0;
+        for (let i = 0; i < this.maxPackets; i++) {
+            if (this.packets[i].active) c++;
+        }
+        return c;
+    }
+
+    /**
+     * Integra paquetes con paso fisico fijo independiente de los FPS.
+     */
+    step(dt, airflowField, droneState, terrain, heatmap, downwashSystem) {
+        if (!airflowField || !heatmap || dt <= 0) return;
+        const clampedDt = Math.min(0.10, dt);
+        this.dtAccum += clampedDt;
+
+        let substeps = 0;
+        const maxSubsteps = 6;
+        while (this.dtAccum >= this.substepDt && substeps < maxSubsteps) {
+            this._stepSingle(this.substepDt, airflowField, droneState, terrain, heatmap, downwashSystem);
+            this.dtAccum -= this.substepDt;
+            substeps++;
+        }
+        // Evitar deriva infinita del acumulador bajo carga extrema procesando residuo corto si corresponde
+        if (this.dtAccum > this.substepDt * 0.5 && substeps < maxSubsteps) {
+            this._stepSingle(this.dtAccum, airflowField, droneState, terrain, heatmap, downwashSystem);
+            this.dtAccum = 0.0;
+        }
+    }
+
+    _stepSingle(subDt, airflowField, droneState, terrain, heatmap, downwashSystem) {
+        const rhoA = (typeof CONFIG !== 'undefined' && CONFIG.airDensity) ? CONFIG.airDensity : 1.225;
+        const muA = 1.82e-5;
+        const rhoW = (typeof CONFIG !== 'undefined' && CONFIG.waterDensity) ? CONFIG.waterDensity : 1000.0;
+        const gravity = (typeof CONFIG !== 'undefined' && CONFIG.gravity) ? CONFIG.gravity : 9.81;
+        const halfW = (heatmap.fieldWidth || 118.5) * 0.5;
+        const halfL = (heatmap.fieldLength || 233.5) * 0.5;
+        const airVel = this._scratchAir;
+
+        for (let i = 0; i < this.maxPackets; i++) {
+            const p = this.packets[i];
+            if (!p.active) continue;
+
+            p.ageS += subDt;
+            airflowField.sampleAirVelocity(p.pos, droneState, p.diamUm, p.swathWidthM, downwashSystem, airVel);
+
+            const relX = airVel.x - p.vel.x;
+            const relY = airVel.y - p.vel.y;
+            const relZ = airVel.z - p.vel.z;
+            const relSpeed = Math.hypot(relX, relY, relZ);
+            const Rep = (rhoA * relSpeed * p.diameterM) / muA;
+
+            const rhoPart = p.isSpreader ? 780.0 : rhoW;
+            let tauP;
+            if (Rep < 0.01) {
+                tauP = (rhoPart * p.diameterM * p.diameterM) / (18.0 * muA);
+            } else if (Rep < 1000.0) {
+                const sn = 1.0 + 0.15 * Math.pow(Rep, 0.687);
+                tauP = (rhoPart * p.diameterM * p.diameterM) / (18.0 * muA * sn);
+            } else {
+                tauP = (4.0 * rhoPart * p.diameterM) / (3.0 * rhoA * 0.44 * Math.max(1e-4, relSpeed));
+            }
+            if (!p.isSpreader) tauP *= 1.28;
+
+            const safeTau = Math.max(1e-5, tauP);
+            const decay = Math.exp(-subDt / safeTau);
+            const oneMinusDecay = 1.0 - decay;
+
+            const fD = Math.max(0.0, Math.min(1.0, (p.diamUm - 50.0) / 450.0));
+            const windInfluence = p.isSpreader ? 0.35 : Math.max(0.04, 1.0 - fD * 0.85);
+            const effAirX = airVel.x * windInfluence;
+            const effAirZ = airVel.z * windInfluence;
+
+            p.vel.x = effAirX + (p.vel.x - effAirX) * decay;
+            p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
+
+            const gravMult = p.isSpreader ? 1.8 : (1.0 + fD * 3.0);
+            p.vel.y = airVel.y + (p.vel.y - airVel.y) * decay + (-gravity * safeTau * gravMult) * oneMinusDecay;
+
+            if (!p.isSpreader) {
+                const minDescendSpeed = 1.05 + 5.75 * Math.pow(fD, 0.88);
+                if (p.vel.y > -minDescendSpeed) p.vel.y = -minDescendSpeed;
+            } else if (p.vel.y > -5.5) {
+                p.vel.y = -5.5;
+            }
+
+            p.pos.x += p.vel.x * subDt;
+            p.pos.y += p.vel.y * subDt;
+            p.pos.z += p.vel.z * subDt;
+
+            // Expansion transversal turbulenta / conica del paquete
+            const spreadRate = p.isSpreader ? 1.8 : (0.45 + 0.45 * (1.0 - fD) + (p.swathWidthM * 0.04));
+            p.sigmaM = Math.min(1.6, Math.sqrt(p.sigmaM * p.sigmaM + spreadRate * spreadRate * subDt * 0.35));
+
+            // Evaporacion con transferencia exacta al balance de masa (solo liquido)
+            if (!p.isSpreader && p.massKg > 1e-12) {
+                const Sh = 2.0 + 0.506 * Math.sqrt(Rep);
+                const kEvap = 1.8e-10 * (0.35 + fD * 0.65);
+                const minCoreDiam = p.initialDiameterM * 0.55;
+                const dOld = p.diameterM;
+                const currentD2 = Math.max(minCoreDiam * minCoreDiam, dOld * dOld - kEvap * Sh * subDt);
+                const dNew = Math.sqrt(currentD2);
+                if (dNew < dOld) {
+                    const newMassKg = p.massKg * Math.pow(dNew / dOld, 3);
+                    const evapKg = Math.max(0.0, p.massKg - newMassKg);
+                    p.massKg = newMassKg;
+                    p.diameterM = dNew;
+                    p.diamUm = dNew * 1e6;
+                    this.balance.evaporatedKg += evapKg;
+                }
+            }
+
+            let groundY = 0.0;
+            if (terrain && typeof terrain.getSurfaceElevationBelow === 'function') {
+                groundY = terrain.getSurfaceElevationBelow(p.pos.x, p.pos.z).groundY || 0.0;
+            }
+
+            // Impacto con el terreno -> Etapa 6 (HeatmapSystem)
+            if (p.pos.y <= groundY + 0.05) {
+                const res = heatmap.depositMassPacket(p);
+                this.balance.depositedKg += res.depositedKg;
+                this.balance.outOfDomainKg += res.outOfDomainKg;
+                p.active = false;
+                p.massKg = 0.0;
+                continue;
+            }
+
+            // Salida definitiva fuera de dominio o vida expirada
+            if (p.ageS >= p.maxLifeS || Math.abs(p.pos.x) > halfW + 12.0 || Math.abs(p.pos.z) > halfL + 12.0) {
+                this.balance.outOfDomainKg += p.massKg;
+                p.active = false;
+                p.massKg = 0.0;
+            }
+        }
+    }
+
+    getBalanceSnapshot(pendingMassKg = 0.0) {
+        const airborneKg = this.getActiveMassKg() + (pendingMassKg || 0.0);
+        const accountedKg = airborneKg + this.balance.depositedKg + this.balance.interceptedKg + this.balance.evaporatedKg + this.balance.outOfDomainKg;
+        const balanceDiffKg = this.balance.emittedKg - accountedKg;
+        const balanceErrorPct = this.balance.emittedKg > 1e-12
+            ? (Math.abs(balanceDiffKg) / this.balance.emittedKg) * 100.0
+            : 0.0;
+        return {
+            emittedKg: this.balance.emittedKg,
+            airborneKg: airborneKg,
+            depositedKg: this.balance.depositedKg,
+            interceptedKg: this.balance.interceptedKg,
+            evaporatedKg: this.balance.evaporatedKg,
+            outOfDomainKg: this.balance.outOfDomainKg,
+            accountedKg: accountedKg,
+            balanceDiffKg: balanceDiffKg,
+            balanceErrorPct: balanceErrorPct
+        };
+    }
+}
+
+/**
+ * Etapa 7: Analitica numerica directa desde la malla doseGrid (separada de la visualizacion).
+ */
+class DepositionAnalytics {
+    static computeFromValues(values, targetDoseLHa = 70.0) {
+        const n = values ? values.length : 0;
+        if (n === 0) {
+            return {
+                count: 0,
+                meanDoseLHa: 0.0,
+                minDoseLHa: 0.0,
+                maxDoseLHa: 0.0,
+                stdDevLHa: 0.0,
+                cvPct: 0.0,
+                cuPct: 0.0,
+                pctUnderdosed: 0.0,
+                pctOptimal: 0.0,
+                pctOverdosed: 0.0
+            };
+        }
+        const tgt = Math.max(1e-6, targetDoseLHa || 70.0);
+        const lowCut = tgt * 0.80;
+        const highCut = tgt * 1.20;
+
+        let sum = 0.0;
+        let minV = Infinity;
+        let maxV = -Infinity;
+        let under = 0;
+        let opt = 0;
+        let over = 0;
+
+        for (let i = 0; i < n; i++) {
+            const v = values[i];
+            sum += v;
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+            if (v < lowCut) under++;
+            else if (v > highCut) over++;
+            else opt++;
+        }
+
+        const mean = sum / n;
+        let sqSum = 0.0;
+        let absSum = 0.0;
+        for (let i = 0; i < n; i++) {
+            const diff = values[i] - mean;
+            sqSum += diff * diff;
+            absSum += Math.abs(diff);
+        }
+        const stdDev = Math.sqrt(sqSum / n);
+        const cvPct = mean > 1e-9 ? (stdDev / mean) * 100.0 : 0.0;
+        const cuPct = mean > 1e-9 ? Math.max(0.0, 100.0 * (1.0 - absSum / (n * mean))) : 0.0;
+
+        return {
+            count: n,
+            meanDoseLHa: mean,
+            minDoseLHa: minV,
+            maxDoseLHa: maxV,
+            stdDevLHa: stdDev,
+            cvPct: cvPct,
+            cuPct: cuPct,
+            pctUnderdosed: (under / n) * 100.0,
+            pctOptimal: (opt / n) * 100.0,
+            pctOverdosed: (over / n) * 100.0
+        };
+    }
+
+    static computeFromHeatmap(heatmap, targetDoseLHa = 70.0, opts = {}) {
+        if (!heatmap || !heatmap.doseGrid) {
+            return Object.assign(DepositionAnalytics.computeFromValues([], targetDoseLHa), {
+                centroid: { x: 0.0, z: 0.0 },
+                sampledCells: 0
+            });
+        }
+        const resX = heatmap.resX;
+        const resY = heatmap.resY;
+        const grid = heatmap.doseGrid;
+        const fieldW = heatmap.fieldWidth || 118.5;
+        const fieldL = heatmap.fieldLength || 233.5;
+        const halfW = fieldW * 0.5;
+        const halfL = fieldL * 0.5;
+        const mpx = fieldW / resX;
+        const mpz = fieldL / resY;
+
+        const stride = Math.max(1, opts.stride || 2);
+        const bounds = opts.bounds || null;
+        const minThresh = (opts.minDoseThreshold !== undefined) ? opts.minDoseThreshold : (bounds ? -1.0 : 0.05);
+
+        let gxStart = 0, gxEnd = resX - 1;
+        let gyStart = 0, gyEnd = resY - 1;
+        if (bounds) {
+            gxStart = Math.max(0, Math.min(resX - 1, Math.floor(((bounds.xMin + halfW) / fieldW) * resX)));
+            gxEnd   = Math.max(0, Math.min(resX - 1, Math.ceil(((bounds.xMax + halfW) / fieldW) * resX)));
+            gyStart = Math.max(0, Math.min(resY - 1, Math.floor(((bounds.zMin + halfL) / fieldL) * resY)));
+            gyEnd   = Math.max(0, Math.min(resY - 1, Math.ceil(((bounds.zMax + halfL) / fieldL) * resY)));
+        }
+
+        const tgt = Math.max(1e-6, targetDoseLHa || heatmap.REF_FULL_OPACITY_DOSE_L_HA || 70.0);
+        const lowCut = tgt * 0.80;
+        const highCut = tgt * 1.20;
+
+        let count = 0;
+        let sum = 0.0;
+        let minV = Infinity;
+        let maxV = 0.0;
+        let under = 0;
+        let opt = 0;
+        let over = 0;
+        let wSumX = 0.0;
+        let wSumZ = 0.0;
+
+        for (let gy = gyStart; gy <= gyEnd; gy += stride) {
+            const rowBase = gy * resX;
+            const wz = (gy + 0.5) * mpz - halfL;
+            for (let gx = gxStart; gx <= gxEnd; gx += stride) {
+                const v = grid[rowBase + gx];
+                if (v <= minThresh && !bounds) continue;
+                count++;
+                sum += v;
+                if (v < minV) minV = v;
+                if (v > maxV) maxV = v;
+                if (v < lowCut) under++;
+                else if (v > highCut) over++;
+                else opt++;
+                if (v > 0) {
+                    const wx = (gx + 0.5) * mpx - halfW;
+                    wSumX += wx * v;
+                    wSumZ += wz * v;
+                }
+            }
+        }
+
+        if (count === 0) {
+            return {
+                count: 0,
+                sampledCells: 0,
+                meanDoseLHa: 0.0,
+                minDoseLHa: 0.0,
+                maxDoseLHa: 0.0,
+                stdDevLHa: 0.0,
+                cvPct: 0.0,
+                cuPct: 0.0,
+                pctUnderdosed: 0.0,
+                pctOptimal: 0.0,
+                pctOverdosed: 0.0,
+                centroid: { x: 0.0, z: 0.0 }
+            };
+        }
+
+        const mean = sum / count;
+        let sqSum = 0.0;
+        let absSum = 0.0;
+        for (let gy = gyStart; gy <= gyEnd; gy += stride) {
+            const rowBase = gy * resX;
+            for (let gx = gxStart; gx <= gxEnd; gx += stride) {
+                const v = grid[rowBase + gx];
+                if (v <= minThresh && !bounds) continue;
+                const d = v - mean;
+                sqSum += d * d;
+                absSum += Math.abs(d);
+            }
+        }
+        const stdDev = Math.sqrt(sqSum / count);
+        const cvPct = mean > 1e-9 ? (stdDev / mean) * 100.0 : 0.0;
+        const cuPct = mean > 1e-9 ? Math.max(0.0, 100.0 * (1.0 - absSum / (count * mean))) : 0.0;
+
+        return {
+            count: count,
+            sampledCells: count,
+            meanDoseLHa: mean,
+            minDoseLHa: minV === Infinity ? 0.0 : minV,
+            maxDoseLHa: maxV,
+            stdDevLHa: stdDev,
+            cvPct: cvPct,
+            cuPct: cuPct,
+            pctUnderdosed: (under / count) * 100.0,
+            pctOptimal: (opt / count) * 100.0,
+            pctOverdosed: (over / count) * 100.0,
+            centroid: sum > 1e-9 ? { x: wSumX / sum, z: wSumZ / sum } : { x: 0.0, z: 0.0 }
+        };
+    }
+}
+
+/**
+ * Orquestador central de las 8 etapas del simulador.
+ * Coordina orden de ejecucion, interfaces SI y perfilado por etapa sin fusionar ecuaciones.
+ */
+class SimulationOrchestrator {
+    constructor(app) {
+        this.app = app;
+        this.prng = new DeterministicPRNG();
+        this.airflow = new AirflowField();
+        this.aggregator = new MassPacketAggregator();
+        this.transport = new MassPacketTransport(2400);
+        this.lastAnalytics = null;
+        this.perfStats = {
+            droneMs: 0.0,
+            sprayMs: 0.0,
+            packetsMs: 0.0,
+            heatmapMs: 0.0,
+            radarMs: 0.0,
+            renderMs: 0.0,
+            totalFrameMs: 0.0,
+            avgFrameMs: 0.0,
+            avgPhysicsMs: 0.0,
+            frameCount: 0
+        };
+    }
+
+    setSeed(seed) {
+        this.prng.setSeed(seed);
+    }
+
+    resetMassState() {
+        this.aggregator.reset();
+        this.transport.reset();
+        this.lastAnalytics = null;
+    }
+
+    flushPackets() {
+        this.aggregator.flush(this.transport, this.prng);
+    }
+
+    getMassBalance() {
+        return this.transport.getBalanceSnapshot(this.aggregator.getPendingMassKg());
+    }
+
+    stepDeposition(dt, isSprayingNow, ctx) {
+        const t0 = performance.now();
+        const drone = this.app ? this.app.drone : null;
+        const terrain = this.app ? this.app.terrain : null;
+        const heatmap = this.app ? this.app.heatmap : null;
+        const downwash = this.app ? this.app.downwash : null;
+
+        if (isSprayingNow && ctx && ctx.flowRateLMin > 0.0001 && !ctx.inNoSpray) {
+            this.aggregator.accumulate(dt, ctx, this.transport, this.prng);
+        } else if (this.aggregator.getPendingMassKg() > 0) {
+            this.aggregator.flush(this.transport, this.prng);
+        }
+
+        if (heatmap && (this.transport.getActiveCount() > 0 || this.transport.dtAccum > 0)) {
+            this.transport.step(dt, this.airflow, drone, terrain, heatmap, downwash);
+        }
+        this.perfStats.packetsMs = performance.now() - t0;
+    }
+
+    computeAnalytics(opts = {}) {
+        const heatmap = this.app ? this.app.heatmap : null;
+        const targetDose = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.targetDose) ? CONFIG.spray.targetDose : 70.0;
+        const stats = DepositionAnalytics.computeFromHeatmap(heatmap, targetDose, opts);
+        stats.massBalance = this.getMassBalance();
+        this.lastAnalytics = stats;
+        return stats;
+    }
+
+    recordStageTimes(droneMs, sprayMs, heatmapMs, radarMs, renderMs, totalFrameMs) {
+        const ps = this.perfStats;
+        ps.droneMs = droneMs;
+        ps.sprayMs = sprayMs;
+        ps.heatmapMs = heatmapMs;
+        ps.radarMs = radarMs;
+        ps.renderMs = renderMs;
+        ps.totalFrameMs = totalFrameMs;
+        const physMs = droneMs + sprayMs + ps.packetsMs + heatmapMs + radarMs;
+        ps.frameCount++;
+        const alpha = ps.frameCount < 10 ? (1.0 / ps.frameCount) : 0.10;
+        ps.avgFrameMs += (totalFrameMs - ps.avgFrameMs) * alpha;
+        ps.avgPhysicsMs += (physMs - ps.avgPhysicsMs) * alpha;
+    }
+}
+
+if (typeof window !== 'undefined') {
+    window.DeterministicPRNG = DeterministicPRNG;
+    window.AirflowField = AirflowField;
+    window.MassPacketAggregator = MassPacketAggregator;
+    window.MassPacketTransport = MassPacketTransport;
+    window.DepositionAnalytics = DepositionAnalytics;
+    window.SimulationOrchestrator = SimulationOrchestrator;
+}
     </script>
     <script>
     ﻿/**
@@ -15935,13 +17036,17 @@ class MissionPlanner {
 
         // Batería nominal DB2160: 300 s de vuelo continuo a plena carga nominal
 
-        const dryMass = 56.0;
+        const dryMass = (activeDrone && typeof activeDrone.dryMass === 'number' && activeDrone.dryMass > 0) ? activeDrone.dryMass : 56.0;
 
         const initialWater = Math.min(tankCapacity, totalBrothL);
 
-        const nominalMass = 91.0; // masa intermedia de referencia
+        const activeModelId = (activeDrone && activeDrone.currentModel) ? activeDrone.currentModel : 'T70P';
 
-        const batteryDurationNominal = 300.0; // segundos en config
+        const nominalMass = (activeModelId === 'T25P') ? 43.0 : 91.0; // masa intermedia de referencia segun modelo activo
+
+        const batteryDurationNominal = (activeDrone && typeof activeDrone.batteryDuration === 'number' && activeDrone.batteryDuration > 0)
+            ? activeDrone.batteryDuration
+            : 300.0;
 
 
 
@@ -15955,7 +17060,7 @@ class MissionPlanner {
 
         const massInitial = dryMass + initialWater;
 
-        const loadFactorInitial = Math.pow(massInitial / nominalMass, 1.18);
+        const loadFactorInitial = Math.pow(massInitial / nominalMass, 1.15);
 
         battConsumedPct += ((timeTransitSec / 2.0 + 10.0) / batteryDurationNominal) * 100.0 * loadFactorInitial;
 
@@ -15967,7 +17072,7 @@ class MissionPlanner {
 
         const avgMassSpray = (massInitial + massFinalSpray) / 2.0;
 
-        const loadFactorSpray = Math.pow(avgMassSpray / nominalMass, 1.18);
+        const loadFactorSpray = Math.pow(avgMassSpray / nominalMass, 1.15);
 
         battConsumedPct += (timeSpraySec / batteryDurationNominal) * 100.0 * loadFactorSpray;
 
@@ -15981,7 +17086,7 @@ class MissionPlanner {
 
         // Fase 4: Tránsito de regreso y aterrizaje con masa reducida
 
-        const loadFactorReturn = Math.pow(massFinalSpray / nominalMass, 1.18);
+        const loadFactorReturn = Math.pow(massFinalSpray / nominalMass, 1.15);
 
         battConsumedPct += ((timeTransitSec / 2.0 + 12.0) / batteryDurationNominal) * 100.0 * loadFactorReturn;
 
@@ -27912,6 +29017,24 @@ class AgriDrone3 {
 
         this.isEmergencyLanding = false;
 
+        // Estado de penalizacion moderada y suavizada por maniobras exigentes (sin doble contabilizacion ni luces/aspersion)
+        this.maneuverEffortSmoothed = 0.0;
+        this.batteryManeuverPenalty = 0.0;
+        this._lastPitchRateRadS = 0.0;
+        this._lastRollRateRadS = 0.0;
+
+        // Vectores scratch preasignados para Zero-GC en updatePhysics
+        this._scratchThrustForce = new THREE.Vector3();
+        this._scratchGravityForce = new THREE.Vector3();
+        this._scratchHDragForce = new THREE.Vector3();
+        this._scratchVDragForce = new THREE.Vector3();
+        this._scratchNetForce = new THREE.Vector3();
+        this._scratchFwdH = new THREE.Vector3();
+        this._scratchRightH = new THREE.Vector3();
+        this._scratchUObs = new THREE.Vector3();
+        this._scratchLocalObs = new THREE.Vector3();
+        this._scratchInvQuat = new THREE.Quaternion();
+
 
 
         // Estado cinemático inicial: En el suelo sobre la plataforma (y = 0.48 m)
@@ -28946,9 +30069,36 @@ class AgriDrone3 {
 
         const currentMass = Math.max(isT25P ? 25.0 : 30.0, this.totalMass || (this.dryMass + (this.waterRemaining || 0)) || (isT25P ? 33.0 : 56.0));
 
-        const loadFactor = Math.pow(currentMass / refMass, 1.15);
+        const baseLoadFactor = Math.pow(currentMass / refMass, 1.15);
 
-        this.batteryRemainingSeconds = Math.max(0, this.batteryRemainingSeconds - (dt * loadFactor));
+        // Ajuste incremental pequeño, gradual y acotado por maniobras exigentes (aceleraciones, frenados y cabeceos bruscos)
+        // Nota: NO penaliza luces ni aspersión; la aspersión solo actúa reduciendo masa líquida en updateWaterMass.
+        const battCfg = (this.config && this.config.battery) ? this.config.battery : {};
+        const deadAccel = (battCfg.maneuverAccelDeadzoneMs2 !== undefined) ? battCfg.maneuverAccelDeadzoneMs2 : 1.6;
+        const spanAccel = (battCfg.maneuverAccelSpanMs2 !== undefined) ? battCfg.maneuverAccelSpanMs2 : 4.5;
+        const deadTilt  = (battCfg.maneuverTiltDeadzoneRad !== undefined) ? battCfg.maneuverTiltDeadzoneRad : 0.16;
+        const spanTilt  = (battCfg.maneuverTiltSpanRad !== undefined) ? battCfg.maneuverTiltSpanRad : 0.22;
+        const deadRate  = (battCfg.maneuverRateDeadzoneRadS !== undefined) ? battCfg.maneuverRateDeadzoneRadS : 0.55;
+        const spanRate  = (battCfg.maneuverRateSpanRadS !== undefined) ? battCfg.maneuverRateSpanRadS : 2.0;
+        const tauSmooth = Math.max(0.15, (battCfg.maneuverSmoothingTauS !== undefined) ? battCfg.maneuverSmoothingTauS : 0.65);
+        const maxPen    = Math.max(0.0, Math.min(0.20, (battCfg.maneuverMaxPenaltyFraction !== undefined) ? battCfg.maneuverMaxPenaltyFraction : 0.12));
+
+        const accelH = Math.hypot((this.acceleration && this.acceleration.x) || 0, (this.acceleration && this.acceleration.z) || 0);
+        const tiltMag = Math.hypot(this.pitchAngle || 0, this.rollAngle || 0);
+        const attRateMag = Math.hypot(this._lastPitchRateRadS || 0, this._lastRollRateRadS || 0);
+
+        const normAccel = Math.max(0.0, Math.min(1.0, (accelH - deadAccel) / Math.max(0.1, spanAccel)));
+        const normTilt  = Math.max(0.0, Math.min(1.0, (tiltMag - deadTilt) / Math.max(0.05, spanTilt)));
+        const normRate  = Math.max(0.0, Math.min(1.0, (attRateMag - deadRate) / Math.max(0.1, spanRate)));
+
+        const rawManeuverEffort = Math.min(1.0, 0.50 * normAccel + 0.30 * normTilt + 0.20 * normRate);
+        const smoothAlpha = 1.0 - Math.exp(-Math.max(0.001, dt || 0.016) / tauSmooth);
+        this.maneuverEffortSmoothed = (this.maneuverEffortSmoothed || 0.0) + (rawManeuverEffort - (this.maneuverEffortSmoothed || 0.0)) * smoothAlpha;
+        this.batteryManeuverPenalty = this.maneuverEffortSmoothed * maxPen;
+
+        const totalLoadFactor = baseLoadFactor * (1.0 + this.batteryManeuverPenalty);
+
+        this.batteryRemainingSeconds = Math.max(0, this.batteryRemainingSeconds - (dt * totalLoadFactor));
 
         this.batteryPct = Math.max(0, (this.batteryRemainingSeconds / this.batteryDuration) * 100.0);
 
@@ -28998,6 +30148,10 @@ class AgriDrone3 {
 
             this.batteryDuration = 520.0;
 
+        } else if (this.currentModel === 'T55') {
+
+            this.batteryDuration = 360.0;
+
         } else {
 
             this.batteryDuration = (this.config && this.config.battery && this.config.battery.durationSeconds) || 300.0;
@@ -29015,6 +30169,14 @@ class AgriDrone3 {
         this.batteryEmergencyTriggered = false;
 
         this.isEmergencyLanding = false;
+
+        this.maneuverEffortSmoothed = 0.0;
+
+        this.batteryManeuverPenalty = 0.0;
+
+        this._lastPitchRateRadS = 0.0;
+
+        this._lastRollRateRadS = 0.0;
 
     }
 
@@ -31794,6 +32956,8 @@ class AgriDrone3 {
         const rollRate  = (this.rollAngle  - prevRoll)  / safeDt;
         this._prevPitchAngle = this.pitchAngle;
         this._prevRollAngle  = this.rollAngle;
+        this._lastPitchRateRadS = pitchRate;
+        this._lastRollRateRadS  = rollRate;
 
         const pitchErr = desiredPitchWithSlosh - this.pitchAngle;
         const rollErr  = desiredRollWithSlosh  - this.rollAngle;
@@ -31952,7 +33116,7 @@ class AgriDrone3 {
 
 
         // Fuerza de empuje orientada según el vector normal del dron + Efecto Suelo (Ground Effect < 1.5m)
-        const thrustForce = droneUp.clone().multiplyScalar(totalThrustMag);
+        const thrustForce = (this._scratchThrustForce || (this._scratchThrustForce = new THREE.Vector3())).copy(droneUp).multiplyScalar(totalThrustMag);
 
         let surfaceClearance = this.position.y;
         if (window.app && window.app.terrain && typeof window.app.terrain.getSurfaceElevationBelow === 'function') {
@@ -31971,7 +33135,7 @@ class AgriDrone3 {
 
         // Fuerza de gravedad
 
-        const gravityForce = new THREE.Vector3(0, -this.totalMass * CONFIG.gravity, 0);
+        const gravityForce = (this._scratchGravityForce || (this._scratchGravityForce = new THREE.Vector3())).set(0, -this.totalMass * CONFIG.gravity, 0);
 
 
 
@@ -31979,13 +33143,11 @@ class AgriDrone3 {
 
         const dragCoeff = 0.85;
 
-        const velH = new THREE.Vector2(this.velocity.x, this.velocity.z);
-
-        const hSpeed = velH.length();
+        const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
 
 
 
-        const hDragForce = new THREE.Vector3(
+        const hDragForce = (this._scratchHDragForce || (this._scratchHDragForce = new THREE.Vector3())).set(
 
             -0.5 * CONFIG.airDensity * dragCoeff * 1.8 * this.velocity.x * Math.max(1.0, hSpeed),
 
@@ -32005,9 +33167,9 @@ class AgriDrone3 {
 
         const cosY = Math.cos(this.yawAngle);
 
-        const fwdH = new THREE.Vector3(sinY, 0, cosY).normalize();
+        const fwdH = (this._scratchFwdH || (this._scratchFwdH = new THREE.Vector3())).set(sinY, 0, cosY).normalize();
 
-        const rightH = new THREE.Vector3(cosY, 0, -sinY).normalize();
+        const rightH = (this._scratchRightH || (this._scratchRightH = new THREE.Vector3())).set(cosY, 0, -sinY).normalize();
 
 
 
@@ -32073,13 +33235,13 @@ class AgriDrone3 {
 
         const vDampMultiplier = (this.velocity.y < 0) ? 1.3 : 1.2;
 
-        const vDragForce = new THREE.Vector3(0, -this.velocity.y * Math.max(60.0, this.totalMass * vDampMultiplier), 0);
+        const vDragForce = (this._scratchVDragForce || (this._scratchVDragForce = new THREE.Vector3())).set(0, -this.velocity.y * Math.max(60.0, this.totalMass * vDampMultiplier), 0);
 
 
 
         // Fuerza neta y aceleración
 
-        const netForce = thrustForce.clone().add(gravityForce).add(hDragForce).add(vDragForce);
+        const netForce = (this._scratchNetForce || (this._scratchNetForce = new THREE.Vector3())).copy(thrustForce).add(gravityForce).add(hDragForce).add(vDragForce);
 
         this.acceleration.copy(netForce).divideScalar(this.totalMass);
 
@@ -47658,10 +48820,10 @@ class TaskMapWidget {
     constructor(app) {
         this.app = app;
 
-        // Raster de cobertura (celdas de 0.5 m) que cubre todo el terreno de 2 ha + márgenes
+        // Raster de cobertura (celdas de 0.5 m) que cubre todo el terreno de 2 ha + márgenes amplios para Mapeo 2D
         this.CELL = 0.5;
-        this.X0 = 56;      // x ∈ [-56, 56]
-        this.Z0 = 116;     // z ∈ [-116, 116]
+        this.X0 = 80;      // x ∈ [-80, 80]
+        this.Z0 = 140;     // z ∈ [-140, 140]
         this.XN = Math.ceil((this.X0 * 2) / this.CELL);
         this.ZN = Math.ceil((this.Z0 * 2) / this.CELL);
         this.cov = new Uint8Array(this.XN * this.ZN);
@@ -48013,13 +49175,16 @@ class TaskMapWidget {
 
     // ---------------------------------------------------------------- Cobertura
     _markAt(x, z) {
-        const cx = Math.floor((x + this.X0) / this.CELL);
+        const cx0 = Math.floor((x + this.X0) / this.CELL);
         const cz0 = Math.floor((z + this.Z0) / this.CELL);
-        if (cx < 0 || cx >= this.XN) return;
-        for (let d = -1; d <= 1; d++) {
-            const cz = cz0 + d;
-            if (cz < 0 || cz >= this.ZN) continue;
-            this.cov[cz * this.XN + cx] = 1;
+        for (let dx = -1; dx <= 1; dx++) {
+            const cx = cx0 + dx;
+            if (cx < 0 || cx >= this.XN) continue;
+            for (let dz = -1; dz <= 1; dz++) {
+                const cz = cz0 + dz;
+                if (cz < 0 || cz >= this.ZN) continue;
+                this.cov[cz * this.XN + cx] = 1;
+            }
         }
     }
 
@@ -48037,7 +49202,8 @@ class TaskMapWidget {
         }
         this.wasMissionRunning = running;
 
-        const spraying = !!(app.isSpraying && drone.isFlying && drone.waterRemaining > 0.0001);
+        const isMission = (drone.flightMode === 'mission');
+        const spraying = !!((isMission ? drone.isSpraying : (app.isSpraying || drone.isSpraying)) && drone.isFlying && drone.waterRemaining > 0.0001);
         const cur = { x: drone.position.x, z: drone.position.z };
         if (spraying) {
             const p = this.prevPos;
@@ -48062,13 +49228,13 @@ class TaskMapWidget {
         for (const leg of planned) {
             const dx = leg.x1 - leg.x0, dz = leg.z1 - leg.z0;
             const n = Math.max(1, Math.ceil(leg.len / this.CELL));
-            const cz = Math.floor((leg.z0 + this.Z0) / this.CELL);
             let runStart = -1;
             for (let k = 0; k <= n; k++) {
                 let covered = false;
                 if (k < n) {
                     const t = (k + 0.5) / n;
                     const cx = Math.floor((leg.x0 + dx * t + this.X0) / this.CELL);
+                    const cz = Math.floor((leg.z0 + dz * t + this.Z0) / this.CELL);
                     covered = cx >= 0 && cx < this.XN && cz >= 0 && cz < this.ZN &&
                               this.cov[cz * this.XN + cx] === 1;
                 }
@@ -48705,12 +49871,13 @@ class CenitalViewWidget {
         });
         this.renderer.setClearColor(0x233d16, 1.0);
 
-        // Super-sampling Retina (mínimo 2.0x para nitidez cristalina en miniaturas)
-        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.0), 3.0);
+        // Pixel ratio acotado (max 1.5x) para evitar sobrecarga GPU en segundo renderer
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         this.renderer.setPixelRatio(dpr);
         this.renderer.setSize(400, 400, false);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.15;
+        this._lastRenderMs = 0;
     }
 
     _bindEvents() {
@@ -48762,7 +49929,7 @@ class CenitalViewWidget {
         const w = Math.max(20, Math.round(rect.width || 62));
         const h = Math.max(20, Math.round(rect.height || 50));
 
-        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.0), 3.0);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         this.renderer.setPixelRatio(dpr);
         this.renderer.setSize(w, h, false);
         this.camera.aspect = w / h;
@@ -48817,6 +49984,9 @@ class CenitalViewWidget {
 
     render() {
         if (!this.renderer || !this.app || !this.app.scene || !this.camera) return;
+        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (this._lastRenderMs && (now - this._lastRenderMs) < 50) return;
+        this._lastRenderMs = now;
         if (this.canvas && this.canvas.clientWidth > 0) {
             const cw = this.canvas.clientWidth;
             const ch = this.canvas.clientHeight;
@@ -48824,8 +49994,6 @@ class CenitalViewWidget {
                 this._updateCanvasSize();
             }
         }
-        // SincronizaciÃ³n continua de posiciÃ³n
-        this.update(0.016);
         this.renderer.render(this.app.scene, this.camera);
     }
 
@@ -55131,6 +56299,10 @@ class AgriSimulatorApp3 {
 
         this.spray = new SpraySystem(this.scene, this.drone, this.downwash, this.heatmap);
 
+        if (typeof SimulationOrchestrator !== 'undefined') {
+            this.orchestrator = new SimulationOrchestrator(this);
+        }
+
         this.radar = new OmnidirectionalRadar(this.scene, this.drone, this.terrain);
 
         this.drone.radar = this.radar;
@@ -56376,8 +57548,35 @@ class AgriSimulatorApp3 {
         this.ui.btnClearHeatmap.addEventListener('click', () => {
 
             this.heatmap.clear();
+            if (typeof this.updateAnalyticsUI === 'function') this.updateAnalyticsUI();
 
         });
+
+        const selDepMode = document.getElementById('select-deposition-mode');
+        if (selDepMode) {
+            selDepMode.value = (CONFIG.spray && CONFIG.spray.depositionMode) || 'packets';
+            selDepMode.addEventListener('change', (e) => {
+                if (CONFIG && CONFIG.spray) CONFIG.spray.depositionMode = e.target.value;
+            });
+        }
+
+        const selPalette = document.getElementById('select-heatmap-palette');
+        if (selPalette) {
+            selPalette.value = (CONFIG.spray && CONFIG.spray.heatmapPalette) || 'water';
+            selPalette.addEventListener('change', (e) => {
+                if (CONFIG && CONFIG.spray) CONFIG.spray.heatmapPalette = e.target.value;
+                if (this.heatmap && typeof this.heatmap.recolorHeatmap === 'function') {
+                    this.heatmap.recolorHeatmap();
+                }
+            });
+        }
+
+        const btnRefreshAn = document.getElementById('btn-refresh-analytics');
+        if (btnRefreshAn) {
+            btnRefreshAn.addEventListener('click', () => {
+                if (typeof this.updateAnalyticsUI === 'function') this.updateAnalyticsUI(true);
+            });
+        }
 
 
 
@@ -63002,6 +64201,9 @@ updateCamera(dt = 0.016) {
 
 
 
+        const tFrame0 = performance.now();
+        let tDroneMs = 0.0, tSprayMs = 0.0, tHeatMs = 0.0, tRadarMs = 0.0, tRenderMs = 0.0;
+
         try {
 
             const inputs = this.getManualInputs(dt);
@@ -63010,7 +64212,9 @@ updateCamera(dt = 0.016) {
 
             const droneIsSpraying = (this.drone && this.drone.flightMode === 'mission') ? this.drone.isSpraying : this.isSpraying;
             const droneFlow = (this.drone && this.drone.flowRate !== undefined && this.drone.flowRate > 0) ? this.drone.flowRate : CONFIG.spray.flowRate;
+            const tDrone0 = performance.now();
             this.drone.update(dt, inputs, droneFlow, droneIsSpraying);
+            tDroneMs = performance.now() - tDrone0;
 
             // Sincronización continua de audio realista (motores de rotores + siseo de aspersión)
             if (window.soundManager && this.drone) {
@@ -63155,27 +64359,63 @@ updateCamera(dt = 0.016) {
 
             if (this.downwash) this.downwash.update(dt);
 
+            const tSpray0 = performance.now();
             if (this.spray) this.spray.update(dt);
+            tSprayMs = performance.now() - tSpray0;
 
             if (this.cargoSystem && typeof this.cargoSystem.update === 'function') {
                 this.cargoSystem.update(dt);
             }
 
-                        const activeWSpeed = (CONFIG.wind && CONFIG.wind.randomizeSpeed && CONFIG.wind.currentSpeed !== undefined)
+            const activeWSpeed = (CONFIG.wind && CONFIG.wind.randomizeSpeed && CONFIG.wind.currentSpeed !== undefined)
                 ? CONFIG.wind.currentSpeed
                 : CONFIG.wind.speed;
             const activeWDir = (CONFIG.wind && CONFIG.wind.randomizeSpeed && CONFIG.wind.currentDirection !== undefined)
                 ? CONFIG.wind.currentDirection
                 : CONFIG.wind.direction;
 
-            const activeDroneSpraying = (this.drone && this.drone.flightMode === 'mission') ? this.drone.isSpraying : this.isSpraying;
-            if (activeDroneSpraying && this.drone && this.drone.waterRemaining > 0.0001 && this.heatmap) {
-                const hSpeedMs = Math.sqrt(this.drone.velocity.x ** 2 + this.drone.velocity.z ** 2);
-                const curSwath = (this.spray && this.spray.currentSwathWidth) || 7.2;
-                const curFlow = (this.drone && this.drone.flowRate !== undefined && this.drone.flowRate > 0) ? this.drone.flowRate : CONFIG.spray.flowRate;
-                const targetDose = (this.drone && this.drone.flightMode === 'mission' && this.drone.missionDoseLHa) ? this.drone.missionDoseLHa : (this.targetDoseLHa || CONFIG.spray.targetDose || 50.0);
-                const dronePos = (this.drone && this.drone.position) ? this.drone.position : null;
+            // Convencion unica de viento en SI (siempre convertir grados -> radianes via AirflowField)
+            const windVec = (this.orchestrator && this.orchestrator.airflow)
+                ? this.orchestrator.airflow.getWindVector(CONFIG.wind)
+                : {
+                    x: activeWSpeed * Math.sin(activeWDir * Math.PI / 180.0),
+                    z: activeWSpeed * Math.cos(activeWDir * Math.PI / 180.0)
+                };
 
+            const activeDroneSpraying = (this.drone && this.drone.flightMode === 'mission') ? this.drone.isSpraying : this.isSpraying;
+            const hasWater = !!(this.drone && this.drone.waterRemaining > 0.0001);
+            const dronePos = (this.drone && this.drone.position) ? this.drone.position : null;
+            const inNoSpray = !!(dronePos && this.terrain && typeof this.terrain.isInNoSprayZone === 'function' && this.terrain.isInNoSprayZone(dronePos.x, dronePos.z));
+            const activeSprayValid = !!(activeDroneSpraying && hasWater && this.heatmap && !inNoSpray);
+
+            const curSwath = (this.spray && this.spray.currentSwathWidth) || 7.2;
+            const curFlow = (this.drone && this.drone.flowRate !== undefined && this.drone.flowRate > 0) ? this.drone.flowRate : CONFIG.spray.flowRate;
+            const targetDose = (this.drone && this.drone.flightMode === 'mission' && this.drone.missionDoseLHa) ? this.drone.missionDoseLHa : (this.targetDoseLHa || CONFIG.spray.targetDose || 70.0);
+            const depMode = (CONFIG.spray && CONFIG.spray.depositionMode) || 'packets';
+
+            if (depMode === 'packets' && this.orchestrator) {
+                let depCtx = null;
+                if (activeSprayValid) {
+                    const nozzlePositions = (this.drone && typeof this.drone.getNozzleWorldPositions === 'function')
+                        ? this.drone.getNozzleWorldPositions()
+                        : null;
+                    depCtx = {
+                        isSpreader: !!(this.drone && this.drone.payloadType === 'spreader'),
+                        flowRateLMin: curFlow,
+                        vmdUm: (CONFIG.spray && (CONFIG.spray.dropletSize || CONFIG.spray.dropletVMD)) || 200,
+                        maxFlowRate: (this.drone && this.drone.maxFlowRate) ? this.drone.maxFlowRate : 40.0,
+                        swathWidthM: curSwath,
+                        targetDoseLHa: targetDose,
+                        dronePos: dronePos,
+                        droneVel: (this.drone && this.drone.velocity) ? this.drone.velocity : null,
+                        droneQuat: (this.drone && this.drone.quaternion) ? this.drone.quaternion : null,
+                        nozzlePositions: nozzlePositions,
+                        inNoSpray: inNoSpray
+                    };
+                }
+                this.orchestrator.stepDeposition(dt, activeSprayValid, depCtx);
+            } else if (activeSprayValid && typeof this.heatmap.addSwathCoverage === 'function') {
+                const hSpeedMs = Math.sqrt(this.drone.velocity.x ** 2 + this.drone.velocity.z ** 2);
                 let laneW = 2.5;
                 if (this.drone.flightMode === 'mission' && this.missionPlanner) {
                     laneW = this.missionPlanner.effectiveZStep || this.missionPlanner.swathSpacing || 2.5;
@@ -63188,36 +64428,32 @@ updateCamera(dt = 0.016) {
                 } else if (this.activeCropMap === 'pina_cana') {
                     laneW = 4.0;
                 }
-
-                const inNoSpray = (this.terrain && typeof this.terrain.isInNoSprayZone === 'function' && this.terrain.isInNoSprayZone(dronePos.x, dronePos.z));
-                if (!inNoSpray && typeof this.heatmap.addSwathCoverage === 'function') {
-                    const nozzlePositions = (this.drone && typeof this.drone.getNozzleWorldPositions === 'function')
-                        ? this.drone.getNozzleWorldPositions()
-                        : null;
-                    const droneVel = (this.drone && this.drone.velocity) ? this.drone.velocity : null;
-                    const nozzleConfig = (this.drone && typeof this.drone.getNozzleConfiguration === 'function')
-                        ? this.drone.getNozzleConfiguration()
-                        : (this.drone && (this.drone.currentModel === 'T55' || this.drone.currentModel === 'T100') ? 'rear_4' : 'quad_arm_4');
-                    const windVec = {
-                        x: activeWSpeed * Math.sin(activeWDir),
-                        z: activeWSpeed * Math.cos(activeWDir)
-                    };
-                    const droneQuat = (this.drone && this.drone.quaternion) ? this.drone.quaternion : null;
-                    this.heatmap.addSwathCoverage(curSwath, hSpeedMs, dt, curFlow, targetDose, dronePos, laneW, nozzlePositions, droneVel, windVec, nozzleConfig, droneQuat);
-                }
+                const nozzlePositions = (this.drone && typeof this.drone.getNozzleWorldPositions === 'function')
+                    ? this.drone.getNozzleWorldPositions()
+                    : null;
+                const droneVel = (this.drone && this.drone.velocity) ? this.drone.velocity : null;
+                const nozzleConfig = (this.drone && typeof this.drone.getNozzleConfiguration === 'function')
+                    ? this.drone.getNozzleConfiguration()
+                    : (this.drone && (this.drone.currentModel === 'T55' || this.drone.currentModel === 'T100') ? 'rear_4' : 'quad_arm_4');
+                const droneQuat = (this.drone && this.drone.quaternion) ? this.drone.quaternion : null;
+                this.heatmap.addSwathCoverage(curSwath, hSpeedMs, dt, curFlow, targetDose, dronePos, laneW, nozzlePositions, droneVel, { x: windVec.x, z: windVec.z }, nozzleConfig, droneQuat);
             } else if (this.heatmap) {
                 if (this.heatmap.lastDronePos) this.heatmap.lastDronePos = null;
                 if (this.heatmap.nozzleLastImpactPos) this.heatmap.nozzleLastImpactPos.fill(null);
             }
 
+            const tHeat0 = performance.now();
             if (this.heatmap) this.heatmap.update(dt);
+            tHeatMs = performance.now() - tHeat0;
 
             if (this.terrain) this.terrain.update(dt, activeWSpeed, activeWDir);
 
             }
 
             if (!isMapping2D) {
+                const tRad0 = performance.now();
                 if (this.radar) this.radar.update(dt);
+                tRadarMs = performance.now() - tRad0;
 
                 if (this.taskMap) this.taskMap.update(dt);
 
@@ -63240,6 +64476,14 @@ updateCamera(dt = 0.016) {
 
             }
 
+            this.analyticsTimer = (this.analyticsTimer || 0) + dt;
+            if (this.analyticsTimer >= 1.0) {
+                this.analyticsTimer = 0;
+                if (typeof this.updateAnalyticsUI === 'function') {
+                    this.updateAnalyticsUI(false);
+                }
+            }
+
         } catch (e) {
 
             console.error('Frame update error:', e);
@@ -63248,6 +64492,7 @@ updateCamera(dt = 0.016) {
 
 
 
+        const tRend0 = performance.now();
         if (this.mapping2D && this.mapping2D.isOpen) {
             this.mapping2D.renderIfNeeded();
         } else {
@@ -63263,7 +64508,37 @@ updateCamera(dt = 0.016) {
                 this.touchControls.renderFPV();
             }
         }
+        tRenderMs = performance.now() - tRend0;
+        if (this.orchestrator) {
+            this.orchestrator.recordStageTimes(tDroneMs, tSprayMs, tHeatMs, tRadarMs, tRenderMs, performance.now() - tFrame0);
+        }
 
+    }
+
+    updateAnalyticsUI(force = false) {
+        if (!this.orchestrator) return;
+        const bal = this.orchestrator.getMassBalance();
+        const manPenPct = (this.drone && this.drone.batteryManeuverPenalty) ? (this.drone.batteryManeuverPenalty * 100.0) : 0.0;
+        if (!force && bal.emittedKg <= 1e-6 && manPenPct <= 0.01 && (!this.heatmap || this.heatmap.totalLitersDeposited <= 1e-6)) {
+            return;
+        }
+        const st = this.orchestrator.computeAnalytics({ stride: force ? 1 : 4 });
+        const setTxt = (id, v) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = v;
+        };
+        setTxt('an-dose-mmm', `${st.meanDoseLHa.toFixed(1)} / ${st.maxDoseLHa.toFixed(1)} / ${st.minDoseLHa.toFixed(1)} L/ha`);
+        setTxt('an-cv-cu', `${st.cvPct.toFixed(1)}% / ${st.cuPct.toFixed(1)}%`);
+        setTxt('an-zones', `${st.pctUnderdosed.toFixed(0)}% / ${st.pctOptimal.toFixed(0)}% / ${st.pctOverdosed.toFixed(0)}%`);
+        setTxt('an-bal-emit', bal.emittedKg.toFixed(3));
+        setTxt('an-bal-air', bal.airborneKg.toFixed(3));
+        setTxt('an-bal-dep', bal.depositedKg.toFixed(3));
+        setTxt('an-bal-evap', bal.evaporatedKg.toFixed(3));
+        setTxt('an-bal-out', bal.outOfDomainKg.toFixed(3));
+        setTxt('an-bal-err', `${bal.balanceErrorPct.toFixed(2)}%`);
+        setTxt('an-batt-maneuver', `+${manPenPct.toFixed(1)}%`);
+        const physMs = (this.orchestrator.perfStats && this.orchestrator.perfStats.avgPhysicsMs) || 0.0;
+        setTxt('an-perf-ms', `${physMs.toFixed(1)} ms`);
     }
 
 
