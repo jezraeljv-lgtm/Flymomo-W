@@ -9431,11 +9431,12 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     <span style="font-size: 11px; font-weight: 700; color: #0284c7; text-transform: uppercase; letter-spacing: 0.5px;">Aeronave Agrícola</span>
                     <span id="disp-drone-model-badge" class="drone-model-badge badge-t55" style="background: #0284c7; color: #ffffff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;">DJI T55 (50L)</span>
                 </div>
-                <div class="drone-model-pills-row" style="display: flex; gap: 4px; width: 100%;">
-                    <button type="button" id="btn-model-t25p" class="btn-model-pill" data-model="T25P" style="flex: 1; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T25P (20L)</button>
-                    <button type="button" id="btn-model-t55" class="btn-model-pill active" data-model="T55" style="flex: 1; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #0284c7; background: #0284c7; color: #ffffff; box-shadow: 0 2px 6px rgba(2,132,199,0.3); transition: all 0.2s;">T55 (50L)</button>
-                    <button type="button" id="btn-model-t70p" class="btn-model-pill" data-model="T70P" style="flex: 1; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T70P (70L)</button>
-                    <button type="button" id="btn-model-t100" class="btn-model-pill" data-model="T100" style="flex: 1.1; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T100 (100L)</button>
+                <div class="drone-model-pills-row" style="display: flex; flex-wrap: wrap; gap: 4px; width: 100%;">
+                    <button type="button" id="btn-model-t25p" class="btn-model-pill" data-model="T25P" style="flex: 1 1 22%; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T25P (20L)</button>
+                    <button type="button" id="btn-model-t55" class="btn-model-pill active" data-model="T55" style="flex: 1 1 22%; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #0284c7; background: #0284c7; color: #ffffff; box-shadow: 0 2px 6px rgba(2,132,199,0.3); transition: all 0.2s;">T55 (50L)</button>
+                    <button type="button" id="btn-model-t70p" class="btn-model-pill" data-model="T70P" style="flex: 1 1 22%; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T70P (70L)</button>
+                    <button type="button" id="btn-model-t100" class="btn-model-pill" data-model="T100" style="flex: 1 1 24%; padding: 6px 2px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">T100 (100L)</button>
+                    <button type="button" id="btn-model-m3m" class="btn-model-pill" data-model="M3M" style="flex: 1 1 100%; padding: 6px 4px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.2s;">Mavic 3M (Multiespectral NDVI · 951 g)</button>
                 </div>
                 <!-- Conmutador de Carga Agrícola DJI (Aspersión Líquida vs Esparcidor vs Sistema de Carga) -->
                 <div id="t100-payload-toggle-wrap" style="display: none; margin-top: 4px; padding: 5px 8px; background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
@@ -12733,7 +12734,8 @@ const CONFIG = {
             T25P: { minW: 4.0, maxW: 7.0,  points: [[1.5, 4.0], [2.0, 5.2], [2.5, 6.0], [3.0, 6.6], [4.0, 7.0]] },
             T55:  { minW: 4.0, maxW: 11.0, points: [[1.5, 4.0], [2.0, 6.0], [2.5, 7.5], [3.5, 9.0], [4.5, 10.0], [6.0, 11.0]] },
             T70P: { minW: 4.0, maxW: 11.0, points: [[1.5, 4.0], [2.0, 6.0], [2.5, 7.5], [3.5, 9.0], [4.5, 10.0], [6.0, 11.0]] },
-            T100: { minW: 5.0, maxW: 13.0, points: [[1.5, 5.0], [2.0, 7.0], [2.5, 8.6], [3.5, 10.5], [4.5, 11.8], [6.0, 13.0]] }
+            T100: { minW: 5.0, maxW: 13.0, points: [[1.5, 5.0], [2.0, 7.0], [2.5, 8.6], [3.5, 10.5], [4.5, 11.8], [6.0, 13.0]] },
+            M3M:  { minW: 1.2, maxW: 65.0, isMultispectral: true, hfovDeg: 61.2, points: [[1.0, 1.2], [60.0, 65.0]] }
         },
 
         getModelSwathSpec: function(droneModel = null) {
@@ -12744,6 +12746,7 @@ const CONFIG = {
             let key = String(raw || 'T70P').toUpperCase();
             if (key === 'T70') key = 'T70P';
             if (key === 'T25') key = 'T25P';
+            if (key === 'MAVIC3M' || key === 'MAVIC_3M') key = 'M3M';
             return (this.modelSwathSpecs && this.modelSwathSpecs[key]) ? this.modelSwathSpecs[key] : this.modelSwathSpecs.T70P;
         },
 
@@ -12757,6 +12760,12 @@ const CONFIG = {
         calculateSwathWidth: function(altitude, speedMs = 5.5, flowRateLMin = 6.0, droneModel = null) {
             const H = Math.max(0.5, altitude);
             const spec = this.getModelSwathSpec(droneModel);
+            if (spec && spec.isMultispectral) {
+                // Huella óptica real de cámara multiespectral Mavic 3M (HFOV 61.2° -> W = 2*H*tan(30.6°))
+                const halfRad = ((spec.hfovDeg || 61.2) * 0.5) * (Math.PI / 180.0);
+                const wOpt = 2.0 * H * Math.tan(halfRad);
+                return Math.max(spec.minW, Math.min(spec.maxW, wOpt));
+            }
             const pts = spec.points;
             let baseW = pts[0][1];
             if (H <= pts[0][0]) {
@@ -12782,6 +12791,9 @@ const CONFIG = {
          */
         calculateVisualSwathWidth: function(effectiveSwathM, droneModel = null) {
             const spec = this.getModelSwathSpec(droneModel);
+            if (spec && spec.isMultispectral) {
+                return Math.max(spec.minW, Math.min(spec.maxW, effectiveSwathM || 4.0));
+            }
             const wEff = Math.max(0.5, Math.min(spec.maxW, effectiveSwathM || 7.2));
             return wEff + 2.0;
         },
@@ -13550,6 +13562,10 @@ class HeatmapSystem {
 
         this.totalLitersDeposited = 0;
         this.impactCount = 0;
+        this.ndviScannedPixels = 0;
+        this.ndviMeanValue = 0.0;
+        if (!this._ndviMask) this._ndviMask = new Uint8Array(this.resX * this.resY);
+        else this._ndviMask.fill(0);
         this.northCoveredM2 = 0;
         this.southCoveredM2 = 0;
         this.coveredAreaM2 = 0;
@@ -14001,6 +14017,202 @@ class HeatmapSystem {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, prevFlipY);
         gl.bindTexture(gl.TEXTURE_2D, prevTex);
         return true;
+    }
+
+    /**
+     * Evalúa el índice NDVI sintético-agronómico realista en coordenadas mundiales (x, z)
+     * acoplado a las zonas de vigor de VRAPrescriptionManager + microvariación de surco.
+     */
+    _sampleFieldNDVI(wx, wz) {
+        let ndvi = 0.64;
+        // Zonas de estrés hídrico / nutricional (coherentes con VRA NDVI)
+        const d1a = Math.hypot((wx - 28.0) / 18.0, (wz - 55.0) / 35.0);
+        if (d1a < 1.35) {
+            const t = Math.max(0.0, 1.0 - d1a / 1.35);
+            ndvi -= 0.34 * t * t;
+        }
+        const d1b = Math.hypot((wx + 28.0) / 16.0, (wz + 55.0) / 28.0);
+        if (d1b < 1.35) {
+            const t = Math.max(0.0, 1.0 - d1b / 1.35);
+            ndvi -= 0.31 * t * t;
+        }
+        // Zona adicional de estrés leve en borde noroeste
+        const d1c = Math.hypot((wx + 22.0) / 14.0, (wz - 78.0) / 18.0);
+        if (d1c < 1.3) {
+            const t = Math.max(0.0, 1.0 - d1c / 1.3);
+            ndvi -= 0.25 * t * t;
+        }
+        // Zonas de vigor alto / follaje denso
+        const d3a = Math.hypot((wx - 5.0) / 24.0, (wz + 5.0) / 20.0);
+        if (d3a < 1.3) {
+            const t = Math.max(0.0, 1.0 - d3a / 1.3);
+            ndvi += 0.21 * t * t;
+        }
+        const d3b = Math.hypot((wx + 20.0) / 18.0, (wz + 80.0) / 16.0);
+        if (d3b < 1.3) {
+            const t = Math.max(0.0, 1.0 - d3b / 1.3);
+            ndvi += 0.18 * t * t;
+        }
+        const d3c = Math.hypot((wx - 24.0) / 16.0, (wz + 42.0) / 22.0);
+        if (d3c < 1.25) {
+            const t = Math.max(0.0, 1.0 - d3c / 1.25);
+            ndvi += 0.16 * t * t;
+        }
+        // Camino central / helipuerto (suelo desnudo -> NDVI bajo)
+        if (Math.abs(wz) < 6.5) {
+            const roadFactor = Math.max(0.0, 1.0 - Math.abs(wz) / 6.5);
+            ndvi -= 0.44 * roadFactor;
+        }
+        // Micro-variación natural orgánica de dosel y surcos
+        const micro = 0.045 * Math.sin(wx * 0.19 + wz * 0.13) * Math.cos(wx * 0.11 - wz * 0.21)
+                    + 0.025 * Math.sin(wz * 2.51);
+        return Math.max(0.10, Math.min(0.92, ndvi + micro));
+    }
+
+    /**
+     * Convierte un valor NDVI [0.10..0.92] a paleta agronómica estándar (Rojo -> Ámbar -> Amarillo -> Verde Lima -> Verde Esmeralda)
+     */
+    _ndviToRGBA(ndvi, out) {
+        const dst = out || this._scratchColor;
+        const t = Math.max(0.0, Math.min(1.0, (ndvi - 0.15) / 0.72));
+        let r, g, b;
+        if (t < 0.25) {
+            const u = t / 0.25;
+            r = 215 + 25 * u; g = 45 + 95 * u; b = 38;
+        } else if (t < 0.50) {
+            const u = (t - 0.25) / 0.25;
+            r = 240 - 10 * u; g = 140 + 75 * u; b = 38 + 12 * u;
+        } else if (t < 0.75) {
+            const u = (t - 0.50) / 0.25;
+            r = 230 - 125 * u; g = 215 - 10 * u; b = 50 + 18 * u;
+        } else {
+            const u = (t - 0.75) / 0.25;
+            r = 105 - 90 * u; g = 205 - 50 * u; b = 68 + 24 * u;
+        }
+        dst.r = Math.round(r);
+        dst.g = Math.round(g);
+        dst.b = Math.round(b);
+        dst.a = 188;
+        return dst;
+    }
+
+    /**
+     * Barrido de cámara multiespectral del DJI Mavic 3M:
+     * Proyecta la huella óptica 4:3 (HFOV 61.2°) según altitud sobre cultivo y revela el mapa de vigor NDVI
+     * sin consumir líquido ni modificar doseGrid de aspersión.
+     */
+    addMultispectralScan(worldX, worldZ, altAGL, droneVel = null, droneQuat = null, dt = 0.016) {
+        if (!this.imageData) return null;
+        if (!this._ndviMask) this._ndviMask = new Uint8Array(this.resX * this.resY);
+
+        const H = Math.max(1.0, altAGL || 5.0);
+        const wScan = (CONFIG.spray && typeof CONFIG.spray.calculateSwathWidth === 'function')
+            ? CONFIG.spray.calculateSwathWidth(H, 0, 0, 'M3M')
+            : Math.max(1.2, Math.min(65.0, 2.0 * H * Math.tan(30.6 * Math.PI / 180.0)));
+        const lScan = Math.max(1.0, Math.min(48.0, wScan * 0.75)); // Sensor 4:3
+
+        // Orientación de la huella según el rumbo horizontal del dron
+        let fwdX = 0.0, fwdZ = 1.0;
+        if (droneQuat) {
+            const fx = 2.0 * (droneQuat.x * droneQuat.z + droneQuat.w * droneQuat.y);
+            const fz = 1.0 - 2.0 * (droneQuat.x * droneQuat.x + droneQuat.y * droneQuat.y);
+            const fl = Math.hypot(fx, fz);
+            if (fl > 1e-4) { fwdX = fx / fl; fwdZ = fz / fl; }
+        }
+        const rightX = -fwdZ;
+        const rightZ = fwdX;
+
+        const halfW = this.fieldWidth * 0.5;
+        const halfL = this.fieldLength * 0.5;
+        const resX = this.resX;
+        const resY = this.resY;
+        const mPerPx = this.fieldWidth / resX;
+        const mPerPz = this.fieldLength / resY;
+        const pixelAreaM2 = mPerPx * mPerPz;
+
+        const halfSpanX = wScan * 0.5;
+        const halfSpanL = lScan * 0.5;
+        const boundR = Math.hypot(halfSpanX, halfSpanL);
+
+        const gxMin = Math.max(0, Math.floor((worldX - boundR + halfW) / mPerPx));
+        const gxMax = Math.min(resX - 1, Math.ceil((worldX + boundR + halfW) / mPerPx));
+        const gyMin = Math.max(0, Math.floor((worldZ - boundR + halfL) / mPerPz));
+        const gyMax = Math.min(resY - 1, Math.ceil((worldZ + boundR + halfL) / mPerPz));
+        if (gxMax < gxMin || gyMax < gyMin) return { wScan, lScan, newPixels: 0 };
+
+        // Paso submuestreado a gran altitud para mantener 60 FPS constantes al escanear >30 m de ancho
+        const spanPx = Math.max(gxMax - gxMin + 1, gyMax - gyMin + 1);
+        const step = (spanPx > 320) ? 4 : ((spanPx > 180) ? 2 : 1);
+
+        const imgData = this.imageData.data;
+        const mask = this._ndviMask;
+        const col = this._scratchColor;
+        let pMinX = resX, pMinY = resY, pMaxX = -1, pMaxY = -1;
+        let newPixels = 0;
+        let ndviSum = 0.0;
+        let ndviSamples = 0;
+
+        for (let gy = gyMin; gy <= gyMax; gy += step) {
+            const wz = (gy + 0.5) * mPerPz - halfL;
+            const dz = wz - worldZ;
+            for (let gx = gxMin; gx <= gxMax; gx += step) {
+                const wx = (gx + 0.5) * mPerPx - halfW;
+                const dx = wx - worldX;
+                const latProj = dx * rightX + dz * rightZ;
+                if (latProj < -halfSpanX || latProj > halfSpanX) continue;
+                const lonProj = dx * fwdX + dz * fwdZ;
+                if (lonProj < -halfSpanL || lonProj > halfSpanL) continue;
+
+                const idx0 = gy * resX + gx;
+                if (mask[idx0]) continue;
+
+                const ndvi = this._sampleFieldNDVI(wx, wz);
+                this._ndviToRGBA(ndvi, col);
+                ndviSum += ndvi;
+                ndviSamples++;
+
+                const yEnd = Math.min(gyMax, gy + step - 1);
+                const xEnd = Math.min(gxMax, gx + step - 1);
+                for (let sy = gy; sy <= yEnd; sy++) {
+                    const rowBase = sy * resX;
+                    const syWorldZ = (sy + 0.5) * mPerPz - halfL;
+                    for (let sx = gx; sx <= xEnd; sx++) {
+                        const idx = rowBase + sx;
+                        if (mask[idx]) continue;
+                        mask[idx] = 1;
+                        const pIdx = idx * 4;
+                        imgData[pIdx + 0] = col.r;
+                        imgData[pIdx + 1] = col.g;
+                        imgData[pIdx + 2] = col.b;
+                        imgData[pIdx + 3] = col.a;
+                        newPixels++;
+                        this.coveredAreaM2 += pixelAreaM2;
+                        if (syWorldZ >= 0) this.northCoveredM2 += pixelAreaM2;
+                        else this.southCoveredM2 += pixelAreaM2;
+                    }
+                }
+                if (gx < pMinX) pMinX = gx;
+                if (xEnd > pMaxX) pMaxX = xEnd;
+                if (gy < pMinY) pMinY = gy;
+                if (yEnd > pMaxY) pMaxY = yEnd;
+            }
+        }
+
+        if (newPixels > 0 && pMaxX >= pMinX && pMaxY >= pMinY) {
+            this.ndviScannedPixels += newPixels;
+            if (ndviSamples > 0) {
+                const batchMean = ndviSum / ndviSamples;
+                this.ndviMeanValue = (this.ndviMeanValue > 0)
+                    ? (this.ndviMeanValue * 0.85 + batchMean * 0.15)
+                    : batchMean;
+            }
+            this.dirty = true;
+            if (pMinX < this.dirtyMinX) this.dirtyMinX = pMinX;
+            if (pMinY < this.dirtyMinY) this.dirtyMinY = pMinY;
+            if (pMaxX > this.dirtyMaxX) this.dirtyMaxX = pMaxX;
+            if (pMaxY > this.dirtyMaxY) this.dirtyMaxY = pMaxY;
+        }
+        return { wScan, lScan, newPixels, ndviMean: this.ndviMeanValue };
     }
 
     /**
@@ -16125,7 +16337,8 @@ class SpraySystem {
      */
     update(dt) {
         const inNoSpray = (window.app && window.app.terrain && typeof window.app.terrain.isInNoSprayZone === 'function' && this.drone && this.drone.position && window.app.terrain.isInNoSprayZone(this.drone.position.x, this.drone.position.z));
-        const isSpraying = this.config.active && this.drone && this.drone.waterRemaining > 0.01 && !inNoSpray;
+        const isM3M = !!(this.drone && this.drone.currentModel === 'M3M');
+        const isSpraying = !isM3M && this.config.active && this.drone && this.drone.waterRemaining > 0.01 && !inNoSpray;
         const dyeInfo = this.getDyeColorInfo();
 
         // Calcular parámetros dinámicos de física según aeronave agrícola
@@ -18407,7 +18620,7 @@ class MissionPlanner {
 
         // Rellenar tanque para garantizar que disponga del caldo necesario para la misión
         const reqBroth = (this.kpis && this.kpis.totalBrothL) ? this.kpis.totalBrothL : (this.doseLHa * (this.kpis && this.kpis.bounds ? this.kpis.bounds.areaHa : 1.0));
-        if (this.drone.waterRemaining < this.drone.tankCapacity * 0.90 || this.drone.waterRemaining < reqBroth) {
+        if (this.drone.currentModel !== 'M3M' && (this.drone.waterRemaining < this.drone.tankCapacity * 0.90 || this.drone.waterRemaining < reqBroth)) {
             this.drone.refillTank();
         }
 
@@ -29275,6 +29488,676 @@ if (typeof window !== 'undefined') {
     window.createRealisticAgrasT55 = createRealisticAgrasT55;
 
 }
+// =========================================================================
+// MODELO 3D CAD REALISTA 1:1 - DJI MAVIC 3 MULTIESPECTRAL (MAVIC 3M)
+// Dimensiones oficiales PDF FlyMomo (escala exacta 1:1 en metros):
+//   Largo desplegado (sin hélices): 347.5 mm (0.3475 m)
+//   Ancho desplegado (sin hélices): 283.0 mm (0.2830 m)
+//   Alto desplegado (con RTK):      139.6 mm (0.1396 m)
+//   Diagonal entre ejes de motores: 380.1 mm (0.3801 m)
+//   Módulo RTK superior:            50.2 x 40.2 x 66.2 mm
+//   Peso neto operativo:            951 g (MTOW 1,050 g)
+// =========================================================================
+function createRealisticMavic3M() {
+    const droneGroup = new THREE.Group();
+    droneGroup.name = 'DJI_Mavic_3M_Multispectral_1to1';
+
+    // =========================================================================
+    // DIMENSIONES REALES 1:1 (Ficha Técnica Oficial DJI Mavic 3 Multiespectral)
+    //   Desplegado sin hélices (con RTK): 347.5 mm (L) × 283.0 mm (A) × 139.6 mm (H)
+    //   Diagonal motor a motor: 380.1 mm | Módulo RTK: 50.2 × 40.2 × 66.2 mm
+    //   Hélices 9.4" (238.8 mm diámetro) negras mate con puntas naranjas
+    //   Sistema local: y = 0.0000 m apoyo de patas, +Z nariz/gimbal, +Y hacia arriba
+    // =========================================================================
+
+    // Paleta de materiales satinados fieles a las fotos oficiales DJI Enterprise
+    const matBodyGraphite = new THREE.MeshStandardMaterial({
+        color: 0x4f555e, // Gris grafito mate antirreflejo (chasis superior)
+        roughness: 0.56,
+        metalness: 0.14
+    });
+    const matBodyMid = new THREE.MeshStandardMaterial({
+        color: 0x454b53, // Brazos y flancos grafito medio
+        roughness: 0.58,
+        metalness: 0.14
+    });
+    const matBodyDark = new THREE.MeshStandardMaterial({
+        color: 0x2c3037, // Vientre, patas, bisagras y detalle inferior
+        roughness: 0.64,
+        metalness: 0.16
+    });
+    const matRtkMatte = new THREE.MeshStandardMaterial({
+        color: 0x525861, // Domo RTK grafito mate
+        roughness: 0.58,
+        metalness: 0.12
+    });
+    const matGimbalMetal = new THREE.MeshStandardMaterial({
+        color: 0x24282f, // Aluminio/magnesio anodizado oscuro del gimbal
+        roughness: 0.34,
+        metalness: 0.52
+    });
+    const matMatteBlack = new THREE.MeshStandardMaterial({
+        color: 0x15171b, // Motores, hélices, biseles de sensores
+        roughness: 0.46,
+        metalness: 0.24
+    });
+    const matChrome = new THREE.MeshStandardMaterial({
+        color: 0x9aa3af, // Tornillos de hélice y aros finos
+        roughness: 0.25,
+        metalness: 0.85
+    });
+    const matLensGlass = new THREE.MeshStandardMaterial({
+        color: 0x060b12, // Vidrio óptico multiespectral/RGB
+        roughness: 0.06,
+        metalness: 0.92
+    });
+    const matFilterRing = new THREE.MeshStandardMaterial({
+        color: 0x2c6eb5, // Reflejo AR sutil en lentes multiespectrales
+        roughness: 0.18,
+        metalness: 0.78
+    });
+    const matPropOrange = new THREE.MeshStandardMaterial({
+        color: 0xf97316, // Puntas naranja seguridad oficial DJI 9.4"
+        roughness: 0.36,
+        metalness: 0.06
+    });
+    const matSunlightSensor = new THREE.MeshStandardMaterial({
+        color: 0xeaf0f6, // Sensor superior trasero de irradiancia solar (blanco translúcido)
+        roughness: 0.22,
+        metalness: 0.04,
+        emissive: 0x1e293b,
+        emissiveIntensity: 0.18
+    });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
+    const matHeadlightLens = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.0,
+        roughness: 0.15,
+        metalness: 0.2
+    });
+
+    // Helper: etiqueta tipográfica "MAVIC 3 ENTERPRISE" en canvas de alta nitidez
+    function makeEnterpriseDecalMat() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 42px "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillText('MAVIC 3', 18, 48);
+        ctx.font = '500 38px "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#b99f6b'; // Dorado/arena Enterprise oficial
+        ctx.fillText('ENTERPRISE', 208, 48);
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    }
+
+    function makeDjiLogoMat(scaleW = 128, scaleH = 64) {
+        const c = document.createElement('canvas');
+        c.width = scaleW;
+        c.height = scaleH;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, scaleW, scaleH);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'italic 900 40px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('dji', scaleW / 2, scaleH / 2);
+        const tex = new THREE.CanvasTexture(c);
+        return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. FUSELAJE ESCULPIDO AERODINÁMICO (perfil lateral biselado extruido)
+    //    Longitud del cuerpo ~220 mm (z: -0.118 a +0.106), ancho ~84 mm (x: ±0.042)
+    //    Altura vientre en y = 0.044 m, lomo dorsal en y = 0.095 m
+    // -------------------------------------------------------------------------
+    const bodyGroup = new THREE.Group();
+    droneGroup.add(bodyGroup);
+
+    // Perfil lateral (en plano 2D X=z_body, Y=y_body) extruido a lo ancho y biselado
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(-0.112, 0.056);   // Cola trasera baja
+    bodyShape.lineTo(-0.088, 0.045);   // Vientre trasero
+    bodyShape.lineTo( 0.055, 0.044);   // Vientre central plano
+    bodyShape.lineTo( 0.096, 0.058);   // Arco bajo frontal sobre el gimbal
+    bodyShape.quadraticCurveTo(0.110, 0.074, 0.100, 0.091); // Frente redondeado
+    bodyShape.quadraticCurveTo(0.082, 0.098, 0.042, 0.097); // Visera frontal suave
+    bodyShape.lineTo(-0.042, 0.093);   // Lomo dorsal (base RTK)
+    bodyShape.lineTo(-0.104, 0.080);   // Pendiente trasera hacia batería/sensor solar
+    bodyShape.quadraticCurveTo(-0.118, 0.072, -0.112, 0.056);
+
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+        depth: 0.068,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.006,
+        bevelSegments: 4,
+        curveSegments: 14
+    });
+    // Centrar en X (la extrusión es en +Z local -> rotamos -90° en Y para que shape X sea +Z nariz)
+    bodyGeo.translate(0, 0, -0.034);
+    bodyGeo.rotateY(-Math.PI / 2);
+    const mainFuselage = new THREE.Mesh(bodyGeo, matBodyGraphite);
+    mainFuselage.castShadow = true;
+    mainFuselage.receiveShadow = true;
+    bodyGroup.add(mainFuselage);
+
+    // Tapa inferior oscura estilizada (vientre con sensores ópticos y rejillas)
+    const bellyGeo = new THREE.BoxGeometry(0.056, 0.010, 0.155);
+    const belly = new THREE.Mesh(bellyGeo, matBodyDark);
+    belly.position.set(0, 0.041, -0.012);
+    bodyGroup.add(belly);
+
+    // Paquete de batería inteligente trasera integrada (negro/grafito oscuro con clip)
+    const rearBattery = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.026, 0.038), matBodyDark);
+    rearBattery.position.set(0, 0.066, -0.104);
+    bodyGroup.add(rearBattery);
+
+    // Rejilla frontal de ventilación en la visera dorsal (Foto 1)
+    const frontVent = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.003, 0.008), matMatteBlack);
+    frontVent.position.set(0, 0.102, 0.072);
+    bodyGroup.add(frontVent);
+
+    // Rejillas laterales de refrigeración (Foto 3)
+    for (const sx of [-1, 1]) {
+        const sideVent = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.022), matMatteBlack);
+        sideVent.position.set(sx * 0.0435, 0.058, -0.028);
+        bodyGroup.add(sideVent);
+    }
+
+    // Dos ojos de visión omnidireccional frontales empotrados en esquinas de la nariz (Fotos 2 y 3)
+    for (const sx of [-1, 1]) {
+        const eyePod = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 12), matBodyDark);
+        eyePod.scale.set(1.0, 0.95, 1.15);
+        eyePod.position.set(sx * 0.035, 0.084, 0.095);
+        bodyGroup.add(eyePod);
+
+        const eyeLens = new THREE.Mesh(new THREE.SphereGeometry(0.0080, 14, 12), matLensGlass);
+        eyeLens.position.set(sx * 0.0375, 0.0845, 0.1015);
+        bodyGroup.add(eyeLens);
+    }
+
+    // Ojos de visión trasera + Sensor superior de irradiancia solar (blanco translúcido, Foto 1)
+    for (const sx of [-1, 1]) {
+        const rearEye = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 12, 10), matLensGlass);
+        rearEye.position.set(sx * 0.021, 0.080, -0.106);
+        bodyGroup.add(rearEye);
+    }
+    const sunBezel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.005, 0.018), matMatteBlack);
+    sunBezel.position.set(0, 0.084, -0.098);
+    sunBezel.rotation.x = -0.16;
+    bodyGroup.add(sunBezel);
+    const sunSensor = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0062, 0.004, 16), matSunlightSensor);
+    sunSensor.position.set(0, 0.0865, -0.098);
+    sunSensor.rotation.x = -0.16;
+    bodyGroup.add(sunSensor);
+
+    // Sensores ópticos inferiores + luz auxiliar inferior en el vientre (Foto 4)
+    for (const sx of [-0.014, 0.014]) {
+        const downEye = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.004, 12), matLensGlass);
+        downEye.position.set(sx, 0.0365, -0.036);
+        bodyGroup.add(downEye);
+    }
+    const auxLed = new THREE.Mesh(new THREE.CylinderGeometry(0.0050, 0.0050, 0.003, 12), matHeadlightLens);
+    auxLed.position.set(0, 0.0365, -0.008);
+    bodyGroup.add(auxLed);
+
+    // Logotipos "dji" en el lomo trasero y frente de la base RTK (Fotos 1 y 2)
+    const djiLogoMat = makeDjiLogoMat();
+    const djiRear = new THREE.Mesh(new THREE.PlaneGeometry(0.020, 0.010), djiLogoMat);
+    djiRear.rotation.x = -Math.PI / 2 - 0.12;
+    djiRear.position.set(0, 0.0955, -0.064);
+    bodyGroup.add(djiRear);
+
+    const djiFront = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.009), djiLogoMat);
+    djiFront.rotation.x = -Math.PI / 2 + 0.08;
+    djiFront.position.set(0, 0.1035, 0.046);
+    bodyGroup.add(djiFront);
+
+    // -------------------------------------------------------------------------
+    // 2. MÓDULO RTK SUPERIOR OFICIAL (50.2 × 40.2 × 66.2 mm)
+    //    Base montura + 2 tornillos moleteados + domo cilíndrico hasta y = 0.1396 m
+    // -------------------------------------------------------------------------
+    const rtkGroup = new THREE.Group();
+    rtkGroup.position.set(0, 0.095, 0.004);
+    droneGroup.add(rtkGroup);
+
+    // Montura/collarín base acoplado al lomo dorsal
+    const rtkBaseShape = new THREE.Shape();
+    rtkBaseShape.moveTo(-0.023, -0.020);
+    rtkBaseShape.lineTo( 0.023, -0.020);
+    rtkBaseShape.quadraticCurveTo(0.026, 0, 0.020, 0.020);
+    rtkBaseShape.lineTo(-0.020, 0.020);
+    rtkBaseShape.quadraticCurveTo(-0.026, 0, -0.023, -0.020);
+    const rtkBaseGeo = new THREE.ExtrudeGeometry(rtkBaseShape, {
+        depth: 0.009,
+        bevelEnabled: true,
+        bevelThickness: 0.002,
+        bevelSize: 0.002,
+        bevelSegments: 3
+    });
+    rtkBaseGeo.rotateX(Math.PI / 2);
+    const rtkBase = new THREE.Mesh(rtkBaseGeo, matRtkMatte);
+    rtkBase.position.y = 0.009;
+    rtkGroup.add(rtkBase);
+
+    // 2 tornillos moleteados laterales de sujeción RTK (Fotos 1, 2 y 3)
+    for (const sx of [-1, 1]) {
+        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0045, 0.013, 14), matBodyDark);
+        screw.position.set(sx * 0.0235, 0.012, 0.001);
+        rtkGroup.add(screw);
+    }
+
+    // Domo cilíndrico principal RTK (taper sutil hacia arriba + tapa biselada)
+    // Altura total: 0.095 + 0.0446 = 0.1396 m exactos del PDF!
+    const rtkTower = new THREE.Mesh(new THREE.CylinderGeometry(0.0178, 0.0198, 0.036, 24), matRtkMatte);
+    rtkTower.position.y = 0.0245;
+    rtkTower.castShadow = true;
+    rtkGroup.add(rtkTower);
+
+    const rtkCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0178, 0.0028, 24), matRtkMatte);
+    rtkCap.position.y = 0.0432;
+    rtkGroup.add(rtkCap);
+
+    // -------------------------------------------------------------------------
+    // 3. GIMBAL 3 EJES + CÁMARA MULTIESPECTRAL 4 BANDAS (G, R, RE, NIR) + 20 MP RGB
+    //    Fiel a Fotos 2, 3 y 4: barra superior de 4 lentes + cámara RGB cuadrada abajo
+    // -------------------------------------------------------------------------
+    const gimbalGroup = new THREE.Group();
+    gimbalGroup.position.set(0, 0.052, 0.104);
+    droneGroup.add(gimbalGroup);
+
+    // Brazos laterales en U del estabilizador de 3 ejes + motores de pitch laterales
+    const gimbalYoke = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.006, 0.018), matGimbalMetal);
+    gimbalYoke.position.set(0, 0.024, -0.005);
+    gimbalGroup.add(gimbalYoke);
+
+    for (const sx of [-1, 1]) {
+        const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.026, 0.014), matGimbalMetal);
+        sideArm.position.set(sx * 0.026, 0.006, -0.004);
+        gimbalGroup.add(sideArm);
+
+        const pitchMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.008, 16), matGimbalMetal);
+        pitchMotor.rotation.z = Math.PI / 2;
+        pitchMotor.position.set(sx * 0.0265, -0.004, 0.002);
+        gimbalGroup.add(pitchMotor);
+    }
+
+    // Carcasa principal del cabezal óptico (perfil compacto redondeado)
+    const camHousingShape = new THREE.Shape();
+    camHousingShape.moveTo(-0.020, -0.020);
+    camHousingShape.lineTo( 0.020, -0.020);
+    camHousingShape.quadraticCurveTo(0.024, -0.018, 0.024, -0.010);
+    camHousingShape.lineTo( 0.024,  0.014);
+    camHousingShape.quadraticCurveTo(0.024,  0.019, 0.018,  0.019);
+    camHousingShape.lineTo(-0.018,  0.019);
+    camHousingShape.quadraticCurveTo(-0.024, 0.019, -0.024, 0.014);
+    camHousingShape.lineTo(-0.024, -0.010);
+    camHousingShape.quadraticCurveTo(-0.024, -0.018, -0.020, -0.020);
+    const camHousingGeo = new THREE.ExtrudeGeometry(camHousingShape, {
+        depth: 0.024,
+        bevelEnabled: true,
+        bevelThickness: 0.0025,
+        bevelSize: 0.0020,
+        bevelSegments: 3
+    });
+    camHousingGeo.translate(0, 0, -0.012);
+    const camHousing = new THREE.Mesh(camHousingGeo, matGimbalMetal);
+    camHousing.position.set(0, 0.000, 0.002);
+    camHousing.castShadow = true;
+    gimbalGroup.add(camHousing);
+
+    // Placa frontal oscura de la barra superior de 4 lentes multiespectrales (G, R, RE, NIR)
+    const msBar = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.0125, 0.004), matMatteBlack);
+    msBar.position.set(0, 0.0105, 0.0155);
+    gimbalGroup.add(msBar);
+
+    const lensXs = [-0.0155, -0.0052, 0.0052, 0.0155];
+    const bandColors = [0x22c55e, 0xef4444, 0xd946ef, 0x3b82f6]; // Tinte AR sutil G, R, RE, NIR
+    for (let i = 0; i < 4; i++) {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.0038, 0.0007, 8, 16),
+            new THREE.MeshStandardMaterial({ color: bandColors[i], roughness: 0.25, metalness: 0.75 })
+        );
+        ring.position.set(lensXs[i], 0.0105, 0.0178);
+        gimbalGroup.add(ring);
+
+        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.0033, 0.0033, 0.0025, 14), matLensGlass);
+        glass.rotation.x = Math.PI / 2;
+        glass.position.set(lensXs[i], 0.0105, 0.0172);
+        gimbalGroup.add(glass);
+    }
+
+    // Cámara inferior cuadrada RGB 20 MP (4/3 CMOS) con bisel y barril circular
+    const rgbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.021, 0.004), matMatteBlack);
+    rgbFrame.position.set(0, -0.0085, 0.0155);
+    gimbalGroup.add(rgbFrame);
+
+    const rgbRing = new THREE.Mesh(new THREE.TorusGeometry(0.0072, 0.0010, 10, 20), matFilterRing);
+    rgbRing.position.set(0, -0.0085, 0.0180);
+    gimbalGroup.add(rgbRing);
+
+    const rgbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 18), matLensGlass);
+    rgbLens.rotation.x = Math.PI / 2;
+    rgbLens.position.set(0, -0.0085, 0.0174);
+    gimbalGroup.add(rgbLens);
+
+    // -------------------------------------------------------------------------
+    // 4. 4 BRAZOS DELGADOS ESCULPIDOS + PATAS INTEGRADAS + MOTORES + HÉLICES 9.4"
+    //    Diagonal exacta: 380.1 mm | Envergadura sin hélices: 283.0 mm (X) × 347.5 mm (Z)
+    // -------------------------------------------------------------------------
+    const rotors = [];
+    const rotorOrigins = [];
+    const armPivots = [];
+    const armLights = [];
+    const armHalos = [];
+    const enterpriseDecalMat = makeEnterpriseDecalMat();
+
+    // Geometría de pala aerodinámica curvada/afilada (9.4" -> radio 0.1194 m)
+    function createSweptBladeMesh(matBlack, matOrange, dir) {
+        const bladeGrp = new THREE.Group();
+        // Cuerpo negro de la pala (de r=0.010 a r=0.098)
+        const sBlack = new THREE.Shape();
+        sBlack.moveTo(0.010, -0.0045);
+        sBlack.quadraticCurveTo(0.048, -0.0125, 0.098, -0.0082);
+        sBlack.lineTo(0.098,  0.0078);
+        sBlack.quadraticCurveTo(0.048,  0.0100, 0.010,  0.0045);
+        sBlack.closePath();
+        const gBlack = new THREE.ExtrudeGeometry(sBlack, { depth: 0.0016, bevelEnabled: false });
+        gBlack.rotateX(Math.PI / 2);
+        gBlack.translate(0, 0.0008, 0);
+        const mBlack = new THREE.Mesh(gBlack, matBlack);
+        mBlack.rotation.x = dir * 0.11; // Paso aerodinámico sutil
+        bladeGrp.add(mBlack);
+
+        // Punta naranja seguridad DJI (de r=0.098 a r=0.1194)
+        const sTip = new THREE.Shape();
+        sTip.moveTo(0.098, -0.0082);
+        sTip.lineTo(0.117, -0.0055);
+        sTip.quadraticCurveTo(0.1205, 0.0, 0.115, 0.0055);
+        sTip.lineTo(0.098,  0.0078);
+        sTip.closePath();
+        const gTip = new THREE.ExtrudeGeometry(sTip, { depth: 0.0016, bevelEnabled: false });
+        gTip.rotateX(Math.PI / 2);
+        gTip.translate(0, 0.0008, 0);
+        const mTip = new THREE.Mesh(gTip, matOrange);
+        mTip.rotation.x = dir * 0.11;
+        bladeGrp.add(mTip);
+
+        return bladeGrp;
+    }
+
+    const motorSpecs = [
+        // Delantero Izquierdo (R1, CW)
+        { name: 'R1_FL', root: [-0.036, 0.072,  0.046], tip: [-0.1415, 0.076,  0.114], dir: -1, isFront: true,  sx: -1, sz:  1 },
+        // Delantero Derecho (R2, CCW)
+        { name: 'R2_FR', root: [ 0.036, 0.072,  0.046], tip: [ 0.1415, 0.076,  0.114], dir:  1, isFront: true,  sx:  1, sz:  1 },
+        // Trasero Derecho (R3, CW)
+        { name: 'R3_RR', root: [ 0.030, 0.056, -0.056], tip: [ 0.1325, 0.046, -0.156], dir: -1, isFront: false, sx:  1, sz: -1 },
+        // Trasero Izquierdo (R4, CCW)
+        { name: 'R4_RL', root: [-0.030, 0.056, -0.056], tip: [-0.1325, 0.046, -0.156], dir:  1, isFront: false, sx: -1, sz: -1 }
+    ];
+
+    motorSpecs.forEach((m, idx) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(m.root[0], m.root[1], m.root[2]);
+        droneGroup.add(pivot);
+        armPivots.push(pivot);
+
+        const dx = m.tip[0] - m.root[0];
+        const dy = m.tip[1] - m.root[1];
+        const dz = m.tip[2] - m.root[2];
+        const armLen = Math.hypot(dx, dy, dz);
+
+        // Brazo delgado y estilizado (sección cilíndrica/ovalada cónica grafito)
+        const armContainer = new THREE.Group();
+        const dirVec = new THREE.Vector3(dx, dy, dz).normalize();
+        armContainer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dirVec);
+
+        const armTubeGeo = new THREE.CylinderGeometry(0.0052, 0.0076, armLen, 12);
+        armTubeGeo.rotateX(Math.PI / 2);
+        armTubeGeo.scale(0.85, 1.25, 1.0); // Perfil aerodinámico delgado
+        const armTube = new THREE.Mesh(armTubeGeo, matBodyMid);
+        armTube.position.z = armLen * 0.5;
+        armTube.castShadow = true;
+        armContainer.add(armTube);
+
+        // Etiqueta "MAVIC 3 ENTERPRISE" en cara exterior de ambos brazos frontales (Fotos 2 y 3)
+        if (m.isFront) {
+            const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.0135), enterpriseDecalMat);
+            decal.position.set(m.sx * 0.0082, 0.001, armLen * 0.44);
+            decal.rotation.y = m.sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+            armContainer.add(decal);
+        }
+        pivot.add(armContainer);
+
+        // Pod de motor en el extremo del brazo
+        const podGrp = new THREE.Group();
+        podGrp.position.set(m.tip[0], m.tip[1], m.tip[2]);
+        droneGroup.add(podGrp);
+
+        const podCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0092, 0.014, 18), matBodyMid);
+        podCollar.position.y = -0.002;
+        podGrp.add(podCollar);
+
+        // Motor brushless negro mate + anillo metálico sutil
+        const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.0122, 0.0122, 0.013, 20), matMatteBlack);
+        motorBell.position.y = 0.010;
+        motorBell.castShadow = true;
+        podGrp.add(motorBell);
+
+        const motorRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.002, 20), matChrome);
+        motorRing.position.y = 0.0045;
+        podGrp.add(motorRing);
+
+        // Tren de aterrizaje integrado con patas delanteras largas inclinadas hacia y = 0.000 m (Fotos 2, 3, 4)
+        if (m.isFront) {
+            // Pata delantera estilizada inclinada suavemente hacia abajo y afuera
+            const legHeight = m.tip[1] - 0.004; // 0.072 m exactos hasta el suelo
+            const legGeo = new THREE.CylinderGeometry(0.0056, 0.0036, legHeight, 12);
+            legGeo.scale(0.85, 1.0, 1.35);
+            const frontLeg = new THREE.Mesh(legGeo, matBodyDark);
+            frontLeg.position.set(m.sx * 0.006, -legHeight * 0.5 - 0.003, 0.004);
+            frontLeg.rotation.z = m.sx * 0.18;
+            frontLeg.rotation.x = 0.14;
+            frontLeg.castShadow = true;
+            podGrp.add(frontLeg);
+
+            // Tapón de goma en contacto exacto con y = 0.000 m
+            const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0042, 0.004, 10), matMatteBlack);
+            footPad.position.set(m.sx * 0.0125, -m.tip[1] + 0.002, 0.009);
+            podGrp.add(footPad);
+
+            // LED rojo frontal integrado en la pata delantera (Foto 4)
+            const ledFront = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.009, 0.004), matNavLedRed);
+            ledFront.position.set(m.sx * 0.004, -0.018, 0.0105);
+            podGrp.add(ledFront);
+        } else {
+            // Tope de apoyo trasero compacto bajo motor trasero hacia y = 0.000 m (Fotos 2 y 3)
+            const rearLegH = m.tip[1] - 0.004; // 0.042 m exactos hasta y = 0.000
+            const rearStub = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0040, rearLegH, 12), matBodyDark);
+            rearStub.position.set(0, -rearLegH * 0.5 - 0.003, 0);
+            rearStub.castShadow = true;
+            podGrp.add(rearStub);
+
+            const rearPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0040, 0.0045, 0.004, 10), matMatteBlack);
+            rearPad.position.set(0, -m.tip[1] + 0.002, 0);
+            podGrp.add(rearPad);
+
+            // LED verde trasero de navegación
+            const ledRear = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.006, 0.004), matNavLedGreen);
+            ledRear.position.set(0, -0.010, -0.0095);
+            podGrp.add(ledRear);
+        }
+
+        // Conjunto de hélice 9.4" (238.8 mm) con 2 palas aerodinámicas negras + puntas naranjas
+        const propGroup = new THREE.Group();
+        propGroup.position.set(0, 0.0185, 0);
+        propGroup.rotation.y = (idx % 2 === 0) ? 0.55 : -0.55; // Ángulo natural desplegado (Foto 1)
+        propGroup.userData = {
+            spinDir: m.dir,
+            sx: m.sx,
+            sz: m.sz,
+            motorLabel: m.name,
+            isPropAssembly: true
+        };
+        podGrp.add(propGroup);
+
+        const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.0055, 16), matMatteBlack);
+        propGroup.add(hubCap);
+
+        const hubScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0062, 12), matChrome);
+        propGroup.add(hubScrew);
+
+        const bladeA = createSweptBladeMesh(matMatteBlack, matPropOrange, m.dir);
+        propGroup.add(bladeA);
+        const bladeB = createSweptBladeMesh(matMatteBlack, matPropOrange, m.dir);
+        bladeB.rotation.y = Math.PI;
+        propGroup.add(bladeB);
+
+        // Disco de blur de hélice en vuelo (oculto en tierra)
+        const blurMat = new THREE.MeshBasicMaterial({
+            color: 0x1e242c,
+            transparent: true,
+            opacity: 0.0,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.1194, 28), blurMat);
+        blurDisc.rotation.x = -Math.PI / 2;
+        blurDisc.position.y = 0.001;
+        propGroup.add(blurDisc);
+        propGroup.userData.blurDisc = blurDisc;
+
+        rotors.push(propGroup);
+
+        const rOrigin = new THREE.Object3D();
+        rOrigin.position.set(m.tip[0], m.tip[1], m.tip[2]);
+        droneGroup.add(rOrigin);
+        rotorOrigins.push(rOrigin);
+    });
+
+    // Luces nocturnas compatibles (apagadas de día para mantener visibleLights = 2)
+    const frontSpotLight = new THREE.SpotLight(0xfff8e8, 0.0, 20, Math.PI / 4, 0.45, 1.5);
+    frontSpotLight.position.set(0, 0.04, 0.11);
+    frontSpotLight.target.position.set(0, -3.0, 6.0);
+    frontSpotLight.visible = false;
+    droneGroup.add(frontSpotLight);
+    droneGroup.add(frontSpotLight.target);
+
+    const bottomSpotLight = new THREE.SpotLight(0xffffff, 0.0, 12, Math.PI / 3, 0.5, 1.5);
+    bottomSpotLight.position.set(0, 0.036, -0.008);
+    bottomSpotLight.target.position.set(0, -6.0, -0.008);
+    bottomSpotLight.visible = false;
+    droneGroup.add(bottomSpotLight);
+    droneGroup.add(bottomSpotLight.target);
+
+    const droneChassisLight = new THREE.PointLight(0xffffff, 0.0, 2.0);
+    droneChassisLight.visible = false;
+    const droneBellyFillLight = new THREE.PointLight(0xffffff, 0.0, 2.0);
+    droneBellyFillLight.visible = false;
+
+    const nozzleOrigins = [];
+    const camOrigin = new THREE.Object3D();
+    camOrigin.position.set(0, 0.044, 0.108);
+    droneGroup.add(camOrigin);
+    nozzleOrigins.push(camOrigin);
+
+    // -------------------------------------------------------------------------
+    // 5. PIRÁMIDE ÓPTICA 3D DE ESCANEO MULTIESPECTRAL 4 BANDAS (HFOV 61.2°, 4:3)
+    //    Vértice en cámara (0,0,0), base exacta en (±0.5, -1.0, ±0.5) escalable por (wOpt, altAGL, lOpt)
+    // -------------------------------------------------------------------------
+    const scanBeamGroup = new THREE.Group();
+    scanBeamGroup.name = 'M3M_Multispectral_ScanBeam';
+    scanBeamGroup.position.set(0, 0.044, 0.108);
+    scanBeamGroup.visible = false;
+
+    // 4 caras triangulares exactas de la pirámide de barrido óptico
+    const pyrVerts = new Float32Array([
+        0, 0, 0,  -0.5, -1.0, -0.5,   0.5, -1.0, -0.5,
+        0, 0, 0,   0.5, -1.0, -0.5,   0.5, -1.0,  0.5,
+        0, 0, 0,   0.5, -1.0,  0.5,  -0.5, -1.0,  0.5,
+        0, 0, 0,  -0.5, -1.0,  0.5,  -0.5, -1.0, -0.5
+    ]);
+    const beamGeo = new THREE.BufferGeometry();
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(pyrVerts, 3));
+    beamGeo.computeVertexNormals();
+    const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x06b6d4,
+        transparent: true,
+        opacity: 0.20,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+    const scanConeMesh = new THREE.Mesh(beamGeo, beamMat);
+    scanConeMesh.frustumCulled = false;
+    scanConeMesh.renderOrder = 10;
+    scanBeamGroup.add(scanConeMesh);
+
+    // 4 rayos diagonales de esquina + marco luminoso de huella sobre el cultivo
+    const framePts = new Float32Array([
+        // Rayos desde la óptica a las 4 esquinas de la huella
+        0, 0, 0,  -0.5, -1.0, -0.5,
+        0, 0, 0,   0.5, -1.0, -0.5,
+        0, 0, 0,   0.5, -1.0,  0.5,
+        0, 0, 0,  -0.5, -1.0,  0.5,
+        // Perímetro rectangular de la huella 4:3 sobre el terreno
+        -0.5, -1.0, -0.5,   0.5, -1.0, -0.5,
+         0.5, -1.0, -0.5,   0.5, -1.0,  0.5,
+         0.5, -1.0,  0.5,  -0.5, -1.0,  0.5,
+        -0.5, -1.0,  0.5,  -0.5, -1.0, -0.5
+    ]);
+    const frameGeo = new THREE.BufferGeometry();
+    frameGeo.setAttribute('position', new THREE.BufferAttribute(framePts, 3));
+    const frameMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95 });
+    const scanFrameLines = new THREE.LineSegments(frameGeo, frameMat);
+    scanFrameLines.frustumCulled = false;
+    scanFrameLines.renderOrder = 11;
+    scanBeamGroup.add(scanFrameLines);
+
+    droneGroup.add(scanBeamGroup);
+
+    droneGroup.userData = {
+        modelId: 'M3M',
+        isMultispectral: true,
+        rotors: rotors,
+        rotorOrigins: rotorOrigins,
+        nozzleOrigins: nozzleOrigins,
+        liquidMesh: null,
+        frontSpotLight: frontSpotLight,
+        bottomSpotLight: bottomSpotLight,
+        ledMatrixMaterial: matHeadlightLens,
+        chassisFillLights: [droneChassisLight, droneBellyFillLight],
+        armLights: armLights,
+        armHalos: armHalos,
+        navLedMaterials: {
+            red: matNavLedRed,
+            green: matNavLedGreen,
+            headlight: matHeadlightLens,
+            downlight: matHeadlightLens
+        },
+        scanBeamGroup: scanBeamGroup,
+        scanConeMesh: scanConeMesh,
+        scanFrameLines: scanFrameLines,
+        setFoldState: function() {},
+        setPayloadType: function() {},
+        armPivots: armPivots,
+        landingGearMeshes: []
+    };
+
+    return droneGroup;
+}
+
+if (typeof window !== 'undefined') {
+    window.createRealisticMavic3M = createRealisticMavic3M;
+}
+
 
 
 
@@ -29690,6 +30573,36 @@ class AgriDrone3 {
 
             }
 
+        } else if (modelId === 'M3M') {
+
+            mesh = createRealisticMavic3M();
+
+            mesh.position.y = -0.48;
+
+            this.tankCapacity = 0.0;
+
+            this.maxFlowRate = 0.0;
+
+            this.dryMass = 0.951; // Peso neto operativo oficial PDF: 951 g (con batería, hélices y módulo RTK)
+
+            this.rotorEfficiency = 1.05;
+
+            this.manualMaxSpeed = 15.0; // Velocidad horizontal oficial Mavic 3M: 15 m/s (54 km/h)
+
+            this.batteryDuration = 2580.0; // Autonomía oficial DJI Mavic 3M: 43 min (2,580 s)
+
+            this.payloadType = 'multispectral';
+
+            if (typeof CONFIG !== 'undefined') {
+
+                CONFIG.drone.dryMass = 0.951;
+
+                CONFIG.drone.tankCapacity = 0.0;
+
+                CONFIG.spray.maxManualSpeed = 15.0;
+
+            }
+
         } else {
 
             mesh = createRealisticAgrasT70P();
@@ -30043,6 +30956,20 @@ class AgriDrone3 {
     }
 
     setPayloadType(type) {
+        if (this.currentModel === 'M3M') {
+            this.payloadType = 'multispectral';
+            this.tankCapacity = 0.0;
+            this.waterRemaining = 0.0;
+            this.flowRate = 0.0;
+            this.maxFlowRate = 0.0;
+            this.dryMass = 0.951;
+            this.totalMass = 0.951;
+            if (typeof CONFIG !== 'undefined' && CONFIG.drone) {
+                CONFIG.drone.tankCapacity = 0.0;
+                CONFIG.drone.dryMass = 0.951;
+            }
+            return;
+        }
         this.payloadType = type;
         if (this.group && this.group.userData && typeof this.group.userData.setPayloadType === 'function') {
             this.group.userData.setPayloadType(type);
@@ -30295,7 +31222,7 @@ class AgriDrone3 {
 
             }
 
-            if (this.waterRemaining <= 0.005) {
+            if (this.currentModel !== 'M3M' && this.waterRemaining <= 0.005) {
                 this.isSpraying = false;
                 if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.active = false;
                 if (window.app) window.app.isSpraying = false;
@@ -30369,11 +31296,15 @@ class AgriDrone3 {
 
         //   - T100: Batería DB2160 (40 Ah, 52.22 V, 2088 Wh). Tara 77 kg .. MTOW 177 kg (mayor demanda de potencia)
 
+        const isM3M = (this.currentModel === 'M3M');
+
         const isT25P = (this.currentModel === 'T25P');
 
-        const refMass = isT25P ? 43.0 : 91.0;
+        const refMass = isM3M ? 0.951 : (isT25P ? 43.0 : 91.0);
 
-        const currentMass = Math.max(isT25P ? 25.0 : 30.0, this.totalMass || (this.dryMass + (this.waterRemaining || 0)) || (isT25P ? 33.0 : 56.0));
+        const currentMass = isM3M
+            ? Math.max(0.85, this.totalMass || this.dryMass || 0.951)
+            : Math.max(isT25P ? 25.0 : 30.0, this.totalMass || (this.dryMass + (this.waterRemaining || 0)) || (isT25P ? 33.0 : 56.0));
 
         const baseLoadFactor = Math.pow(currentMass / refMass, 1.15);
 
@@ -30416,6 +31347,12 @@ class AgriDrone3 {
 
     estimateEnduranceSeconds(mass) {
 
+        if (this.currentModel === 'M3M') {
+            const refMassM3M = 0.951;
+            const mM3M = Math.max(0.85, mass || this.totalMass || refMassM3M);
+            return this.batteryDuration / Math.pow(mM3M / refMassM3M, 1.15);
+        }
+
         const isT25P = (this.currentModel === 'T25P');
 
         const refMass = isT25P ? 43.0 : 91.0;
@@ -30450,7 +31387,11 @@ class AgriDrone3 {
 
     rechargeBattery() {
 
-        if (this.currentModel === 'T25P') {
+        if (this.currentModel === 'M3M') {
+
+            this.batteryDuration = 2580.0;
+
+        } else if (this.currentModel === 'T25P') {
 
             this.batteryDuration = 520.0;
 
@@ -30498,7 +31439,7 @@ class AgriDrone3 {
 
     armMotors() {
 
-        if (this.isFlying) return;
+        if (this.isFlying || this.isCrashed) return;
 
         if (this.batteryPct <= 5.0) {
 
@@ -30523,6 +31464,10 @@ class AgriDrone3 {
         this.isLanding = false;
 
         this.rthState = 'idle';
+
+        this.disarmHoldTimer = 0;
+
+        this._armGraceUntil = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) + 2200;
 
 
 
@@ -31027,9 +31972,17 @@ class AgriDrone3 {
 
 
 
-            // Si el piloto mantiene el acelerador hacia abajo (< -0.65) por más de 1.5s, apagar motores
+            // Si el piloto mantiene SOLO el acelerador recto hacia abajo (< -0.65, sin palancas en diagonal CSC) por > 1.5s tras el período de gracia, apagar motores
 
-            if (manualInputs && manualInputs.throttle < -0.65) {
+            const nowArmMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            const isStraightThrottleDown = !!(
+                manualInputs &&
+                manualInputs.throttle < -0.65 &&
+                Math.abs(manualInputs.yaw || 0) < 0.25 &&
+                Math.abs(manualInputs.pitch || 0) < 0.25 &&
+                Math.abs(manualInputs.roll || 0) < 0.25
+            );
+            if (isStraightThrottleDown && nowArmMs > (this._armGraceUntil || 0)) {
 
                 this.disarmHoldTimer = (this.disarmHoldTimer || 0) + safeDt;
 
@@ -31194,8 +32147,8 @@ class AgriDrone3 {
             }
         }
 
-        const MAX_TILT = 0.32; // Máximo 18.3° en crucero normal
-        const dryM = Math.max(15.0, this.dryMass || 65.0);
+        const MAX_TILT = (this.currentModel === 'M3M') ? 0.42 : 0.32; // Máximo 24° en M3M (15 m/s), 18.3° en Agras
+        const dryM = (this.currentModel === 'M3M') ? Math.max(0.5, this.dryMass || 0.951) : Math.max(15.0, this.dryMass || 65.0);
         const waterM = Math.max(0.0, this.waterRemaining || 0.0);
         this.totalMass = dryM + waterM;
         const loadFraction = (this.tankCapacity > 0) ? Math.max(0.0, Math.min(1.0, waterM / this.tankCapacity)) : 0.0;
@@ -31667,7 +32620,7 @@ class AgriDrone3 {
 
             // Comprobar si el tanque se vació durante la aspersión activa
 
-            if (this.waterRemaining <= 0.05 && this.isSpraying) {
+            if (this.currentModel !== 'M3M' && this.waterRemaining <= 0.05 && this.isSpraying) {
 
                 this.saveMissionBreakpoint();
 
@@ -32025,7 +32978,7 @@ class AgriDrone3 {
                     this.isSpraying = false;
                     if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.active = false;
                     if (window.app) window.app.isSpraying = false;
-                } else if (targetWp.isSpraying && this.waterRemaining > 0) {
+                } else if (targetWp.isSpraying && (this.waterRemaining > 0 || this.currentModel === 'M3M')) {
                     // El dron se acomoda primero (error de rumbo <= 0.08 rad / ~4.6°) antes de abrir boquillas
                     const rowYawCheck = Math.atan2(uX, uZ);
                     const isRowLeg = (targetWp.type === 'spray_end' || targetWp.type === 'spray_waypoint');
@@ -32636,7 +33589,7 @@ class AgriDrone3 {
                 if (this.currentWaypointIdx < this.missionWaypoints.length) {
                     const nextWp = this.missionWaypoints[this.currentWaypointIdx];
                     // Si el siguiente tramo no es de aspersión, apagar inmediatamente
-                    if (!nextWp.isSpraying || this.waterRemaining <= 0) {
+                    if (!nextWp.isSpraying || (this.waterRemaining <= 0 && this.currentModel !== 'M3M')) {
                         this.isSpraying = false;
                         this.flowRate = 0.0;
                         if (typeof CONFIG !== 'undefined' && CONFIG.spray) {
@@ -32686,7 +33639,7 @@ class AgriDrone3 {
 
                     this.targetAltitude += manualInputs.throttle * climbSpeed * safeDt;
 
-                    this.targetAltitude = Math.min(45.0, this.targetAltitude);
+                    this.targetAltitude = Math.min(this.currentModel === 'M3M' ? 80.0 : 45.0, this.targetAltitude);
 
                 } else if (manualInputs.throttle < -0.08) {
 
@@ -32880,7 +33833,7 @@ class AgriDrone3 {
 
                         this.targetAltitude += (desiredFlightAlt - this.targetAltitude) * Math.min(1.0, trackingSpeed * safeDt);
 
-                        this.targetAltitude = Math.max(0.50, Math.min(45.0, this.targetAltitude));
+                        this.targetAltitude = Math.max(0.50, Math.min(this.currentModel === 'M3M' ? 80.0 : 45.0, this.targetAltitude));
 
 
 
@@ -33098,11 +34051,15 @@ class AgriDrone3 {
 
         const cosTilt = Math.max(0.75, Math.abs(droneUpVec.y));
 
+        const isM3MModel = (this.currentModel === 'M3M');
+
+        const kThrustCtrl = isM3MModel ? (CONFIG.drone.thrustCoeff * (0.951 / 48.0)) : CONFIG.drone.thrustCoeff;
+
         const hoverThrustNeeded = (this.totalMass * gravity) / cosTilt;
 
         const hoverThrustPerRotor = hoverThrustNeeded / 4.0;
 
-        const hoverOmega = Math.sqrt(Math.max(0, hoverThrustPerRotor / CONFIG.drone.thrustCoeff));
+        const hoverOmega = Math.sqrt(Math.max(0, hoverThrustPerRotor / kThrustCtrl));
 
         const baseHoverRPM = (hoverOmega * 60.0) / (2.0 * Math.PI);
 
@@ -33186,9 +34143,13 @@ class AgriDrone3 {
 
 
 
-        const targetCollectiveThrust = Math.max(50, hoverThrustNeeded + thrustAdjust);
+        if (isM3MModel) {
+            thrustAdjust *= (this.totalMass / 48.0);
+        }
 
-        const targetRPMCollective = Math.sqrt(Math.max(0, (targetCollectiveThrust / 4.0) / CONFIG.drone.thrustCoeff)) * 60 / (2 * Math.PI);
+        const targetCollectiveThrust = Math.max(isM3MModel ? 1.0 : 50, hoverThrustNeeded + thrustAdjust);
+
+        const targetRPMCollective = Math.sqrt(Math.max(0, (targetCollectiveThrust / 4.0) / kThrustCtrl)) * 60 / (2 * Math.PI);
 
 
 
@@ -33404,6 +34365,7 @@ class AgriDrone3 {
         // 1. Calcular empuje individual de todos los rotores (8 motores coaxiales en T100, 4 en otros modelos)
 
         let totalThrustMag = 0;
+        const isM3MPhys = (this.currentModel === 'M3M');
         const isX8Model = (this.currentModel === 'T100' && this.rotors.length === 8);
         const activeRotorCount = isX8Model ? this.rotors.length : Math.min(4, this.rotors.length);
 
@@ -33413,7 +34375,9 @@ class AgriDrone3 {
 
             const omega = (rotor.rpm * 2 * Math.PI) / 60.0;
 
-            const kThrust = (isX8Model && rotor.thrustCoeff) ? rotor.thrustCoeff : CONFIG.drone.thrustCoeff;
+            const kThrust = isM3MPhys
+                ? (CONFIG.drone.thrustCoeff * (0.951 / 48.0))
+                : ((isX8Model && rotor.thrustCoeff) ? rotor.thrustCoeff : CONFIG.drone.thrustCoeff);
 
             totalThrustMag += kThrust * omega * omega;
 
@@ -33453,13 +34417,15 @@ class AgriDrone3 {
 
 
 
+        const dragArea = isM3MPhys ? 0.036 : 1.8;
+
         const hDragForce = (this._scratchHDragForce || (this._scratchHDragForce = new THREE.Vector3())).set(
 
-            -0.5 * CONFIG.airDensity * dragCoeff * 1.8 * this.velocity.x * Math.max(1.0, hSpeed),
+            -0.5 * CONFIG.airDensity * dragCoeff * dragArea * this.velocity.x * Math.max(1.0, hSpeed),
 
             0,
 
-            -0.5 * CONFIG.airDensity * dragCoeff * 1.8 * this.velocity.z * Math.max(1.0, hSpeed)
+            -0.5 * CONFIG.airDensity * dragCoeff * dragArea * this.velocity.z * Math.max(1.0, hSpeed)
 
         );
 
@@ -33498,7 +34464,7 @@ class AgriDrone3 {
 
 
         // Desaceleración física dependiente del peso total (inercia real: lleno tarda casi el doble en frenar que vacío)
-        const dryM = Math.max(15.0, this.dryMass || 65.0);
+        const dryM = isM3MPhys ? Math.max(0.5, this.dryMass || 0.951) : Math.max(15.0, this.dryMass || 65.0);
         const waterM = Math.max(0.0, this.waterRemaining || 0.0);
         this.totalMass = dryM + waterM;
         const massRatio = this.totalMass / dryM; // 1.0 vacío -> ~2.3 lleno
@@ -33541,7 +34507,9 @@ class AgriDrone3 {
 
         const vDampMultiplier = (this.velocity.y < 0) ? 1.3 : 1.2;
 
-        const vDragForce = (this._scratchVDragForce || (this._scratchVDragForce = new THREE.Vector3())).set(0, -this.velocity.y * Math.max(60.0, this.totalMass * vDampMultiplier), 0);
+        const vDampCoeff = isM3MPhys ? Math.max(1.2, this.totalMass * vDampMultiplier * 1.45) : Math.max(60.0, this.totalMass * vDampMultiplier);
+
+        const vDragForce = (this._scratchVDragForce || (this._scratchVDragForce = new THREE.Vector3())).set(0, -this.velocity.y * vDampCoeff, 0);
 
 
 
@@ -34350,9 +35318,9 @@ class AgriDrone3 {
 
         if (isNaN(dt) || dt <= 0.0001) return;
 
-        // Sincronizar estado de aspersión en modo manual / hover
+        // Sincronizar estado de aspersión / captura multiespectral en modo manual / hover
         if (this.flightMode !== 'mission' && this.rthState === 'idle') {
-            this.isSpraying = !!(isSpraying && this.waterRemaining > 0.01);
+            this.isSpraying = !!(isSpraying && (this.waterRemaining > 0.01 || this.currentModel === 'M3M'));
             if (this.isSpraying && typeof flowRateLMin === 'number' && flowRateLMin > 0) {
                 this.flowRate = flowRateLMin;
             }
@@ -49640,6 +50608,9 @@ class TaskMapWidget {
     _computeDepletion(legs, live) {
         const app = this.app;
         const drone = app.drone;
+        if (drone && drone.currentModel === 'M3M') {
+            return { point: null, remainingLen: 0, budget: Infinity, water: 0, litersPerMeter: 0, rowIdx: 0 };
+        }
         const mp = app.missionPlanner;
         const dose = app.targetDoseLHa || (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.targetDose) || 70;
         const lane = (mp && mp.swathSpacing) || 2.5;
@@ -50338,7 +51309,11 @@ class CenitalViewWidget {
         if (this.viewMode === 'fpv') {
             // MODO CÁMARA DELANTERA (FPV PiP en la nariz del dron agrícola)
             const droneQuat = this.app.drone.quaternion || this._idQuat;
-            this._fpvOffset.set(0, 0.08, 0.55).applyQuaternion(droneQuat);
+            if (this.app.drone.currentModel === 'M3M') {
+                this._fpvOffset.set(0, -0.43, 0.14).applyQuaternion(droneQuat);
+            } else {
+                this._fpvOffset.set(0, 0.08, 0.55).applyQuaternion(droneQuat);
+            }
             const isFacingGround = (window.touchControls && window.touchControls.fpvCameraFacingGround);
             if (isFacingGround) {
                 this._lookVec.set(0, -5.0, 0.05).applyQuaternion(droneQuat);
@@ -50819,42 +51794,80 @@ class RemoteControllerManager {
 
         // =========================================================================
         // COMANDO COMBINADO DE PALANCAS (CSC - COMBINATION STICK COMMAND) A 45°
-        // Evaluado con ejes calibrados para funcionar en Modo 1/2 y cualquier inversión:
-        // Ambas palancas en 'V' hacia abajo y adentro (\ /) o hacia abajo y afuera (/ \)
-        // durante 0.7 s arrancan o apagan motores en ralentí.
+        // Evaluado sobre ejes lineales (pre-exponencial) para garantizar activación
+        // confiable en gimbals circulares/octogonales (DJI RC Plus 2, USB HID) sin
+        // importar la curva Expo, Modo 1/2 ni inversión individual de X:
+        // Ambas palancas abajo a 45° hacia adentro (↘ ↙) o hacia afuera (↙ ↘) por 0.55 s.
         // =========================================================================
         const isMode1 = (this.config.mode === 'mode1');
-        const leftDown     = isMode1 ? (pitch > 0.38)     : (throttle < -0.38);
-        const rightDown    = isMode1 ? (throttle < -0.38) : (pitch > 0.38);
-        // En AgriDrone3: yaw < 0 = derecha (CW / adentro izq), yaw > 0 = izquierda (CCW / afuera izq)
-        // En AgriDrone3: roll < 0 = izquierda (adentro der), roll > 0 = derecha (afuera der)
-        const leftInward   = (yaw < -0.38);
-        const leftOutward  = (yaw > 0.38);
-        const rightInward  = (roll < -0.38);
-        const rightOutward = (roll > 0.38);
+        const linYaw      = this.config.invertYaw      ? -rawLX : rawLX;
+        const linRoll     = this.config.invertRoll     ? -rawRX : rawRX;
+        const linThrottle = isMode1
+            ? (this.config.invertThrottle ? -rawRY : rawRY)
+            : (this.config.invertThrottle ? -rawLY : rawLY);
+        const linPitch    = isMode1
+            ? (this.config.invertPitch ? -rawLY : rawLY)
+            : (this.config.invertPitch ? -rawRY : rawRY);
 
-        const isLeftDownInward   = leftDown && leftInward;
-        const isRightDownInward  = rightDown && rightInward;
-        const isLeftDownOutward  = leftDown && leftOutward;
-        const isRightDownOutward = rightDown && rightOutward;
+        // Coordenadas visuales normalizadas por palanca: +Y = abajo, +X = derecha
+        const cscLY = isMode1 ? linPitch : -linThrottle;
+        const cscRY = isMode1 ? -linThrottle : linPitch;
+        const cscLX = -linYaw;
+        const cscRX =  linRoll;
 
-        const isCSC = (isLeftDownInward && isRightDownInward) || (isLeftDownOutward && isRightDownOutward);
+        const CSC_AXIS_MIN = 0.32;
+        const CSC_RAD_MIN  = 0.50;
+        const leftRad  = Math.hypot(cscLX, cscLY);
+        const rightRad = Math.hypot(cscRX, cscRY);
+
+        const bothDownCal = (cscLY > CSC_AXIS_MIN && cscRY > CSC_AXIS_MIN);
+        const bothDownRaw = (rawLY > 0.35 && rawRY > 0.35);
+        const bothDown    = bothDownCal || bothDownRaw;
+
+        const calInward   = (cscLX >  CSC_AXIS_MIN && cscRX < -CSC_AXIS_MIN);
+        const calOutward  = (cscLX < -CSC_AXIS_MIN && cscRX >  CSC_AXIS_MIN);
+        const rawInward   = (rawLX >  CSC_AXIS_MIN && rawRX < -CSC_AXIS_MIN);
+        const rawOutward  = (rawLX < -CSC_AXIS_MIN && rawRX >  CSC_AXIS_MIN);
+
+        const isCSC = bothDown && (leftRad >= CSC_RAD_MIN && rightRad >= CSC_RAD_MIN) &&
+                      (calInward || calOutward || rawInward || rawOutward);
+
         if (isCSC) {
-            this.cscTimer += dt;
-            if (this.cscTimer >= 0.7 && !this.cscTriggered) {
-                this.cscTriggered = true;
-                const drone = this.app && this.app.drone;
-                if (drone && !drone.isFlying) {
+            const drone = this.app && this.app.drone;
+            if (drone && !drone.isFlying) {
+                this.cscTimer = Math.min(0.65, (this.cscTimer || 0) + dt);
+                if (this.cscTimer >= 0.15 && !this.cscTriggered && !this._cscProgressShown) {
+                    this._cscProgressShown = true;
+                    if (this.app && typeof this.app.showHUDAlert === 'function') {
+                        this.app.showHUDAlert(
+                            drone.isArmed
+                                ? 'CSC 45° detectado: manteniendo para apagar motores...'
+                                : 'CSC 45° detectado: encendiendo motores en ralentí...',
+                            1100, ''
+                        );
+                    }
+                }
+                if (this.cscTimer >= 0.55 && !this.cscTriggered) {
+                    this.cscTriggered = true;
                     if (!drone.isArmed) {
                         drone.armMotors();
                     } else {
                         drone.disarmMotors();
                     }
+                    const cscBtn = document.getElementById('btn-rc-csc-trigger');
+                    if (cscBtn) {
+                        cscBtn.textContent = drone.isArmed ? 'Apagar Motores' : 'Simular CSC 45°';
+                        cscBtn.style.background = drone.isArmed ? '#dc2626' : '#00a862';
+                    }
                 }
             }
         } else {
-            this.cscTimer = 0;
-            this.cscTriggered = false;
+            this.cscTimer = Math.max(0, (this.cscTimer || 0) - dt * 3.0);
+            if (this.cscTimer <= 0.02) {
+                this.cscTimer = 0;
+                this.cscTriggered = false;
+                this._cscProgressShown = false;
+            }
         }
 
         // Seguridad realista DJI Agras: nunca despega solo al empujar la palanca izquierda sin armar primero con CSC a 45°
@@ -57107,6 +58120,8 @@ class AgriSimulatorApp3 {
 
             btnModelT100: document.getElementById('btn-model-t100'),
 
+            btnModelM3M: document.getElementById('btn-model-m3m'),
+
             dispDroneModelBadge: document.getElementById('disp-drone-model-badge'),
 
             dispDroneModelDesc: document.getElementById('disp-drone-model-desc'),
@@ -57180,6 +58195,16 @@ class AgriSimulatorApp3 {
             this.ui.btnModelT100.addEventListener('click', () => {
 
                 this.setDroneModel('T100');
+
+            });
+
+        }
+
+        if (this.ui.btnModelM3M) {
+
+            this.ui.btnModelM3M.addEventListener('click', () => {
+
+                this.setDroneModel('M3M');
 
             });
 
@@ -59961,6 +60986,8 @@ class AgriSimulatorApp3 {
 
         const btnT100 = document.getElementById('btn-model-t100');
 
+        const btnM3M = document.getElementById('btn-model-m3m');
+
         const badge = document.getElementById('disp-drone-model-badge');
 
         const desc = document.getElementById('disp-drone-model-desc');
@@ -60002,6 +61029,8 @@ class AgriSimulatorApp3 {
         resetBtn(btnT70P);
 
         resetBtn(btnT100);
+
+        resetBtn(btnM3M);
 
 
 
@@ -60327,6 +61356,120 @@ class AgriSimulatorApp3 {
 
             this.showHUDAlert('Aeronave activada: DJI Agras T100 (100L · 4 Boquillas Traseras LS100)', 3500,'');
 
+        } else if (modelId === 'M3M') {
+
+            if (labelBattery) {
+
+                labelBattery.textContent = 'Peso Operativo + Batería + RTK';
+
+            }
+
+            if (btnM3M) {
+
+                btnM3M.classList.add('active');
+
+                btnM3M.style.background = '#059669';
+
+                btnM3M.style.color = '#ffffff';
+
+                btnM3M.style.borderColor = '#059669';
+
+                btnM3M.style.boxShadow = '0 2px 6px rgba(5,150,105,0.35)';
+
+            }
+
+            if (badge) {
+
+                badge.textContent = 'DJI MAVIC 3M (NDVI)';
+
+                badge.className = 'drone-model-badge badge-m3m';
+
+                badge.style.background = '#059669';
+
+            }
+
+            if (desc) {
+
+                desc.textContent = 'Escala 1:1 (347.5 x 283 x 139.6 mm · 951 g) • Cámara 20 MP RGB + 4 Bandas Multiespectrales (G, R, RE, NIR) • Módulo RTK integrado • Autonomía 43 min • Techo 80 m.';
+
+            }
+
+            if (subtitle) {
+
+                subtitle.textContent = this.isNightMode
+                    ? 'DJI Mavic 3 Multiespectral (951 g · RTK · NDVI 4 Bandas) • Modo Noche / Tarde'
+                    : 'DJI Mavic 3 Multiespectral (951 g · RTK · NDVI 4 Bandas) • Escaneo Fotogramétrico';
+
+            }
+
+            if (modalBadge) {
+
+                modalBadge.textContent = 'DJI MAVIC 3 MULTIESPECTRAL • MAPEO NDVI';
+
+            }
+
+            if (nozzleSelect) {
+
+                nozzleSelect.innerHTML = '<option value="4" selected>Cámara Multiespectral 4 Bandas (G, R, RE, NIR) + RGB 20 MP</option>';
+
+            }
+
+            if (this.ui.sliderTankCap) {
+
+                this.ui.sliderTankCap.max = 2;
+
+                this.ui.sliderTankCap.value = 0;
+
+                if (this.ui.dispTankCap) this.ui.dispTankCap.textContent = 'Sin Tanque (NDVI)';
+
+            }
+
+            if (this.ui.sliderWaterVol) {
+
+                this.ui.sliderWaterVol.max = 2;
+
+                this.ui.sliderWaterVol.value = 0;
+
+                if (this.ui.dispWaterVol) this.ui.dispWaterVol.textContent = '0.0 L (Óptico)';
+
+            }
+
+            if (this.ui.sliderDryMass) {
+
+                this.ui.sliderDryMass.max = 80;
+
+                this.ui.sliderDryMass.value = 0.951;
+
+                if (this.ui.dispDryMass) this.ui.dispDryMass.textContent = '0.951 kg (951 g)';
+
+            }
+
+            if (this.ui.sliderManualMaxSpeed) {
+
+                this.ui.sliderManualMaxSpeed.max = 15.0;
+
+                this.ui.sliderManualMaxSpeed.value = 15.0;
+
+                if (this.ui.dispManualMaxSpeed) this.ui.dispManualMaxSpeed.textContent = '15.0 m/s (54.0 km/h)';
+
+            }
+
+            if (this.ui.sliderTargetAlt) {
+
+                this.ui.sliderTargetAlt.max = 80.0;
+
+            }
+
+            if (this.ui.btnSprayToggle) {
+
+                this.ui.btnSprayToggle.innerHTML = this.isSpraying ? 'CAPTURA NDVI: ACTIVA' : 'CAPTURA NDVI: APAGADA';
+
+            }
+
+            this.drone.rechargeBattery();
+
+            this.showHUDAlert('Aeronave activada: DJI Mavic 3 Multiespectral (951 g · RTK · Escaneo NDVI 4 Bandas)', 3800, '');
+
         } else {
 
             if (labelBattery) {
@@ -60479,6 +61622,37 @@ class AgriSimulatorApp3 {
                 this.payloadType = 'liquid';
             }
             this.setPayloadType(this.payloadType || 'liquid');
+            if (this.ui.sliderTargetAlt) this.ui.sliderTargetAlt.max = 25.0;
+            if (this.ui.btnSprayToggle && !this.isSpraying) {
+                this.ui.btnSprayToggle.innerHTML = 'ASPERSIÓN: APAGADA';
+            }
+            if (this.controls) this.controls.minDistance = 2.4;
+            if (this._wasM3MCamera) {
+                this._wasM3MCamera = false;
+                this.targetFollowDistance = 6.2;
+                this.followDistance = 6.2;
+                this.savedOrbitOffset = new THREE.Vector3(0, 1.85, 4.4);
+                if (this.drone && this.drone.position) {
+                    const c = new THREE.Vector3(this.drone.position.x, this.drone.position.y + 0.15, this.drone.position.z);
+                    this.camera.position.copy(c).add(this.savedOrbitOffset);
+                    if (this.controls) { this.controls.target.copy(c); this.controls.update(); }
+                }
+            }
+        } else if (modelId === 'M3M') {
+            this.payloadType = 'multispectral';
+            if (this.cargoSystem && this.cargoSystem.enabled && typeof this.cargoSystem.setEnabled === 'function') {
+                this.cargoSystem.setEnabled(false);
+            }
+            if (this.controls) this.controls.minDistance = 0.45;
+            this._wasM3MCamera = true;
+            this.targetFollowDistance = 1.35;
+            this.followDistance = 1.35;
+            this.savedOrbitOffset = new THREE.Vector3(0, 0.46, 1.18);
+            if (this.drone && this.drone.position) {
+                const c = new THREE.Vector3(this.drone.position.x, this.drone.position.y - 0.41, this.drone.position.z);
+                this.camera.position.copy(c).add(this.savedOrbitOffset);
+                if (this.controls) { this.controls.target.copy(c); this.controls.update(); }
+            }
         } else {
             this.payloadType = 'liquid';
             if (typeof this.drone.setPayloadType === 'function') {
@@ -61835,6 +63009,11 @@ class AgriSimulatorApp3 {
 
     startPurgeSpray() {
 
+        if (this.drone && this.drone.currentModel === 'M3M') {
+            this.showHUDAlert('El Mavic 3M es una aeronave de escaneo multiespectral (sin sistema de purga líquida).', 3000, '');
+            return;
+        }
+
         if (!this.drone || this.drone.waterRemaining <= 0.01) {
 
             this.showHUDAlert('Tanque de agua vacío (0 L). No se puede realizar la purga.', 3000,'');
@@ -61962,7 +63141,8 @@ class AgriSimulatorApp3 {
             return;
         }
 
-        if (this.drone && this.drone.waterRemaining <= 0.01 && !this.isSpraying) {
+        const isM3MMode = !!(this.drone && this.drone.currentModel === 'M3M');
+        if (!isM3MMode && this.drone && this.drone.waterRemaining <= 0.01 && !this.isSpraying) {
             this.showHUDAlert('El dron se ha quedado sin pesticida, aterrice y rellene el tanque', 4500,'');
             return;
         }
@@ -61999,9 +63179,9 @@ class AgriSimulatorApp3 {
 
             this.ui.btnSprayToggle.classList.add('active');
 
-            this.ui.btnSprayToggle.innerHTML =`ASPERSIÓN: ACTIVA`;
+            this.ui.btnSprayToggle.innerHTML = isM3MMode ? 'CAPTURA NDVI: ACTIVA' : 'ASPERSIÓN: ACTIVA';
 
-            // Garantizar que el heatmap y su checkbox estén encendidos al rociar para ver la cobertura
+            // Garantizar que el heatmap y su checkbox estén encendidos al rociar/escanear para ver la cobertura
 
             if (this.ui.toggleHeatmap && !this.ui.toggleHeatmap.checked) {
 
@@ -62011,15 +63191,15 @@ class AgriSimulatorApp3 {
 
             }
 
-            this.showHUDAlert('Aspersión activada (Gatillo L1)', 2000,'');
+            this.showHUDAlert(isM3MMode ? 'Captura multiespectral NDVI activada (G, R, RE, NIR)' : 'Aspersión activada (Gatillo L1)', 2200, '');
 
         } else {
 
             this.ui.btnSprayToggle.classList.remove('active');
 
-            this.ui.btnSprayToggle.innerHTML =`ASPERSIÓN: APAGADA`;
+            this.ui.btnSprayToggle.innerHTML = isM3MMode ? 'CAPTURA NDVI: APAGADA' : 'ASPERSIÓN: APAGADA';
 
-            this.showHUDAlert('Aspersión apagada (Gatillo L1)', 2000,'');
+            this.showHUDAlert(isM3MMode ? 'Captura multiespectral NDVI detenida' : 'Aspersión apagada (Gatillo L1)', 2000, '');
 
         }
 
@@ -63410,9 +64590,11 @@ updateCamera(dt = 0.016) {
 
 
 
-        // Centro fisico de focalizacion del dron (fuselaje, tanque y helices)
+        // Centro fisico de focalizacion del dron (escala 1:1 para Mavic 3M en y - 0.41; Agras en y + 0.15)
 
-        const droneCenter = new THREE.Vector3(dronePos.x, dronePos.y + 0.15, dronePos.z);
+        const isM3MCam = !!(this.drone && this.drone.currentModel === 'M3M');
+
+        const droneCenter = new THREE.Vector3(dronePos.x, dronePos.y + (isM3MCam ? -0.41 : 0.15), dronePos.z);
 
 
 
@@ -63452,7 +64634,9 @@ updateCamera(dt = 0.016) {
 
             const hDist = Math.hypot(curOffset.x, curOffset.z);
 
-            if (hDist >= 1.8 && curOffset.y >= 0.35 && hDist <= 60.0) {
+            const minSaveDist = isM3MCam ? 0.45 : 1.8;
+            const minSaveY = isM3MCam ? 0.12 : 0.35;
+            if (hDist >= minSaveDist && curOffset.y >= minSaveY && hDist <= 85.0) {
 
                 if (!this.savedOrbitOffset) this.savedOrbitOffset = new THREE.Vector3(0, 1.85, 4.4);
 
@@ -63476,7 +64660,7 @@ updateCamera(dt = 0.016) {
 
             this.followDistance += (this.targetFollowDistance - this.followDistance) * zoomAlpha;
 
-            const h = Math.max(0.75, this.followDistance * 0.428);
+            const h = Math.max(isM3MCam ? 0.24 : 0.75, this.followDistance * 0.428);
 
 
 
@@ -63847,15 +65031,29 @@ updateCamera(dt = 0.016) {
 
         }
 
+        const isM3MHUD = !!(this.drone && this.drone.currentModel === 'M3M');
+
         if (this.ui.hudSwathSub) {
 
-            this.ui.hudSwathSub.textContent = `Visual: ${curVisSwath.toFixed(1)} m`;
+            if (isM3MHUD) {
+                const altAGLHud = Math.max(0.5, alt - 0.48);
+                const gsdCm = Math.max(0.1, altAGLHud / 21.7);
+                this.ui.hudSwathSub.textContent = `GSD ${gsdCm.toFixed(1)} cm/px`;
+            } else {
+                this.ui.hudSwathSub.textContent = `Visual: ${curVisSwath.toFixed(1)} m`;
+            }
 
         }
 
         if (this.ui.dispSwathWidth) {
 
-            this.ui.dispSwathWidth.textContent = `${curSwath.toFixed(1)} m (Visual: ${curVisSwath.toFixed(1)} m)`;
+            if (isM3MHUD) {
+                const altAGLHud = Math.max(0.5, alt - 0.48);
+                const gsdCm = Math.max(0.1, altAGLHud / 21.7);
+                this.ui.dispSwathWidth.textContent = `${curSwath.toFixed(1)} m (GSD ${gsdCm.toFixed(1)} cm/px · 4B NDVI)`;
+            } else {
+                this.ui.dispSwathWidth.textContent = `${curSwath.toFixed(1)} m (Visual: ${curVisSwath.toFixed(1)} m)`;
+            }
 
         }
 
@@ -64127,7 +65325,12 @@ updateCamera(dt = 0.016) {
         if (elWaterRemUnit) elWaterRemUnit.textContent = massVolUnit;
 
         const elWaterCap = document.getElementById('hud-water-cap');
-        if (elWaterCap) {
+        const isM3MTop = !!(this.drone && this.drone.currentModel === 'M3M');
+        if (isM3MTop) {
+            if (this.ui.valWater) this.ui.valWater.textContent = 'NDVI';
+            if (elWaterRemUnit) elWaterRemUnit.textContent = '';
+            if (elWaterCap) elWaterCap.textContent = '4B+RGB';
+        } else if (elWaterCap) {
             if (isCargoHUD) {
                 const cargoMax = (this.cargoSystem && this.cargoSystem.maxCapacities) ? (this.cargoSystem.maxCapacities[this.drone ? this.drone.currentModel : 'T100'] || 85) : 85;
                 elWaterCap.textContent = `${cargoMax} kg`;
@@ -64140,7 +65343,7 @@ updateCamera(dt = 0.016) {
 
         if (elTankReadout) {
 
-            if (safeWater <= 0.05) {
+            if (!isM3MTop && safeWater <= 0.05) {
 
                 elTankReadout.classList.add('tank-empty-alert');
 
@@ -64154,9 +65357,9 @@ updateCamera(dt = 0.016) {
 
         const elTankSvgFill = document.getElementById('dji-tank-svg-fill-rect');
 
-        if (elTankSvgFill && safeCap > 0) {
+        if (elTankSvgFill && (safeCap > 0 || isM3MTop)) {
 
-            const fillRatio = Math.max(0, Math.min(1, safeWater / safeCap));
+            const fillRatio = isM3MTop ? 1.0 : Math.max(0, Math.min(1, safeWater / safeCap));
 
             const maxH = 14.0;
 
@@ -64166,7 +65369,7 @@ updateCamera(dt = 0.016) {
 
             elTankSvgFill.setAttribute('height', h.toFixed(1));
 
-            elTankSvgFill.setAttribute('fill', safeWater <= 0.05 ? '#ef4444' : '#38bdf8');
+            elTankSvgFill.setAttribute('fill', isM3MTop ? '#10b981' : (safeWater <= 0.05 ? '#ef4444' : '#38bdf8'));
 
         }
 
@@ -64779,18 +65982,50 @@ updateCamera(dt = 0.016) {
                     z: activeWSpeed * Math.cos(activeWDir * Math.PI / 180.0)
                 };
 
+            const isM3MFrame = !!(this.drone && this.drone.currentModel === 'M3M');
             const activeDroneSpraying = (this.drone && this.drone.flightMode === 'mission') ? this.drone.isSpraying : this.isSpraying;
             const hasWater = !!(this.drone && this.drone.waterRemaining > 0.0001);
             const dronePos = (this.drone && this.drone.position) ? this.drone.position : null;
             const inNoSpray = !!(dronePos && this.terrain && typeof this.terrain.isInNoSprayZone === 'function' && this.terrain.isInNoSprayZone(dronePos.x, dronePos.z));
-            const activeSprayValid = !!(activeDroneSpraying && hasWater && this.heatmap && !inNoSpray);
+            const activeSprayValid = !isM3MFrame && !!(activeDroneSpraying && hasWater && this.heatmap && !inNoSpray);
 
             const curSwath = (this.spray && this.spray.currentSwathWidth) || 7.2;
             const curFlow = (this.drone && this.drone.flowRate !== undefined && this.drone.flowRate > 0) ? this.drone.flowRate : CONFIG.spray.flowRate;
             const targetDose = (this.drone && this.drone.flightMode === 'mission' && this.drone.missionDoseLHa) ? this.drone.missionDoseLHa : (this.targetDoseLHa || CONFIG.spray.targetDose || 70.0);
             const depMode = (CONFIG.spray && CONFIG.spray.depositionMode) || 'packets';
 
-            if (depMode === 'packets' && this.orchestrator) {
+            if (isM3MFrame) {
+                const udM3M = (this.drone && this.drone.group && this.drone.group.userData) ? this.drone.group.userData : null;
+                const groundH = (dronePos && this.terrain && typeof this.terrain.getGroundHeightAt === 'function')
+                    ? (this.terrain.getGroundHeightAt(dronePos.x, dronePos.z) || 0.0)
+                    : 0.0;
+                const altAGL = dronePos ? Math.max(0.4, (dronePos.y - 0.44) - groundH) : 1.0;
+                const isScanningNow = !!(activeDroneSpraying && this.drone && this.drone.isFlying && dronePos);
+
+                if (udM3M && udM3M.scanBeamGroup) {
+                    udM3M.scanBeamGroup.visible = isScanningNow;
+                    if (isScanningNow) {
+                        const wOpt = CONFIG.spray.calculateSwathWidth(altAGL, 0, 0, 'M3M');
+                        const lOpt = Math.max(0.9, Math.min(48.0, wOpt * 0.75));
+                        if (udM3M.scanConeMesh) {
+                            udM3M.scanConeMesh.scale.set(wOpt, altAGL, lOpt);
+                        }
+                        if (udM3M.scanFrameLines) {
+                            udM3M.scanFrameLines.scale.set(wOpt, altAGL, lOpt);
+                        }
+                    }
+                }
+                if (isScanningNow && this.heatmap && typeof this.heatmap.addMultispectralScan === 'function') {
+                    this.heatmap.addMultispectralScan(
+                        dronePos.x,
+                        dronePos.z,
+                        altAGL,
+                        this.drone.velocity || null,
+                        this.drone.quaternion || null,
+                        dt
+                    );
+                }
+            } else if (depMode === 'packets' && this.orchestrator) {
                 let depCtx = null;
                 if (activeSprayValid) {
                     const nozzlePositions = (this.drone && typeof this.drone.getNozzleWorldPositions === 'function')
