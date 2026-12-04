@@ -56,6 +56,14 @@ body, html {
     z-index: 1;
 }
 
+/* Modo Captura Limpia / Promocional (Triple pulsacion 1-1-1): oculta toda la interfaz */
+body.promo-clean-ui > *:not(#canvas-container) {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
 /* ==========================================================================
    HUD Superior - Barra de Telemetría en Tiempo Real
    ========================================================================== */
@@ -9640,7 +9648,7 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     <label class="toggle-item" style="margin-bottom: 2px;">
                         <span style="font-weight:600; color:#0369a1;">Tinte Azul del Agua</span>
                         <div class="switch">
-                            <input type="checkbox" id="toggle-water-color" checked>
+                            <input type="checkbox" id="toggle-water-color">
                             <span class="switch-slider"></span>
                         </div>
                     </label>
@@ -12715,7 +12723,7 @@ const CONFIG = {
         active: false,          // Boquillas apagadas al iniciar según solicitud
         dyeEnabled: false,      // Trazador colorante morado (para demostración de concentración y deposición)
         dyeDose: 2.0,           // Dosis de colorante morado en L/ha (ajustable de 1.0 a 4.0 L/ha)
-        waterColorEnabled: true, // Tinte azul del agua (true = azul/turquesa demostración, false = solo oscurecimiento húmedo realista)
+        waterColorEnabled: false, // Tinte azul del agua (true = azul/turquesa demostración, false = solo oscurecimiento húmedo realista)
         maxManualSpeed: 13.8,   // Velocidad máxima manual garantizada (13.8 m/s • 49.7 km/h)
         depositionMode: 'packets', // 'packets' (paquetes agregados acoplados al aire) | 'legacy_strip' (franja clásica reversible)
         heatmapPalette: 'water', // 'water' (agua/trazador) | 'uniformity' (subdosificación / óptimo / sobredosificación)
@@ -16139,29 +16147,46 @@ class SpraySystem {
         }
         const dPos = (this.drone && this.drone.position) ? this.drone.position : nozzleWorldPos;
         const latNoz = (nozzleWorldPos.x - dPos.x) * latX + (nozzleWorldPos.z - dPos.z) * latZ;
-        const rEffVis = ((this.currentSwathWidth || 7.2) * 0.5) + 0.25 * fineFactor;
+        const rEffVis = ((this.currentSwathWidth || 7.2) * 0.5) + 0.20 * fineFactor;
         const safeN = Math.max(1, numNozzles || 4);
-        const bandMin = -1.0 + 2.0 * (nozzleRank / safeN);
-        const bandMax = -1.0 + 2.0 * ((nozzleRank + 1) / safeN);
-        const latTargetFrac = bandMin + Math.random() * (bandMax - bandMin);
-        const latTarget = latTargetFrac * rEffVis;
+
+        // Distribución 100% simétrica por costado (izquierdo / derecho) sin asimetría delantera-trasera:
+        // Todas las boquillas de cada costado reparten gotas de forma uniforme hacia afuera hasta ±W/2
+        // y también hacia el centro (con ligero solape central ±0.22 m) para NO dejar hueco entre las 4 boquillas.
+        let sideSign = 0;
+        if (latNoz < -0.04) sideSign = -1;
+        else if (latNoz > 0.04) sideSign = 1;
+        else sideSign = (nozzleRank < safeN * 0.5) ? -1 : 1;
+
+        const centerOverlap = 0.22;
+        const uUni = Math.random();
+        const latTarget = (sideSign < 0)
+            ? (-rEffVis + uUni * (rEffVis + centerOverlap))
+            : (-centerOverlap + uUni * (rEffVis + centerOverlap));
+
         const deltaLat = latTarget - latNoz;
         const fallHVis = Math.max(0.55, p.pos.y - cropH);
 
-        // Punto medio aerodinámico: en caída abre ~56% del ancho de franja de forma curva y natural,
-        // y el ~44% restante se expande suavemente al ras del suelo por efecto suelo sin quiebre brusco.
-        const airDeltaLat = deltaLat * 0.56;
-        const slopeRaw = Math.max(-2.10, Math.min(2.10, airDeltaLat / fallHVis));
+        // Diferenciar suavemente gotas hacia el centro vs hacia los lados:
+        // - Hacia los lados (afuera): caen en cortina limpia (~42% apertura en aire) y al tocar el suelo
+        //   se expanden de manera uniforme hacia afuera hasta completar el ancho de franja W.
+        // - Hacia el centro (entre las 4 boquillas): cierran ~64% en aire y terminan de fundirse al tocar
+        //   el suelo garantizando cobertura uniforme sin espacio vacío central.
+        const isInward = (sideSign < 0 && latTarget > latNoz) || (sideSign > 0 && latTarget < latNoz);
+        const airFrac = isInward ? 0.64 : 0.42;
+        const airDeltaLat = deltaLat * airFrac;
+        const slopeRaw = Math.max(-2.25, Math.min(2.25, airDeltaLat / fallHVis));
         p.fallH = fallHVis;
         p.washSlopeX = latX * slopeRaw;
         p.washSlopeZ = latZ * slopeRaw;
-        p.vel.x += p.washSlopeX * vDownRef * 0.14;
-        p.vel.z += p.washSlopeZ * vDownRef * 0.14;
+        const initLatKick = isInward ? 0.48 : 0.30;
+        p.vel.x += p.washSlopeX * vDownRef * initLatKick;
+        p.vel.z += p.washSlopeZ * vDownRef * initLatKick;
         p.latDirX = latX;
         p.latDirZ = latZ;
         p.groundOriginLat = dPos.x * latX + dPos.z * latZ;
         p.groundTargetLat = latTarget;
-        p.groundCurlH = 0.06 + Math.random() * 0.15 + fineFactor * 0.10;
+        p.groundCurlH = 0.05 + Math.random() * 0.13 + fineFactor * 0.09;
 
         p.spawnY = p.pos.y;
         p.radialRatio = Math.min(1.0, radialFrac);
@@ -16337,6 +16362,29 @@ class SpraySystem {
                 p.dispZ = this.tempRadDir.z * dispMag + this.tempTanDir.z * dispSwirl;
                 p.turbPhase = Math.random() * Math.PI * 2;
 
+                const dPosB = this.drone.position || nozzle;
+                const velB = this.drone.velocity || null;
+                const hSpdB = velB ? Math.hypot(velB.x, velB.z) : 0.0;
+                const latXB = (hSpdB > 0.35) ? (-velB.z / hSpdB) : (this.cachedDroneRight ? this.cachedDroneRight.x : 1.0);
+                const latZB = (hSpdB > 0.35) ? (velB.x / hSpdB) : (this.cachedDroneRight ? this.cachedDroneRight.z : 0.0);
+                const latNozB = (nozzle.x - dPosB.x) * latXB + (nozzle.z - dPosB.z) * latZB;
+                const sideB = (latNozB < -0.04) ? -1 : (latNozB > 0.04 ? 1 : (n % 2 === 0 ? -1 : 1));
+                const rEffB = ((this.currentSwathWidth || 7.2) * 0.5) + 0.20 * fineFactor;
+                const latTargetB = (sideB < 0)
+                    ? (-rEffB + Math.random() * (rEffB + 0.22))
+                    : (-0.22 + Math.random() * (rEffB + 0.22));
+                const deltaLatB = latTargetB - latNozB;
+                const isInB = (sideB < 0 && latTargetB > latNozB) || (sideB > 0 && latTargetB < latNozB);
+                const slopeB = Math.max(-2.25, Math.min(2.25, (deltaLatB * (isInB ? 0.64 : 0.42)) / Math.max(0.55, distToGround)));
+                p.fallH = Math.max(0.55, distToGround);
+                p.washSlopeX = latXB * slopeB;
+                p.washSlopeZ = latZB * slopeB;
+                p.latDirX = latXB;
+                p.latDirZ = latZB;
+                p.groundOriginLat = dPosB.x * latXB + dPosB.z * latZB;
+                p.groundTargetLat = latTargetB;
+                p.groundCurlH = 0.05 + Math.random() * 0.13 + fineFactor * 0.09;
+
                 p.spawnY = nozzle.y;
                 p.radialRatio = Math.min(1.0, radialFrac);
                 const vDownRef = 1.45 + 5.45 * Math.pow(fD, 0.85);
@@ -16439,10 +16487,11 @@ class SpraySystem {
         }
 
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
-        const useWaterAdditive = waterColorOn && !dyeInfo.isDye && !isSpreader;
+        const isPureWhiteWater = !waterColorOn && !dyeInfo.isDye && !isSpreader;
+        const useWaterAdditive = (waterColorOn || isPureWhiteWater) && !dyeInfo.isDye && !isSpreader;
 
-        // Ajuste dinámico de textura, blending, tamaño y opacidad estilo flujo del video para Windows
-        const isFineMist = useWaterAdditive && !isPurge && vmdUm <= 160.0;
+        // Ajuste dinámico de textura, blending, tamaño y opacidad (agua sin tinte = neblina blanca pura, nunca gris)
+        const isFineMist = useWaterAdditive && !isPurge && (vmdUm <= 160.0 || isPureWhiteWater);
         const targetMode = !useWaterAdditive ? 'neutral' : (isFineMist ? 'fineMist' : 'water');
         if (this.material) {
             if (this._activeMaterialMode !== targetMode) {
@@ -16453,11 +16502,13 @@ class SpraySystem {
                 this.material.needsUpdate = true;
                 this._activeMaterialMode = targetMode;
             }
-            const baseOpacity = isFineMist
-                ? Math.min(0.32, 0.19 + Math.pow(fQ, 0.55) * 0.11)
-                : (useWaterAdditive
-                    ? (isPurge ? 0.88 : Math.min(0.46, 0.28 + Math.pow(fQ, 0.55) * 0.16))
-                    : (isPurge ? 0.92 : (0.45 + Math.pow(fQ, 0.72) * 0.45)));
+            const baseOpacity = isPureWhiteWater
+                ? (isPurge ? 0.85 : Math.min(0.40, 0.24 + Math.pow(fQ, 0.55) * 0.14))
+                : (isFineMist
+                    ? Math.min(0.32, 0.19 + Math.pow(fQ, 0.55) * 0.11)
+                    : (useWaterAdditive
+                        ? (isPurge ? 0.88 : Math.min(0.46, 0.28 + Math.pow(fQ, 0.55) * 0.16))
+                        : (isPurge ? 0.92 : (0.45 + Math.pow(fQ, 0.72) * 0.45))));
             // Partículas individuales ligeramente más finas (~20-28% menores) manteniendo continuidad y rendimiento
             const baseSize = useWaterAdditive
                 ? ((0.205 + fD * 0.065) * (0.90 + fQ * 0.14))
@@ -16896,23 +16947,23 @@ class SpraySystem {
                             p.splashLife = 0.05; // Desvanecimiento instantáneo (50ms) para evitar anillos estáticos en el suelo
                             p.vel.set(0, 0, 0);
                         } else {
-                            // Expansión lateral real por efecto suelo (wall-jet) hasta llenar exactamente el ancho de franja W
-                            const lX = p.latDirX || 1.0;
-                            const lZ = p.latDirZ || 0.0;
-                            const currLat = (p.pos.x * lX + p.pos.z * lZ) - (p.groundOriginLat || 0.0);
-                            const remLat = (p.groundTargetLat || 0.0) - currLat;
+                            // Expansión lateral uniforme al tocar el suelo (wall-jet) hacia afuera y hacia el centro
+                            const lX = (p.latDirX !== undefined) ? p.latDirX : 1.0;
+                            const lZ = (p.latDirZ !== undefined) ? p.latDirZ : 0.0;
+                            const currLat = (p.pos.x * lX + p.pos.z * lZ) - (p.groundOriginLat !== undefined ? p.groundOriginLat : 0.0);
+                            const remLat = (p.groundTargetLat !== undefined ? p.groundTargetLat : 0.0) - currLat;
                             const absRem = Math.abs(remLat);
-                            const dur = 0.32 + 0.28 * Math.min(1.0, absRem / 3.5) + fineFactor * 0.22;
+                            const dur = 0.44 + 0.34 * Math.min(1.0, absRem / 3.5) + fineFactor * 0.22;
                             p.splashDuration = dur;
                             p.splashLife = dur;
-                            // Integral suave de v0 * exp(-2.6 * t) para completar el ancho de franja sin verse forzado
-                            const kDrag = 2.6;
-                            const integFactor = Math.max(0.15, (1.0 - Math.exp(-kDrag * dur)) / kDrag);
-                            const vLat0 = Math.max(-11.0, Math.min(11.0, (remLat * 0.92) / integFactor));
-                            // Dispersión longitudinal orgánica natural
+                            // Integral exacta de v0 * exp(-2.5 * t) para cubrir uniformemente todo el ancho de franja y el centro
+                            const kDrag = 2.5;
+                            const integFactor = Math.max(0.16, (1.0 - Math.exp(-kDrag * dur)) / kDrag);
+                            const vLat0 = Math.max(-13.5, Math.min(13.5, remLat / integFactor));
+                            // Dispersión longitudinal sutil y uniforme
                             const fX = -lZ;
                             const fZ = lX;
-                            const vLon0 = (Math.random() - 0.5) * (1.4 + absRem * 0.32);
+                            const vLon0 = (Math.random() - 0.5) * (1.1 + absRem * 0.22);
                             p.vel.set(lX * vLat0 + fX * vLon0, 0, lZ * vLat0 + fZ * vLon0);
                         }
                     }
@@ -16959,7 +17010,8 @@ class SpraySystem {
                     const endFade = lifeRatio < fadeStart ? 1.0 : Math.max(0.0, 1.0 - (lifeRatio - fadeStart) / (1.0 - fadeStart));
                     const splashDenom = Math.max(0.22, p.splashDuration || (0.42 + fineFactor * 0.28));
                     if (p.hitGround) {
-                        const splashFade = Math.max(0.0, Math.min(1.0, Math.pow(p.splashLife / splashDenom, 0.72)));
+                        const gProg = Math.max(0.0, Math.min(1.0, 1.0 - (p.splashLife / splashDenom)));
+                        const splashFade = gProg < 0.55 ? 1.0 : Math.pow(Math.max(0.0, 1.0 - (gProg - 0.55) / 0.45), 0.85);
                         const wMix = fineWhiteness * 0.90;
                         const rSp = 0.15 + (0.90 - 0.15) * wMix;
                         const gSp = 0.65 + (0.95 - 0.65) * wMix;
@@ -16991,11 +17043,16 @@ class SpraySystem {
                         this.colors[idx + 2] = bCol * endFade;
                     }
                 } else {
-                    // Gotas de agua pura translúcidas realistas (neblina acuosa sin tinte azul)
-                    const val = (0.86 + dNorm * 0.09) * totalBrightness;
-                    this.colors[idx + 0] = val;
-                    this.colors[idx + 1] = val + 0.02 * totalBrightness;
-                    this.colors[idx + 2] = val + 0.04 * totalBrightness;
+                    // Agua pura sin tinte azul: neblina blanca pura y luminosa (nunca gris)
+                    const splashDenomW = Math.max(0.22, p.splashDuration || (0.42 + fineFactor * 0.28));
+                    const gProgW = p.hitGround ? Math.max(0.0, Math.min(1.0, 1.0 - (p.splashLife / splashDenomW))) : 0.0;
+                    const wFade = p.hitGround
+                        ? (gProgW < 0.55 ? 1.0 : Math.pow(Math.max(0.0, 1.0 - (gProgW - 0.55) / 0.45), 0.85))
+                        : (lifeRatio < 0.78 ? 1.0 : Math.max(0.0, 1.0 - (lifeRatio - 0.78) / 0.22));
+                    const wVal = Math.min(1.0, (0.96 + dNorm * 0.04) * wFade);
+                    this.colors[idx + 0] = wVal;
+                    this.colors[idx + 1] = wVal;
+                    this.colors[idx + 2] = Math.min(1.0, wVal * 1.02);
                 }
             }
         }
@@ -18171,6 +18228,8 @@ class MissionPlanner {
         }
         this.waypoints = waypoints;
         this.originalWaypoints = waypoints.slice();
+        this._isReturnRouteVisible = false;
+        this._dynamicReturnPoints = null;
 
         return waypoints;
 
@@ -18212,143 +18271,162 @@ class MissionPlanner {
 
      */
 
-    update3DRoutePreview() {
-
-        // Limpiar geometrías previas
-
-        while (this.routeGroup.children.length > 0) {
-
-            const obj = this.routeGroup.children[0];
-
-            this.routeGroup.remove(obj);
-
-            if (obj.geometry) obj.geometry.dispose();
-
-            if (obj.material) {
-
-                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-
-                else obj.material.dispose();
-
-            }
-
+    _buildDynamicReturnLines(points) {
+        if (this.dynamicReturnRouteLines) {
+            this.routeGroup.remove(this.dynamicReturnRouteLines);
+            if (this.dynamicReturnRouteLines.geometry) this.dynamicReturnRouteLines.geometry.dispose();
+            if (this.dynamicReturnRouteLines.material) this.dynamicReturnRouteLines.material.dispose();
+            this.dynamicReturnRouteLines = null;
         }
+        if (!points || points.length < 2) return;
+        const pos = [];
+        for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i];
+            const b = points[i + 1];
+            pos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        }
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        const mat = new THREE.LineBasicMaterial({
+            color: 0xffaa00,
+            linewidth: 2,
+            transparent: true,
+            opacity: 0.88
+        });
+        const lines = new THREE.LineSegments(geom, mat);
+        lines.visible = !!this.show3DRoute;
+        this.dynamicReturnRouteLines = lines;
+        this.routeGroup.add(lines);
+    }
 
+    setReturnRouteVisible(visible, dynamicPoints = null) {
+        this._isReturnRouteVisible = !!visible;
+        if (!visible) {
+            this._dynamicReturnPoints = null;
+            if (this.returnRouteLines) this.returnRouteLines.visible = false;
+            if (this.dynamicReturnRouteLines) {
+                this.routeGroup.remove(this.dynamicReturnRouteLines);
+                if (this.dynamicReturnRouteLines.geometry) this.dynamicReturnRouteLines.geometry.dispose();
+                if (this.dynamicReturnRouteLines.material) this.dynamicReturnRouteLines.material.dispose();
+                this.dynamicReturnRouteLines = null;
+            }
+            return;
+        }
+        if (this.show3DRoute) {
+            this.routeGroup.visible = true;
+        }
+        if (Array.isArray(dynamicPoints) && dynamicPoints.length >= 2) {
+            this._dynamicReturnPoints = dynamicPoints.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
+            if (this.returnRouteLines) this.returnRouteLines.visible = false;
+            this._buildDynamicReturnLines(this._dynamicReturnPoints);
+        } else {
+            this._dynamicReturnPoints = null;
+            if (this.dynamicReturnRouteLines) this.dynamicReturnRouteLines.visible = false;
+            if (this.returnRouteLines) this.returnRouteLines.visible = !!this.show3DRoute;
+        }
+    }
 
+    update3DRoutePreview() {
+        // Limpiar geometrías previas
+        while (this.routeGroup.children.length > 0) {
+            const obj = this.routeGroup.children[0];
+            this.routeGroup.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+        }
+        this.returnRouteLines = null;
+        this.dynamicReturnRouteLines = null;
 
         if (!this.show3DRoute || this.waypoints.length === 0) {
-
             this.routeGroup.visible = false;
-
             return;
-
         }
-
-
 
         this.routeGroup.visible = true;
 
-
-
-        // Construir segmentos de línea diferenciados
-
+        // Construir segmentos de línea diferenciados:
+        // - sprayPositions: pasadas activas de aspersión (verde)
+        // - transitPositions: camino de ida al punto de inicio y giros de cabecera (amarillo, visible)
+        // - returnPositions: camino de regreso al origen RTH (amarillo, OCULTO hasta que el dron regrese)
         const sprayPositions = [];
-
         const transitPositions = [];
+        const returnPositions = [];
 
-
+        const isRthType = (t) => (t === 'rth_climb' || t === 'rth_transit' || t === 'land');
 
         for (let i = 0; i < this.waypoints.length - 1; i++) {
-
             const p1 = this.waypoints[i];
-
             const p2 = this.waypoints[i + 1];
 
-
-
-            // Si el segmento es una hilera activa de cultivo (spray_start, spray_waypoint o spray_end)
-
             const isSprayLeg = (p1.type === 'spray_start' && (p2.type === 'spray_waypoint' || p2.type === 'spray_end')) ||
-
                                (p1.type === 'spray_waypoint' && (p2.type === 'spray_waypoint' || p2.type === 'spray_end')) ||
-
                                (p1.isSpraying && p2.isSpraying);
 
-
+            const isReturnLeg = isRthType(p1.type) || isRthType(p2.type);
 
             if (isSprayLeg) {
-
                 sprayPositions.push(p1.x, p1.y, p1.z);
-
                 sprayPositions.push(p2.x, p2.y, p2.z);
-
+            } else if (isReturnLeg) {
+                returnPositions.push(p1.x, p1.y, p1.z);
+                returnPositions.push(p2.x, p2.y, p2.z);
             } else {
-
                 transitPositions.push(p1.x, p1.y, p1.z);
-
                 transitPositions.push(p2.x, p2.y, p2.z);
-
             }
-
         }
-
-
 
         // 1. Líneas de aspersión activa (Verde Neón Brillante)
-
         if (sprayPositions.length > 0) {
-
             const sprayGeom = new THREE.BufferGeometry();
-
             sprayGeom.setAttribute('position', new THREE.Float32BufferAttribute(sprayPositions, 3));
-
             const sprayMat = new THREE.LineBasicMaterial({
-
                 color: 0x00ff88,
-
                 linewidth: 3,
-
                 transparent: true,
-
                 opacity: 0.95
-
             });
-
             const sprayLines = new THREE.LineSegments(sprayGeom, sprayMat);
-
             this.routeGroup.add(sprayLines);
-
         }
 
-
-
-        // 2. Líneas de giros y tránsito (Ámbar / Amarillo)
-
+        // 2. Líneas de ida al inicio y giros de cabecera (Ámbar / Amarillo)
         if (transitPositions.length > 0) {
-
             const transGeom = new THREE.BufferGeometry();
-
             transGeom.setAttribute('position', new THREE.Float32BufferAttribute(transitPositions, 3));
-
             const transMat = new THREE.LineBasicMaterial({
-
                 color: 0xffaa00,
-
                 linewidth: 2,
-
                 transparent: true,
-
-                opacity: 0.75
-
+                opacity: 0.78
             });
-
             const transLines = new THREE.LineSegments(transGeom, transMat);
-
             this.routeGroup.add(transLines);
-
         }
 
+        // 2B. Líneas de regreso al origen (RTH) - ocultas hasta iniciar retorno real
+        if (returnPositions.length > 0) {
+            const retGeom = new THREE.BufferGeometry();
+            retGeom.setAttribute('position', new THREE.Float32BufferAttribute(returnPositions, 3));
+            const retMat = new THREE.LineBasicMaterial({
+                color: 0xffaa00,
+                linewidth: 2,
+                transparent: true,
+                opacity: 0.85
+            });
+            const retLines = new THREE.LineSegments(retGeom, retMat);
+            retLines.visible = !!(this._isReturnRouteVisible && !this._dynamicReturnPoints);
+            this.returnRouteLines = retLines;
+            this.routeGroup.add(retLines);
+        }
 
+        // Si el dron ya está regresando con trayectoria dinámica RTH, reconstruirla
+        if (this._isReturnRouteVisible && Array.isArray(this._dynamicReturnPoints) && this._dynamicReturnPoints.length >= 2) {
+            this._buildDynamicReturnLines(this._dynamicReturnPoints);
+        }
 
         // 3. Marcador de Inicio (Esfera Verde con Anillo)
 
@@ -20929,6 +21007,367 @@ if (typeof window !== 'undefined') {
 
 
 
+
+/**
+ * Módulo oficial DJI de Foco LED de Navegación Nocturna (Referencia Foto 8):
+ * - Carcasa rectangular de aluminio negro mate con bisel y visera superior antideslumbrante
+ * - Matriz principal frontal de 10 LEDs circulares con copa reflectora parabólica plateada (2 filas x 5 columnas escalonadas)
+ * - Módulo inferior centrado sobresaliente con 2 LEDs circulares parabólicos orientados hacia abajo/frente
+ * - Aletas traseras/inferiores de disipación térmica y abrazadera de anclaje al chasis/barra
+ */
+let _djiLedGlowSpriteTex = null;
+function getDjiLedGlowTexture() {
+    if (_djiLedGlowSpriteTex) return _djiLedGlowSpriteTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0.00, 'rgba(255, 254, 245, 1.0)');
+    g.addColorStop(0.18, 'rgba(255, 250, 232, 0.85)');
+    g.addColorStop(0.45, 'rgba(255, 242, 205, 0.28)');
+    g.addColorStop(0.75, 'rgba(255, 236, 185, 0.06)');
+    g.addColorStop(1.00, 'rgba(255, 232, 175, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    _djiLedGlowSpriteTex = new THREE.CanvasTexture(c);
+    _djiLedGlowSpriteTex.needsUpdate = true;
+    return _djiLedGlowSpriteTex;
+}
+
+function createDjiVolumetricBeamMaterial(opacity = 0.20, tintHex = 0xfff8e8) {
+    const col = new THREE.Color(tintHex);
+    return new THREE.ShaderMaterial({
+        uniforms: {
+            uColor: { value: col },
+            uOpacity: { value: opacity }
+        },
+        vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vNormalView;
+            varying vec3 vViewDir;
+            void main() {
+                vUv = uv;
+                vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+                vNormalView = normalize(normalMatrix * normal);
+                vViewDir = normalize(-mvPos.xyz);
+                gl_Position = projectionMatrix * mvPos;
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uOpacity;
+            varying vec2 vUv;
+            varying vec3 vNormalView;
+            varying vec3 vViewDir;
+            void main() {
+                // vUv.y = 1.0 en la lente del foco, 0.0 en el extremo lejano del cono
+                float axial = pow(clamp(vUv.y, 0.0, 1.0), 1.85);
+                float nearSoft = smoothstep(1.0, 0.95, vUv.y);
+                float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+                float fresnel = pow(clamp(ndotv, 0.0, 1.0), 1.65);
+                float alpha = axial * nearSoft * fresnel * uOpacity;
+                if (alpha < 0.002) discard;
+                gl_FragColor = vec4(uColor * (0.95 + 0.35 * vUv.y), alpha);
+            }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false
+    });
+}
+
+function createDjiNightLedModule(opts = {}) {
+    const scale = opts.scale !== undefined ? opts.scale : 1.0;
+    const mountStyle = opts.mountStyle || 'crossbar'; // 'crossbar' | 'strut_left' | 'strut_right' | 'none'
+
+    const matHousing = opts.matHousing || new THREE.MeshStandardMaterial({
+        color: 0x17191d,
+        roughness: 0.44,
+        metalness: 0.38
+    });
+    const matBaffle = new THREE.MeshStandardMaterial({
+        color: 0x26292f,
+        roughness: 0.55,
+        metalness: 0.25
+    });
+    const matReflector = opts.matReflector || new THREE.MeshStandardMaterial({
+        color: 0xd8dde4,
+        roughness: 0.14,
+        metalness: 0.92
+    });
+    const matLedMain = opts.matLedMain || new THREE.MeshBasicMaterial({ color: 0xbda64e });
+    const matLedDown = opts.matLedDown || matLedMain;
+    const matGlass = new THREE.MeshStandardMaterial({
+        color: 0xeef6ff,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.06,
+        metalness: 0.12,
+        depthWrite: false
+    });
+
+    const mod = new THREE.Group();
+    mod.name = 'DJI_Night_LED_Module';
+
+    // 1. Carcasa principal rectangular con bordes redondeados (Foto 8)
+    // Nota: createRoundedBox suma +radius en X/Z por bevelSize, por lo que d=0.032, r=0.006 -> cara frontal exacta en z=+0.022
+    const mainBody = new THREE.Mesh(createRoundedBox(0.114, 0.050, 0.032, 0.006, 3), matHousing);
+    mainBody.castShadow = true;
+    mod.add(mainBody);
+
+    // 2. Visera superior antideslumbrante (glare hood) con aletas laterales envolventes sobresaliendo sobre la lente
+    const topVisor = new THREE.Mesh(createRoundedBox(0.118, 0.006, 0.022, 0.0025, 2), matHousing);
+    topVisor.position.set(0, 0.0265, 0.024);
+    topVisor.rotation.x = 0.05;
+    mod.add(topVisor);
+
+    [-1, 1].forEach(side => {
+        const cheek = new THREE.Mesh(createRoundedBox(0.006, 0.030, 0.016, 0.002, 2), matHousing);
+        cheek.position.set(side * 0.057, 0.011, 0.023);
+        mod.add(cheek);
+    });
+
+    // Marco perimetral frontal y placa reflectora interna gris grafito (proud sobre z=+0.022)
+    const innerPlate = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.040, 0.0025), matBaffle);
+    innerPlate.position.set(0, 0.0, 0.0228);
+    mod.add(innerPlate);
+
+    // 3. 10 LEDs circulares con aros parabólicos plateados (2 filas x 5 columnas escalonadas como Foto 8)
+    const rowY = [0.0095, -0.0095];
+    const rowColsX = [
+        [-0.036, -0.016, 0.004, 0.024, 0.042],
+        [-0.042, -0.024, -0.004, 0.016, 0.036]
+    ];
+    for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 5; c++) {
+            const lx = rowColsX[r][c];
+            const ly = rowY[r];
+
+            // Aro / copa reflectora parabólica plateada brillante
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0074, 0.0046, 0.0040, 18), matReflector);
+            cup.rotation.x = Math.PI / 2;
+            cup.position.set(lx, ly, 0.0252);
+            mod.add(cup);
+
+            // Anillo interior oscuro fino para contraste de óptica parabólica
+            const innerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.0028, 16), matBaffle);
+            innerRing.rotation.x = Math.PI / 2;
+            innerRing.position.set(lx, ly, 0.0260);
+            mod.add(innerRing);
+
+            // Chip emisor LED central cálido
+            const ledCore = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0032, 14), matLedMain);
+            ledCore.rotation.x = Math.PI / 2;
+            ledCore.position.set(lx, ly, 0.0268);
+            mod.add(ledCore);
+        }
+    }
+
+    // Lente protector frontal transparente
+    const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.042, 0.0012), matGlass);
+    frontGlass.position.set(0, 0.0, 0.0288);
+    mod.add(frontGlass);
+
+    // 4. Módulo inferior centrado con 2 LEDs parabólicos orientados hacia abajo/adelante (Foto 8)
+    const chinPod = new THREE.Group();
+    chinPod.position.set(0, -0.034, 0.008);
+    chinPod.rotation.x = 0.24;
+    mod.add(chinPod);
+
+    // createRoundedBox(0.044, 0.022, 0.020, 0.003) -> cara frontal exacta en z=+0.013
+    const chinHousing = new THREE.Mesh(createRoundedBox(0.044, 0.022, 0.020, 0.003, 2), matHousing);
+    chinHousing.castShadow = true;
+    chinPod.add(chinHousing);
+
+    const chinPlate = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.016, 0.002), matBaffle);
+    chinPlate.position.set(0, 0, 0.0136);
+    chinPod.add(chinPlate);
+
+    [-0.0095, 0.0095].forEach(dx => {
+        const dCup = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0042, 0.0036, 16), matReflector);
+        dCup.rotation.x = Math.PI / 2;
+        dCup.position.set(dx, 0, 0.0156);
+        chinPod.add(dCup);
+
+        const dLed = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0028, 14), matLedDown);
+        dLed.rotation.x = Math.PI / 2;
+        dLed.position.set(dx, 0, 0.0168);
+        chinPod.add(dLed);
+    });
+
+    const chinGlass = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.017, 0.0012), matGlass);
+    chinGlass.position.set(0, 0, 0.0184);
+    chinPod.add(chinGlass);
+
+    // 5. Aletas traseras e inferiores de disipación térmica flanqueando el módulo inferior (Foto 8)
+    [-0.048, -0.038, -0.030, 0.030, 0.038, 0.048].forEach(fx => {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.024, 0.028), matHousing);
+        fin.position.set(fx, -0.030, -0.004);
+        mod.add(fin);
+    });
+    for (let rx = -0.042; rx <= 0.042; rx += 0.012) {
+        const rearFin = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.042, 0.008), matHousing);
+        rearFin.position.set(rx, 0.0, -0.022);
+        mod.add(rearFin);
+    }
+
+    // 6. Soporte / abrazadera de fijación a la estructura del dron
+    if (mountStyle === 'crossbar') {
+        const topStem = new THREE.Mesh(createRoundedBox(0.046, 0.022, 0.028, 0.004, 2), matHousing);
+        topStem.position.set(0, 0.034, -0.005);
+        mod.add(topStem);
+
+        const barCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.048, 16), matHousing);
+        barCollar.rotation.z = Math.PI / 2;
+        barCollar.position.set(0, 0.043, -0.006);
+        mod.add(barCollar);
+    } else if (mountStyle === 'strut_left' || mountStyle === 'strut_right') {
+        const sDir = (mountStyle === 'strut_right') ? 1 : -1;
+        const armBracket = new THREE.Mesh(createRoundedBox(0.032, 0.030, 0.034, 0.004, 2), matHousing);
+        armBracket.position.set(-sDir * 0.016, 0.004, -0.026);
+        mod.add(armBracket);
+    }
+
+    // 7. Efectos visuales activos al encender las luces del dron:
+    //    - 10 + 2 emisores LED encendidos en blanco cálido intenso (sin atenuación ACES)
+    //    - Halos suaves de brillo óptico sobre la lente principal y el sub-módulo inferior
+    //    - Efecto sutil de luz volumétrica Fresnel al comienzo de ambos haces (frontal e inferior)
+    const litGroup = new THREE.Group();
+    litGroup.name = 'DJI_Night_LED_LitFX';
+    litGroup.visible = false;
+    mod.add(litGroup);
+
+    const matLedCoreLit = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        toneMapped: false
+    });
+    const glowTex = getDjiLedGlowTexture();
+
+    // 10 LEDs frontales encendidos + mini-resplandor por óptica parabólica
+    const matDotGlow = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfff8e2,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+    });
+    for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 5; c++) {
+            const lx = rowColsX[r][c];
+            const ly = rowY[r];
+            const litDot = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.0024, 14), matLedCoreLit);
+            litDot.rotation.x = Math.PI / 2;
+            litDot.position.set(lx, ly, 0.0294);
+            litGroup.add(litDot);
+
+            const dotHalo = new THREE.Sprite(matDotGlow);
+            dotHalo.position.set(lx, ly, 0.0315);
+            dotHalo.scale.set(0.026, 0.026, 1);
+            litGroup.add(dotHalo);
+        }
+    }
+
+    // Halo óptico suave frontal sobre el conjunto de 10 LEDs
+    const mainLensGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfff6dc,
+        transparent: true,
+        opacity: 0.58,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+    }));
+    mainLensGlow.position.set(0, 0.0, 0.036);
+    mainLensGlow.scale.set(0.24, 0.14, 1);
+    litGroup.add(mainLensGlow);
+
+    // 2 LEDs inferiores encendidos en el sub-módulo inferior + halo suave
+    const chinLitGroup = new THREE.Group();
+    chinLitGroup.position.copy(chinPod.position);
+    chinLitGroup.rotation.copy(chinPod.rotation);
+    litGroup.add(chinLitGroup);
+
+    [-0.0095, 0.0095].forEach(dx => {
+        const dLit = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.0022, 14), matLedCoreLit);
+        dLit.rotation.x = Math.PI / 2;
+        dLit.position.set(dx, 0, 0.0190);
+        chinLitGroup.add(dLit);
+
+        const dHalo = new THREE.Sprite(matDotGlow);
+        dHalo.position.set(dx, 0, 0.0215);
+        dHalo.scale.set(0.022, 0.022, 1);
+        chinLitGroup.add(dHalo);
+    });
+
+    const chinLensGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfff9ea,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+    }));
+    chinLensGlow.position.set(0, 0, 0.025);
+    chinLensGlow.scale.set(0.11, 0.075, 1);
+    chinLitGroup.add(chinLensGlow);
+
+    // Cono volumétrico Fresnel sutil al comienzo del haz frontal (10 LEDs)
+    // CylinderGeometry(topRadius @ vUv.y=1 en lente, bottomRadius @ vUv.y=0 lejos, length)
+    const fwdLen = 1.95;
+    const fwdConeGeo = new THREE.CylinderGeometry(0.044, 0.44, fwdLen, 24, 1, true);
+    fwdConeGeo.translate(0, -fwdLen * 0.5, 0);
+    fwdConeGeo.rotateX(-Math.PI / 2); // Ahora vUv.y=1 está en z=0 y se proyecta hacia +Z
+    const fwdVolOuter = new THREE.Mesh(fwdConeGeo, createDjiVolumetricBeamMaterial(0.19, 0xfff8e6));
+    fwdVolOuter.position.set(0, 0.0, 0.029);
+    fwdVolOuter.renderOrder = 12;
+    litGroup.add(fwdVolOuter);
+
+    // Núcleo corto más luminoso justo en la salida inmediata de la lente (primeros 0.65 m)
+    const coreLen = 0.68;
+    const coreConeGeo = new THREE.CylinderGeometry(0.036, 0.16, coreLen, 20, 1, true);
+    coreConeGeo.translate(0, -coreLen * 0.5, 0);
+    coreConeGeo.rotateX(-Math.PI / 2);
+    const fwdVolCore = new THREE.Mesh(coreConeGeo, createDjiVolumetricBeamMaterial(0.24, 0xfffcf2));
+    fwdVolCore.position.set(0, 0.0, 0.029);
+    fwdVolCore.renderOrder = 13;
+    litGroup.add(fwdVolCore);
+
+    // Cono volumétrico Fresnel ligero al comienzo del haz inferior (sub-módulo de 2 LEDs)
+    const downLen = 1.15;
+    const downConeGeo = new THREE.CylinderGeometry(0.018, 0.25, downLen, 20, 1, true);
+    downConeGeo.translate(0, -downLen * 0.5, 0);
+    downConeGeo.rotateX(-Math.PI / 2);
+    const downVolMesh = new THREE.Mesh(downConeGeo, createDjiVolumetricBeamMaterial(0.15, 0xfffaf0));
+    downVolMesh.position.set(0, 0, 0.019);
+    downVolMesh.rotation.x = 0.55; // Apuntando más pronunciado hacia abajo/adelante
+    downVolMesh.renderOrder = 12;
+    chinLitGroup.add(downVolMesh);
+
+    mod.userData.isDjiNightLedModule = true;
+    mod.userData.litGroup = litGroup;
+    mod.userData.setLit = (enabled) => {
+        const isOn = !!enabled;
+        litGroup.visible = isOn;
+        if (matLedMain) {
+            matLedMain.toneMapped = !isOn;
+            matLedMain.color.setHex(isOn ? 0xffffff : 0xbda64e);
+        }
+        if (matLedDown && matLedDown !== matLedMain) {
+            matLedDown.toneMapped = !isOn;
+            matLedDown.color.setHex(isOn ? 0xffffff : 0xafa262);
+        }
+    };
+
+    mod.scale.setScalar(scale);
+    return mod;
+}
+
 function createRealisticAgrasT70P() {
 
     const droneGroup = new THREE.Group();
@@ -21240,8 +21679,8 @@ function createRealisticAgrasT70P() {
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matNavHaloGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
-    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0x20242b });
-    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0x221a00 });
+    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0xafa262 });
+    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0xbda64e });
 
     const matSightGlass = new THREE.MeshStandardMaterial({
         color: 0xcbd2dc,
@@ -22045,139 +22484,36 @@ function createRealisticAgrasT70P() {
 
 
 
-    // Faro frontal principal: Carcasa CNC con matriz LED y proyectores ópticos duales
-
-    const ledLampBox = new THREE.Mesh(createRoundedBox(0.096, 0.048, 0.036, 0.005, 3), matDarkFrame);
-
-    ledLampBox.position.set(0, -0.352, 0.305);
-
-    landingGearGroup.add(ledLampBox);
-
-
-
-    // Matriz de LEDs amarillos reflectores
-
-    for (let row = 0; row < 2; row++) {
-
-        for (let col = 0; col < 5; col++) {
-
-            const ledDot = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.006, 12), matLedMatrixYellow);
-
-            ledDot.rotation.x = Math.PI / 2;
-
-            ledDot.position.set(-0.032 + col * 0.016, -0.344 - row * 0.016, 0.321);
-
-            landingGearGroup.add(ledDot);
-
-        }
-
-    }
-
-
-
-    // Proyectores frontales duales de xenón/LED blanco ultrabrillante
-
-    [-0.024, 0.024].forEach(fx => {
-
-        const projRing = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), matAluminumFin);
-
-        projRing.rotation.x = Math.PI / 2;
-
-        projRing.position.set(fx, -0.352, 0.322);
-
-        landingGearGroup.add(projRing);
-
-
-
-        const projLens = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.007, 16), matHeadlightLens);
-
-        projLens.rotation.x = Math.PI / 2;
-
-        projLens.position.set(fx, -0.352, 0.324);
-
-        landingGearGroup.add(projLens);
-
+    // Foco LED oficial de navegación nocturna DJI T70P centrado bajo la barra transversal delantera (Fotos 5 y 8)
+    const t70LedModule = createDjiNightLedModule({
+        scale: 0.96,
+        mountStyle: 'crossbar',
+        matHousing: matDarkFrame,
+        matReflector: matAluminumFin,
+        matLedMain: matLedMatrixYellow,
+        matLedDown: matDownlightLens
     });
+    t70LedModule.position.set(0, -0.346, 0.310);
+    t70LedModule.rotation.x = 0.16;
+    landingGearGroup.add(t70LedModule);
 
-
-
+    // Haz frontal emitido desde la matriz superior de 10 LEDs del módulo central
     const frontSpotLight = new THREE.SpotLight(0xfffbeb, 0, 42, Math.PI / 3.5, 0.45, 1.4);
-
-    frontSpotLight.position.set(0, -0.352, 0.335);
-
+    frontSpotLight.position.set(0, -0.346, 0.342);
     frontSpotLight.target.position.set(0, -2.6, 6.5);
-
     frontSpotLight.visible = false;
-
     bodyRoot.add(frontSpotLight);
-
     bodyRoot.add(frontSpotLight.target);
 
-
-
-    // =========================================================================
-
-    // FAROS AUXILIARES EN LA PARTE DE ABAJO DEL DRON (DOWNLIGHTS / SEARCHLIGHTS)
-
-    // =========================================================================
-
-    // Módulo CNC inferior bajo el chasis apuntando hacia el suelo (-Y)
-
-    const bellyLightBox = new THREE.Mesh(createRoundedBox(0.096, 0.026, 0.054, 0.005, 3), matDarkFrame);
-
-    bellyLightBox.position.set(0, -0.355, 0.02);
-
-    landingGearGroup.add(bellyLightBox);
-
-
-
-    const bellyBezel = new THREE.Mesh(createRoundedBox(0.092, 0.004, 0.050, 0.003, 2), matAluminumFin);
-
-    bellyBezel.position.set(0, -0.368, 0.02);
-
-    landingGearGroup.add(bellyBezel);
-
-
-
-    [-0.026, 0.026].forEach(bx => {
-
-        const downCup = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.010, 0.006, 16), matDarkFrame);
-
-        downCup.position.set(bx, -0.369, 0.02);
-
-        landingGearGroup.add(downCup);
-
-
-
-        const downLens = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), matDownlightLens);
-
-        downLens.position.set(bx, -0.370, 0.02);
-
-        landingGearGroup.add(downLens);
-
-    });
-
-
-
-    // SpotLight cenital hacia abajo para iluminar cultivos y superficie de aterrizaje
-
+    // Haz inferior emitido desde el sub-módulo inferior de 2 LEDs hacia el suelo/cultivo
     const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 36, Math.PI / 3.0, 0.5, 1.3);
-
-    bottomSpotLight.position.set(0, -0.37, 0.02);
-
+    bottomSpotLight.position.set(0, -0.380, 0.322);
     bottomSpotLight.visible = false;
-
     const bottomSpotTarget = new THREE.Object3D();
-
-    bottomSpotTarget.position.set(0, -10.0, 0.02);
-
+    bottomSpotTarget.position.set(0, -10.0, 0.45);
     landingGearGroup.add(bottomSpotTarget);
-
     bottomSpotLight.target = bottomSpotTarget;
-
     landingGearGroup.add(bottomSpotLight);
-
-
 
     const rearCrossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.49, 16), matDarkFrame);
 
@@ -23724,7 +24060,7 @@ function createRealisticAgrasT100() {
 
 
 
-    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0x221a00 });
+    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0xbda64e });
 
     const matLedRed = new THREE.MeshBasicMaterial({ color: 0x3a0808 });
 
@@ -23736,7 +24072,7 @@ function createRealisticAgrasT100() {
 
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
 
-    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0x20242b });
+    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0xafa262 });
 
 
 
@@ -24667,143 +25003,38 @@ function createRealisticAgrasT100() {
 
 
 
-    // Faro frontal de alta potencia suspendido en el centro de la barra transversal frontal
-
-    const ledLampBox = new THREE.Mesh(createRoundedBox(0.096, 0.046, 0.036, 0.005, 3), matDarkFrame);
-
-    ledLampBox.position.set(0, -0.232, 0.268);
-
-    landingGearGroup.add(ledLampBox);
-
-
-
-    // Matriz de 10 LEDs amarillos (2x5)
-
-    for (let r = 0; r < 2; r++) {
-
-        for (let c = 0; c < 5; c++) {
-
-            const ledDot = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.005, 12), matLedMatrixYellow);
-
-            ledDot.rotation.x = Math.PI / 2;
-
-            ledDot.position.set(-0.032 + c * 0.016, -0.224 - r * 0.015, 0.284);
-
-            landingGearGroup.add(ledDot);
-
-        }
-
-    }
-
-
-
-    // Proyectores frontales duales de xenón/LED blanco ultrabrillante
-
-    [-0.024, 0.024].forEach(fx => {
-
-        const projRing = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.005, 16), matAluminumFin);
-
-        projRing.rotation.x = Math.PI / 2;
-
-        projRing.position.set(fx, -0.232, 0.285);
-
-        landingGearGroup.add(projRing);
-
-
-
-        const projLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 16), matHeadlightLens);
-
-        projLens.rotation.x = Math.PI / 2;
-
-        projLens.position.set(fx, -0.232, 0.287);
-
-        landingGearGroup.add(projLens);
-
+    // Foco LED oficial de navegación nocturna DJI T100 centrado bajo la barra transversal delantera (Fotos 7 y 8)
+    const t100LedModule = createDjiNightLedModule({
+        scale: 0.96,
+        mountStyle: 'crossbar',
+        matHousing: matDarkFrame,
+        matReflector: matAluminumFin,
+        matLedMain: matLedMatrixYellow,
+        matLedDown: matDownlightLens
     });
+    t100LedModule.position.set(0, -0.237, 0.270);
+    t100LedModule.rotation.x = 0.16;
+    landingGearGroup.add(t100LedModule);
 
-
-
+    // Haz frontal emitido desde la matriz superior de 10 LEDs del módulo central
     const frontSpotLight = new THREE.SpotLight(0xfff8d6, 0, 45, Math.PI / 4.2, 0.45, 1.2);
-
-    frontSpotLight.position.set(0, -0.232, 0.29);
-
+    frontSpotLight.position.set(0, -0.237, 0.304);
     frontSpotLight.visible = false;
-
     const spotTarget = new THREE.Object3D();
-
     spotTarget.position.set(0, -2.0, 10.0);
-
     landingGearGroup.add(spotTarget);
-
     frontSpotLight.target = spotTarget;
-
     landingGearGroup.add(frontSpotLight);
 
-
-
-    // =========================================================================
-
-    // FAROS AUXILIARES EN LA PARTE DE ABAJO DEL DRON (DOWNLIGHTS / SEARCHLIGHTS)
-
-    // =========================================================================
-
-    // Módulo CNC inferior bajo el chasis apuntando hacia el suelo (-Y)
-
-    const bellyLightBox = new THREE.Mesh(createRoundedBox(0.096, 0.026, 0.054, 0.005, 3), matDarkFrame);
-
-    bellyLightBox.position.set(0, -0.245, 0.02);
-
-    landingGearGroup.add(bellyLightBox);
-
-
-
-    const bellyBezel = new THREE.Mesh(createRoundedBox(0.092, 0.004, 0.050, 0.003, 2), matAluminumFin);
-
-    bellyBezel.position.set(0, -0.258, 0.02);
-
-    landingGearGroup.add(bellyBezel);
-
-
-
-    [-0.026, 0.026].forEach(bx => {
-
-        const downCup = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.010, 0.006, 16), matDarkFrame);
-
-        downCup.position.set(bx, -0.259, 0.02);
-
-        landingGearGroup.add(downCup);
-
-
-
-        const downLens = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), matDownlightLens);
-
-        downLens.position.set(bx, -0.260, 0.02);
-
-        landingGearGroup.add(downLens);
-
-    });
-
-
-
-    // SpotLight cenital hacia abajo para iluminar cultivos y superficie de aterrizaje
-
+    // Haz inferior emitido desde el sub-módulo inferior de 2 LEDs hacia el suelo/cultivo
     const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 36, Math.PI / 3.0, 0.5, 1.3);
-
-    bottomSpotLight.position.set(0, -0.26, 0.02);
-
+    bottomSpotLight.position.set(0, -0.271, 0.284);
     bottomSpotLight.visible = false;
-
     const bottomSpotTarget = new THREE.Object3D();
-
-    bottomSpotTarget.position.set(0, -10.0, 0.02);
-
+    bottomSpotTarget.position.set(0, -10.0, 0.45);
     landingGearGroup.add(bottomSpotTarget);
-
     bottomSpotLight.target = bottomSpotTarget;
-
     landingGearGroup.add(bottomSpotLight);
-
-
 
     bodyRoot.add(landingGearGroup);
 
@@ -26109,9 +26340,9 @@ function createRealisticAgrasT25P() {
 
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
 
-    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0x20242b });
+    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0xafa262 });
 
-    const matLedWarmWhite = new THREE.MeshBasicMaterial({ color: 0x221a00 });
+    const matLedWarmWhite = new THREE.MeshBasicMaterial({ color: 0xbda64e });
 
 
 
@@ -26687,214 +26918,50 @@ function createRealisticAgrasT25P() {
 
     // =========================================================================
 
-    // ÍTEM 2: FAROS LED AUXILIARES EN LOS MONTANTES DEL TREN (FOTOS 2 Y 5)
-
-    // =========================================================================
-
-    // Dos paneles rectangulares CNC montados directamente sobre cada montante delantero
-
+    // FOCOS LED OFICIALES DE NAVEGACIÓN NOCTURNA T25P (IZQUIERDO Y DERECHO) EN LOS MONTANTES DELANTEROS (FOTOS 4 Y 8)
+    let t25LightRefY = SKID_Y + 0.21;
+    let t25LightRefZ = 0.195;
     [-1, 1].forEach(side => {
-
-        const lightPodGroup = new THREE.Group();
-
-        // Ubicación fijada rígidamente sobre el montante tubular delantero
-
-        lightPodGroup.position.set(side * 0.182, SKID_Y + 0.220, 0.165);
-
-        // Inclinación hacia adelante (+Z) y levemente hacia abajo (14°) y afuera (8°)
-
-        lightPodGroup.rotation.x = 0.24;
-
-        lightPodGroup.rotation.y = side * 0.14;
-
-
-
-        // Carcasa trasera rectangular mecanizada CNC (Fotos 2 y 5)
-
-        const podHousing = new THREE.Mesh(createRoundedBox(0.052, 0.096, 0.026, 0.005, 3), matDarkFrame);
-
-        podHousing.castShadow = true;
-
-        lightPodGroup.add(podHousing);
-
-
-
-        // Bisel frontal exterior en aluminio mecanizado plata
-
-        const podBezel = new THREE.Mesh(createRoundedBox(0.050, 0.094, 0.004, 0.003, 2), matAluminumFin);
-
-        podBezel.position.set(0, 0, 0.012);
-
-        lightPodGroup.add(podBezel);
-
-
-
-        // Abrazadera de fijación al montante tubular detrás de la carcasa
-
-        const clamp = new THREE.Mesh(createRoundedBox(0.026, 0.030, 0.036, 0.003, 2), matDarkFrame);
-
-        clamp.position.set(-side * 0.022, 0, -0.014);
-
-        lightPodGroup.add(clamp);
-
-
-
-        // Matriz reflectora interna con 10 LEDs (2 columnas x 5 filas)
-
-        for (let row = 0; row < 5; row++) {
-
-            for (let col = 0; col < 2; col++) {
-
-                const posX = -0.012 + col * 0.024;
-
-                const posY = 0.032 - row * 0.016;
-
-
-
-                // Copa reflectora parabólica plateada brillante
-
-                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0045, 0.005, 14), matMotorPlate);
-
-                cup.rotation.x = Math.PI / 2;
-
-                cup.position.set(posX, posY, 0.012);
-
-                lightPodGroup.add(cup);
-
-
-
-                // Emisor LED de alta potencia blanco cálido luminiscente
-
-                const led = new THREE.Mesh(new THREE.CylinderGeometry(0.0050, 0.0050, 0.004, 12), matLedWarmWhite);
-
-                led.rotation.x = Math.PI / 2;
-
-                led.position.set(posX, posY, 0.014);
-
-                lightPodGroup.add(led);
-
-            }
-
-        }
-
-
-
-        // Lente frontal de policarbonato ultratransparente antirreflectante
-
-        const lensCover = new THREE.Mesh(
-
-            createRoundedBox(0.046, 0.090, 0.002, 0.002, 2),
-
-            new THREE.MeshStandardMaterial({
-
-                color: 0xffffff,
-
-                transparent: true,
-
-                opacity: 0.35,
-
-                roughness: 0.08,
-
-                metalness: 0.10
-
-            })
-
-        );
-
-        lensCover.position.set(0, 0, 0.016);
-
-        lightPodGroup.add(lensCover);
-
-
-
-        landingGearGroup.add(lightPodGroup);
-
+        const sx = side * SKID_X;
+        const strutTop = new THREE.Vector3(sx * 0.48, -0.02, 0.14);
+        const strutBot = new THREE.Vector3(sx, SKID_Y + 0.014, 0.255);
+        const mountPt = strutTop.clone().lerp(strutBot, 0.42);
+        t25LightRefY = mountPt.y;
+        t25LightRefZ = mountPt.z;
+
+        const t25LedModule = createDjiNightLedModule({
+            scale: 0.70,
+            mountStyle: side > 0 ? 'strut_right' : 'strut_left',
+            matHousing: matDarkFrame,
+            matReflector: matMotorPlate,
+            matLedMain: matLedWarmWhite,
+            matLedDown: matDownlightLens
+        });
+        t25LedModule.position.set(mountPt.x + side * 0.010, mountPt.y, mountPt.z + 0.020);
+        t25LedModule.rotation.x = 0.20;
+        t25LedModule.rotation.y = side * 0.10;
+        landingGearGroup.add(t25LedModule);
     });
 
-
-
-    // SpotLight frontal nocturno principal conectado a la iluminación
-
+    // Haz frontal nocturno emitido desde ambos focos LED de los montantes delanteros
     const frontSpotLight = new THREE.SpotLight(0xfffaec, 0, 38, Math.PI / 3.4, 0.45, 1.4);
-
-    frontSpotLight.position.set(0, SKID_Y + 0.20, 0.22);
-
+    frontSpotLight.position.set(0, t25LightRefY, t25LightRefZ + 0.045);
     frontSpotLight.target.position.set(0, -2.0, 6.0);
-
     frontSpotLight.visible = false;
-
     bodyRoot.add(frontSpotLight);
-
     bodyRoot.add(frontSpotLight.target);
 
-
-
-    // =========================================================================
-
-    // FAROS AUXILIARES EN LA PARTE DE ABAJO DEL DRON (DOWNLIGHTS / SEARCHLIGHTS)
-
-    // =========================================================================
-
-    // Módulo CNC inferior bajo el chasis apuntando hacia el suelo (-Y)
-
-    const bellyLightBox = new THREE.Mesh(createRoundedBox(0.088, 0.024, 0.048, 0.004, 3), matDarkFrame);
-
-    bellyLightBox.position.set(0, SKID_Y + 0.175, 0.01);
-
-    landingGearGroup.add(bellyLightBox);
-
-
-
-    const bellyBezel = new THREE.Mesh(createRoundedBox(0.084, 0.004, 0.044, 0.003, 2), matAluminumFin);
-
-    bellyBezel.position.set(0, SKID_Y + 0.163, 0.01);
-
-    landingGearGroup.add(bellyBezel);
-
-
-
-    [-0.022, 0.022].forEach(bx => {
-
-        const downCup = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.009, 0.005, 16), matDarkFrame);
-
-        downCup.position.set(bx, SKID_Y + 0.162, 0.01);
-
-        landingGearGroup.add(downCup);
-
-
-
-        const downLens = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.005, 16), matDownlightLens);
-
-        downLens.position.set(bx, SKID_Y + 0.161, 0.01);
-
-        landingGearGroup.add(downLens);
-
-    });
-
-
-
-    // SpotLight cenital hacia abajo para iluminar cultivos y superficie de aterrizaje
-
+    // Haz inferior nocturno emitido desde los sub-módulos inferiores de 2 LEDs en los montantes delanteros
     const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 32, Math.PI / 3.0, 0.5, 1.3);
-
-    bottomSpotLight.position.set(0, SKID_Y + 0.16, 0.01);
-
+    bottomSpotLight.position.set(0, t25LightRefY - 0.028, t25LightRefZ + 0.024);
     bottomSpotLight.visible = false;
-
     const bottomSpotTarget = new THREE.Object3D();
-
-    bottomSpotTarget.position.set(0, -10.0, 0.01);
-
+    bottomSpotTarget.position.set(0, -10.0, 0.35);
     landingGearGroup.add(bottomSpotTarget);
-
     bottomSpotLight.target = bottomSpotTarget;
-
     landingGearGroup.add(bottomSpotLight);
 
-
-
     // =========================================================================
-
     // RADAR PHASED ARRAY INFERIOR HORIZONTAL (FOTOS 3 Y 4)
 
     // =========================================================================
@@ -28470,32 +28537,10 @@ function createRealisticAgrasT55() {
     towerEye.position.set(0, 0.194, 0.051);
     towerGroup.add(towerEye);
 
-    // Faros frontales de búsqueda LED
-    const matHeadlightLens = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.1,
-        metalness: 0.9,
-        emissive: 0xffffff,
-        emissiveIntensity: 0.0
-    });
-
-    const frontSpotLight = new THREE.SpotLight(0xfff7e6, 0, 48.0, 0.65, 0.35, 1.2);
-    frontSpotLight.position.set(0, -0.06, 0.38);
-    frontSpotLight.target.position.set(0, -2.5, 9.0);
-    frontSpotLight.visible = false;
-    noseGroup.add(frontSpotLight);
-    noseGroup.add(frontSpotLight.target);
-
-    [-0.085, 0.085].forEach(lx => {
-        const lightBezel = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.020, 0.018), matFrameDark);
-        lightBezel.position.set(lx, -0.082, 0.095);
-        noseGroup.add(lightBezel);
-
-        const lensMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 16), matHeadlightLens);
-        lensMesh.rotation.x = Math.PI / 2;
-        lensMesh.position.set(lx, -0.082, 0.104);
-        noseGroup.add(lensMesh);
-    });
+    // Materiales emisivos del Foco LED oficial de navegación nocturna (montado en la barra delantera inferior, Fotos 6 y 8)
+    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0xbda64e });
+    const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0xbda64e });
+    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0xb0bac8 });
 
     // =========================================================================
     // 3. BATERÍA INTELIGENTE DB1050 (ENTRE MORRO Y TANQUE, FOTOS 2, 3, 4 Y 5)
@@ -28854,15 +28899,34 @@ function createRealisticAgrasT55() {
         chassisGroup.add(bolt);
     });
 
-    // MÓDULO INFERIOR DE RADAR / SENSOR EN GRIS CLARO COLGANDO DE LA BARRA DELANTERA (FOTOS 1, 2, 3 Y 4)
-    const radarBracket = new THREE.Mesh(createRoundedBox(0.115, 0.022, 0.032, 0.004, 2), matFrameDark);
-    radarBracket.position.set(0, -0.272, 0.272);
-    chassisGroup.add(radarBracket);
+    // FOCO LED OFICIAL DE NAVEGACIÓN NOCTURNA T55 CENTRADO BAJO LA BARRA TRANSVERSAL DELANTERA (FOTOS 6 Y 8)
+    const t55LedModule = createDjiNightLedModule({
+        scale: 0.94,
+        mountStyle: 'crossbar',
+        matHousing: matFrameDark,
+        matReflector: matMotorSilver,
+        matLedMain: matLedMatrixYellow,
+        matLedDown: matDownlightLens
+    });
+    t55LedModule.position.set(0, -0.296, 0.278);
+    t55LedModule.rotation.x = 0.16;
+    chassisGroup.add(t55LedModule);
 
-    const obstacleRadarBox = new THREE.Mesh(createRoundedBox(0.105, 0.052, 0.048, 0.008, 3), matTowerGrey);
-    obstacleRadarBox.position.set(0, -0.306, 0.272);
-    obstacleRadarBox.castShadow = true;
-    chassisGroup.add(obstacleRadarBox);
+    // Haz frontal emitido desde la matriz superior de 10 LEDs del módulo en la barra delantera
+    const frontSpotLight = new THREE.SpotLight(0xfff7e6, 0, 48.0, Math.PI / 3.5, 0.42, 1.2);
+    frontSpotLight.position.set(0, -0.296, 0.312);
+    frontSpotLight.target.position.set(0, -2.5, 9.0);
+    frontSpotLight.visible = false;
+    chassisGroup.add(frontSpotLight);
+    chassisGroup.add(frontSpotLight.target);
+
+    // Haz inferior emitido desde el sub-módulo inferior de 2 LEDs hacia el suelo/cultivo
+    const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 34.0, Math.PI / 3.0, 0.48, 1.25);
+    bottomSpotLight.position.set(0, -0.330, 0.292);
+    bottomSpotLight.visible = false;
+    bottomSpotLight.target.position.set(0, -10.0, 0.45);
+    chassisGroup.add(bottomSpotLight);
+    chassisGroup.add(bottomSpotLight.target);
 
     // =========================================================================
     // 6. 4 BRAZOS ESCALONADOS, ESCs PLATEADOS, MOTORES Y 4 BOQUILLAS TRASERAS (FOTOS 1-5)
@@ -29402,17 +29466,7 @@ function createRealisticAgrasT55() {
     spreaderOrigin.position.set(0, 0.467 - 0.385, -0.165);
     droneGroup.add(spreaderOrigin);
 
-    const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 18.0, 0.8, 0.4, 1.2);
-
-    bottomSpotLight.position.set(0, -0.32, 0);
-
-    bottomSpotLight.visible = false;
-
-    bottomSpotLight.target.position.set(0, -5.0, 0);
-
-    bodyRoot.add(bottomSpotLight);
-
-    bodyRoot.add(bottomSpotLight.target);
+    // bottomSpotLight ya montado en el sub-módulo inferior de 2 LEDs del foco en la barra delantera
 
 
 
@@ -29459,13 +29513,19 @@ function createRealisticAgrasT55() {
 
         armHalos: armHalos,
 
+        ledMatrixMaterial: matLedMatrixYellow,
+
         navLedMaterials: {
 
             red: matNavLedRed,
 
             green: matNavLedGreen,
 
-            headlight: matHeadlightLens
+            headlight: matHeadlightLens,
+
+            downlight: matDownlightLens,
+
+            ledMatrix: matLedMatrixYellow
 
         },
 
@@ -31028,9 +31088,9 @@ class AgriDrone3 {
 
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
 
-            if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xf0f8ff : 0x20242b);
+            if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xfffbe8 : 0xafa262);
 
-            if (navMats.ledMatrix) navMats.ledMatrix.color.setHex(enabled ? (this.currentModel === 'T25P' ? 0xfffaea : 0xffea00) : 0x221a00);
+            if (navMats.ledMatrix) navMats.ledMatrix.color.setHex(enabled ? 0xfff8cc : 0xbda64e);
 
         }
 
@@ -31038,8 +31098,17 @@ class AgriDrone3 {
 
         if (ledMat && (!navMats || !navMats.ledMatrix)) {
 
-            ledMat.color.setHex(enabled ? 0xffea00 : 0x221a00);
+            ledMat.color.setHex(enabled ? 0xffffff : 0xbda64e);
 
+        }
+
+        // 7. Encender/apagar emisores LED de alto brillo y haz volumétrico Fresnel en todos los módulos DJI LED
+        if (this.group) {
+            this.group.traverse(obj => {
+                if (obj.userData && typeof obj.userData.setLit === 'function') {
+                    obj.userData.setLit(!!enabled);
+                }
+            });
         }
 
     }
@@ -31966,7 +32035,15 @@ class AgriDrone3 {
 
         this.isLanding = false;
 
-
+        if (window.app && window.app.missionPlanner && typeof window.app.missionPlanner.setReturnRouteVisible === 'function') {
+            const homeY = (this.groundY !== undefined ? this.groundY : 0.48);
+            window.app.missionPlanner.setReturnRouteVisible(true, [
+                { x: this.position.x, y: this.position.y, z: this.position.z },
+                { x: this.position.x, y: this.rthTargetAlt, z: this.position.z },
+                { x: 0, y: this.rthTargetAlt, z: 0 },
+                { x: 0, y: homeY, z: 0 }
+            ]);
+        }
 
         if (window.app && typeof window.app.showHUDAlert === 'function') {
 
@@ -31997,6 +32074,10 @@ class AgriDrone3 {
         this.rthState = 'idle';
 
         this.isLanding = false;
+
+        if (window.app && window.app.missionPlanner && typeof window.app.missionPlanner.setReturnRouteVisible === 'function') {
+            window.app.missionPlanner.setReturnRouteVisible(false);
+        }
 
 
 
@@ -35719,8 +35800,8 @@ function createRealisticAgrasT70P_V2Fallback() {
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matNavHaloGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
-    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0x20242b });
-    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0x221a00 });
+    const matDownlightLens = new THREE.MeshBasicMaterial({ color: 0xafa262 });
+    const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0xbda64e });
 
     const matSightGlass = new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -36175,69 +36256,33 @@ function createRealisticAgrasT70P_V2Fallback() {
         landingGearGroup.add(clamp);
     });
 
-    // Faro frontal principal: Carcasa CNC con matriz LED y proyectores ópticos duales
-    const ledLampBox = new THREE.Mesh(createRoundedBox(0.096, 0.048, 0.036, 0.005, 3), matDarkFrame);
-    ledLampBox.position.set(0, -0.352, 0.305);
-    landingGearGroup.add(ledLampBox);
-
-    // Matriz de LEDs amarillos reflectores
-    for (let row = 0; row < 2; row++) {
-        for (let col = 0; col < 5; col++) {
-            const ledDot = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.006, 12), matLedMatrixYellow);
-            ledDot.rotation.x = Math.PI / 2;
-            ledDot.position.set(-0.032 + col * 0.016, -0.344 - row * 0.016, 0.321);
-            landingGearGroup.add(ledDot);
-        }
-    }
-
-    // Proyectores frontales duales de xenón/LED blanco ultrabrillante
-    [-0.024, 0.024].forEach(fx => {
-        const projRing = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), matAluminumFin);
-        projRing.rotation.x = Math.PI / 2;
-        projRing.position.set(fx, -0.352, 0.322);
-        landingGearGroup.add(projRing);
-
-        const projLens = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.007, 16), matHeadlightLens);
-        projLens.rotation.x = Math.PI / 2;
-        projLens.position.set(fx, -0.352, 0.324);
-        landingGearGroup.add(projLens);
+    // Foco LED oficial de navegación nocturna DJI T70P centrado bajo la barra transversal delantera (Fotos 5 y 8)
+    const t70LedModule = createDjiNightLedModule({
+        scale: 0.96,
+        mountStyle: 'crossbar',
+        matHousing: matDarkFrame,
+        matReflector: matAluminumFin,
+        matLedMain: matLedMatrixYellow,
+        matLedDown: matDownlightLens
     });
+    t70LedModule.position.set(0, -0.346, 0.310);
+    t70LedModule.rotation.x = 0.16;
+    landingGearGroup.add(t70LedModule);
 
+    // Haz frontal emitido desde la matriz superior de 10 LEDs del módulo central
     const frontSpotLight = new THREE.SpotLight(0xfffbeb, 0, 42, Math.PI / 3.5, 0.45, 1.4);
-    frontSpotLight.position.set(0, -0.352, 0.335);
+    frontSpotLight.position.set(0, -0.346, 0.342);
     frontSpotLight.target.position.set(0, -2.6, 6.5);
     frontSpotLight.visible = false;
     bodyRoot.add(frontSpotLight);
     bodyRoot.add(frontSpotLight.target);
 
-    // =========================================================================
-    // FAROS AUXILIARES EN LA PARTE DE ABAJO DEL DRON (DOWNLIGHTS / SEARCHLIGHTS)
-    // =========================================================================
-    // Módulo CNC inferior bajo el chasis apuntando hacia el suelo (-Y)
-    const bellyLightBox = new THREE.Mesh(createRoundedBox(0.096, 0.026, 0.054, 0.005, 3), matDarkFrame);
-    bellyLightBox.position.set(0, -0.355, 0.02);
-    landingGearGroup.add(bellyLightBox);
-
-    const bellyBezel = new THREE.Mesh(createRoundedBox(0.092, 0.004, 0.050, 0.003, 2), matAluminumFin);
-    bellyBezel.position.set(0, -0.368, 0.02);
-    landingGearGroup.add(bellyBezel);
-
-    [-0.026, 0.026].forEach(bx => {
-        const downCup = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.010, 0.006, 16), matDarkFrame);
-        downCup.position.set(bx, -0.369, 0.02);
-        landingGearGroup.add(downCup);
-
-        const downLens = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), matDownlightLens);
-        downLens.position.set(bx, -0.370, 0.02);
-        landingGearGroup.add(downLens);
-    });
-
-    // SpotLight cenital hacia abajo para iluminar cultivos y superficie de aterrizaje
+    // Haz inferior emitido desde el sub-módulo inferior de 2 LEDs hacia el suelo/cultivo
     const bottomSpotLight = new THREE.SpotLight(0xffffff, 0, 36, Math.PI / 3.0, 0.5, 1.3);
-    bottomSpotLight.position.set(0, -0.37, 0.02);
+    bottomSpotLight.position.set(0, -0.380, 0.322);
     bottomSpotLight.visible = false;
     const bottomSpotTarget = new THREE.Object3D();
-    bottomSpotTarget.position.set(0, -10.0, 0.02);
+    bottomSpotTarget.position.set(0, -10.0, 0.45);
     landingGearGroup.add(bottomSpotTarget);
     bottomSpotLight.target = bottomSpotTarget;
     landingGearGroup.add(bottomSpotLight);
@@ -36854,12 +36899,19 @@ class AgriDrone2 {
             if (navMats.red) navMats.red.color.setHex(enabled ? 0xff0020 : 0x3a0808);
             if (navMats.green) navMats.green.color.setHex(enabled ? 0x00ff33 : 0x0a2a12);
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
-            if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xf0f8ff : 0x20242b);
+            if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xfffbe8 : 0xafa262);
             if (navMats.ledMatrix) navMats.ledMatrix.color.setHex(enabled ? 0xffea00 : 0x221a00);
         }
         const ledMat = this.ledMatrixMaterial || uData.ledMatrixMaterial;
         if (ledMat && (!navMats || !navMats.ledMatrix)) {
-            ledMat.color.setHex(enabled ? 0xffea00 : 0x221a00);
+            ledMat.color.setHex(enabled ? 0xffffff : 0xbda64e);
+        }
+        if (this.group) {
+            this.group.traverse(obj => {
+                if (obj.userData && typeof obj.userData.setLit === 'function') {
+                    obj.userData.setLit(!!enabled);
+                }
+            });
         }
     }
 
@@ -37179,6 +37231,15 @@ class AgriDrone2 {
 
         this.rthState = 'climbing';
         this.isLanding = false;
+        if (window.app && window.app.missionPlanner && typeof window.app.missionPlanner.setReturnRouteVisible === 'function') {
+            const homeY = (this.groundY !== undefined ? this.groundY : 0.48);
+            window.app.missionPlanner.setReturnRouteVisible(true, [
+                { x: this.position.x, y: this.position.y, z: this.position.z },
+                { x: this.position.x, y: this.rthTargetAlt, z: this.position.z },
+                { x: 0, y: this.rthTargetAlt, z: 0 },
+                { x: 0, y: homeY, z: 0 }
+            ]);
+        }
 
         if (window.app && typeof window.app.showHUDAlert === 'function') {
             window.app.showHUDAlert(`RTH: Regreso al helipuerto iniciado (Altitud segura: ${this.rthTargetAlt.toFixed(1)}m)`, 3000,'');
@@ -37195,6 +37256,9 @@ class AgriDrone2 {
         if (this.rthState === 'idle') return;
         this.rthState = 'idle';
         this.isLanding = false;
+        if (window.app && window.app.missionPlanner && typeof window.app.missionPlanner.setReturnRouteVisible === 'function') {
+            window.app.missionPlanner.setReturnRouteVisible(false);
+        }
 
         if (reason === 'manual' && window.app && typeof window.app.showHUDAlert === 'function') {
             window.app.showHUDAlert('RTH Cancelado: Control manual activado', 2200,'');
@@ -38547,7 +38611,7 @@ class AgriTerrain {
             uNightMix: { value: 0.0 },
             uTime: { value: 0.0 }
         };
-        const skyGeo = new THREE.SphereGeometry(460, 32, 20);
+        const skyGeo = new THREE.SphereGeometry(460, 48, 32);
         const skyMat = new THREE.ShaderMaterial({
             uniforms: this.skyUniforms,
             side: THREE.BackSide,
@@ -38556,40 +38620,40 @@ class AgriTerrain {
             vertexShader: `
                 varying vec3 vWorldDir;
                 void main() {
-                    vWorldDir = normalize(position);
+                    vWorldDir = position;
                     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
                 }`,
             fragmentShader: `
+                precision highp float;
                 uniform vec3 uSunDir;
                 uniform float uNightMix;
                 uniform float uTime;
                 varying vec3 vWorldDir;
 
-                float hash21(vec2 p) {
-                    p = fract(p * vec2(123.34, 456.21));
-                    p += dot(p, p + 45.32);
-                    return fract(p.x * p.y);
+                // Ruido analítico C-infinito sin rejillas ni floor/fract (nubes esponjosas difuminadas, cero triángulos en cualquier GPU)
+                float smoothWave(vec2 p) {
+                    float a = sin(p.x * 1.17 + sin(p.y * 0.89 + 0.6)) * cos(p.y * 1.09 - cos(p.x * 0.81 - 0.5));
+                    float b = sin((p.x * 0.78 - p.y * 0.62) * 1.72 + 1.8) * cos((p.x * 0.62 + p.y * 0.78) * 1.54 - 1.2);
+                    float c = sin((p.x * 0.45 + p.y * 0.89) * 2.35 - 0.7) * 0.5;
+                    return clamp(0.50 + 0.34 * a + 0.24 * b + 0.14 * c, 0.0, 1.0);
                 }
-                float noise2(vec2 p) {
-                    vec2 i = floor(p);
-                    vec2 f = fract(p);
-                    f = f * f * (3.0 - 2.0 * f);
-                    float a = hash21(i);
-                    float b = hash21(i + vec2(1.0, 0.0));
-                    float c = hash21(i + vec2(0.0, 1.0));
-                    float d = hash21(i + vec2(1.0, 1.0));
-                    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-                }
-                float fbmClouds(vec2 p) {
+                float softCloudField(vec2 p) {
+                    vec2 w = vec2(
+                        sin(p.y * 0.66 + 1.1) * 0.68 + cos(p.x * 0.44 - 0.7) * 0.42,
+                        cos(p.x * 0.62 - 0.8) * 0.68 + sin(p.y * 0.49 + 1.5) * 0.42
+                    );
+                    vec2 q = p + w * 0.78;
                     float v = 0.0;
-                    float amp = 0.52;
+                    float amp = 0.54;
+                    float norm = 0.0;
                     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-                    for (int i = 0; i < 4; i++) {
-                        v += amp * noise2(p);
-                        p = rot * p * 2.04 + vec2(11.3, 7.1);
+                    for (int i = 0; i < 5; i++) {
+                        v += amp * smoothWave(q);
+                        norm += amp;
+                        q = rot * q * 1.88 + vec2(3.7, -2.4);
                         amp *= 0.50;
                     }
-                    return v;
+                    return v / norm;
                 }
 
                 void main() {
@@ -38603,39 +38667,38 @@ class AgriTerrain {
                     vec3 dayCol = mix(dayHor, dayMid, smoothstep(0.0, 0.24, h));
                     dayCol = mix(dayCol, dayTop, smoothstep(0.18, 0.85, h));
 
-                    // Brillo solar atmosférico (dispersión Mie + disco solar suave)
+                    // Brillo solar atmosférico suave (dispersión Mie + disco solar difuminado)
                     float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
-                    vec3 sunGlow = vec3(1.0, 0.94, 0.82) * pow(sunCos, 10.0) * 0.26
-                                 + vec3(1.0, 0.97, 0.90) * pow(sunCos, 120.0) * 0.85
-                                 + vec3(1.0, 0.99, 0.96) * smoothstep(0.9985, 0.9996, sunCos) * 1.4;
+                    vec3 sunGlow = vec3(1.0, 0.95, 0.84) * pow(sunCos, 9.0) * 0.24
+                                 + vec3(1.0, 0.97, 0.90) * pow(sunCos, 96.0) * 0.65
+                                 + vec3(1.0, 0.99, 0.96) * smoothstep(0.9978, 0.9994, sunCos) * 1.15;
                     dayCol += sunGlow;
 
-                    // Nubes cúmulos/cirros ligeras procedurales en el hemisferio superior
-                    if (d.y > 0.02) {
-                        vec2 uvC = (d.xz / (d.y + 0.22)) * 0.85 + vec2(uTime * 0.0025, uTime * 0.0012);
-                        float c1 = fbmClouds(uvC);
-                        float c2 = fbmClouds(uvC * 2.1 + vec2(4.2, -2.7));
-                        float cloudMask = smoothstep(0.44, 0.72, c1 * 0.68 + c2 * 0.32);
-                        float horizonFade = smoothstep(0.02, 0.16, d.y) * smoothstep(0.98, 0.50, d.y);
-                        float litEdge = smoothstep(0.40, 0.80, c2) * 0.28 + pow(sunCos, 4.0) * 0.22;
-                        vec3 cloudCol = mix(vec3(0.82, 0.88, 0.94), vec3(1.0, 0.99, 0.96), clamp(0.58 + litEdge, 0.0, 1.0));
-                        dayCol = mix(dayCol, cloudCol, cloudMask * horizonFade * 0.82);
+                    // Nubes cúmulos/cirros claramente visibles y suavemente difuminadas (cero triángulos)
+                    if (d.y > 0.015) {
+                        vec2 uvC = (d.xz / (d.y + 0.24)) * 0.95 + vec2(uTime * 0.0024, uTime * 0.0011);
+                        float cBase = softCloudField(uvC);
+                        float cDetail = softCloudField(uvC * 2.05 + vec2(5.1, -3.3));
+                        float cWisps = softCloudField(uvC * 0.55 + vec2(-2.9, 4.4));
+                        float cDensity = cBase * 0.62 + cDetail * 0.23 + cWisps * 0.15;
+                        float cloudMask = smoothstep(0.49, 0.67, cDensity);
+                        float softHalo = smoothstep(0.41, 0.62, cDensity) * 0.28;
+                        float horizonFade = smoothstep(0.015, 0.14, d.y) * smoothstep(0.995, 0.72, d.y);
+                        float sunRim = smoothstep(0.46, 0.70, cDetail) * 0.32 + pow(sunCos, 4.0) * 0.24;
+                        vec3 cloudShade = vec3(0.76, 0.83, 0.91);
+                        vec3 cloudBright = vec3(1.00, 0.995, 0.98);
+                        vec3 cloudCol = mix(cloudShade, cloudBright, clamp(0.48 + sunRim + cloudMask * 0.35, 0.0, 1.0));
+                        float finalCloud = clamp((cloudMask * 0.88 + softHalo) * horizonFade, 0.0, 0.92);
+                        dayCol = mix(dayCol, cloudCol, finalCloud);
                     }
 
-                    // Cielo nocturno / crepuscular realista con resplandor tenue en poniente y estrellas
-                    vec3 nightHor = vec3(0.06, 0.08, 0.13);
-                    vec3 nightTop = vec3(0.018, 0.028, 0.065);
-                    vec3 nightCol = mix(nightHor, nightTop, smoothstep(0.0, 0.45, h));
+                    // Cielo nocturno / crepuscular profundo (estrellas y constelaciones en capa dedicada Points)
+                    vec3 nightHor = vec3(0.055, 0.075, 0.125);
+                    vec3 nightTop = vec3(0.015, 0.024, 0.058);
+                    vec3 nightCol = mix(nightHor, nightTop, smoothstep(0.0, 0.48, h));
                     float duskBand = pow(sunCos, 4.0) * (1.0 - smoothstep(0.0, 0.32, h));
-                    nightCol += vec3(0.32, 0.14, 0.09) * duskBand * 0.65;
-                    if (d.y > 0.10) {
-                        vec2 starCell = floor((d.xz / (d.y + 0.35)) * 140.0);
-                        float starVal = hash21(starCell);
-                        float starMask = smoothstep(0.994, 0.9995, starVal) * smoothstep(0.10, 0.38, d.y);
-                        nightCol += vec3(0.85, 0.90, 1.0) * starMask * 0.75;
-                    }
+                    nightCol += vec3(0.30, 0.13, 0.08) * duskBand * 0.58;
 
-                    // Bajo el horizonte: fundido limpio al color de niebla
                     vec3 skyFinal = mix(dayCol, nightCol, uNightMix);
                     vec3 fogBase = mix(vec3(0.76, 0.85, 0.93), vec3(0.035, 0.043, 0.086), uNightMix);
                     skyFinal = mix(fogBase, skyFinal, smoothstep(-0.04, 0.03, d.y));
@@ -38646,6 +38709,290 @@ class AgriTerrain {
         this.skyDomeMesh.renderOrder = -10;
         this.skyDomeMesh.frustumCulled = false;
         this.scene.add(this.skyDomeMesh);
+
+        // =========================================================================
+        // CAMPO ESTELAR NOCTURNO 360°:
+        // - LAS 12 CONSTELACIONES DEL ZODÍACO ESPARCIDAS A LO LARGO DEL HORIZONTE
+        // - ORIÓN Y LAS PLÉYADES (M45) JUNTO A TAURO EN EL HORIZONTE FRONTAL
+        // - ESTRELLAS GENÉRICAS EN EL CENTRO / CENIT DEL CIELO
+        // =========================================================================
+        const buildNightStarfield = () => {
+            const starPos = [];
+            const starCol = [];
+            const starSize = [];
+            const R_SKY = 438.0;
+
+            const addStarAzEl = (azDeg, elDeg, sizePx, hexColor, boost = 1.0) => {
+                const az = azDeg * Math.PI / 180.0;
+                const el = elDeg * Math.PI / 180.0;
+                const cosEl = Math.cos(el);
+                const x = Math.sin(az) * cosEl * R_SKY;
+                const y = Math.sin(el) * R_SKY;
+                const z = -Math.cos(az) * cosEl * R_SKY;
+                starPos.push(x, y, z);
+                const c = new THREE.Color(hexColor);
+                starCol.push(Math.min(1.0, c.r * boost), Math.min(1.0, c.g * boost), Math.min(1.0, c.b * boost));
+                starSize.push(sizePx);
+            };
+
+            // Helper astronómico: coloca cualquier constelación real (RA en horas, Dec en grados)
+            // centrada en (centerAz, centerEl) sobre el horizonte, preservando su forma exacta
+            const placeRaDecConstellation = (centerAz, centerEl, ra0, dec0, scaleDeg, tiltDeg, stars) => {
+                const cosDec = Math.cos(dec0 * Math.PI / 180.0);
+                const tRad = tiltDeg * Math.PI / 180.0;
+                const ct = Math.cos(tRad), st = Math.sin(tRad);
+                for (let i = 0; i < stars.length; i++) {
+                    const [raH, decD, mag, hexCol] = stars[i];
+                    let dRa = ra0 - raH;
+                    if (dRa > 12.0) dRa -= 24.0;
+                    if (dRa < -12.0) dRa += 24.0;
+                    const dx = dRa * 15.0 * cosDec * scaleDeg;
+                    const dy = (decD - dec0) * scaleDeg;
+                    const rx = dx * ct - dy * st;
+                    const ry = dx * st + dy * ct;
+                    const sz = Math.max(2.5, Math.min(6.4, 5.3 - mag * 0.70));
+                    const b = Math.max(0.72, Math.min(1.0, 1.05 - mag * 0.08));
+                    addStarAzEl(centerAz + rx, centerEl + ry, sz, hexCol, b);
+                }
+            };
+
+            // 1. ORIÓN + TAURO + LAS PLÉYADES (M45) en el horizonte frontal (-Z, az ~ -14° a +26°)
+            placeRaDecConstellation(-6.0, 21.5, 5.55, 0.0, 1.15, -12.0, [
+                [5.919,  7.407, 0.45, 0xffc494], // Betelgeuse
+                [5.242, -8.202, 0.13, 0xd4e6ff], // Rigel
+                [5.419,  6.350, 1.64, 0xdceaff], // Bellatrix
+                [5.796, -9.670, 2.06, 0xdceaff], // Saiph
+                [5.679, -1.943, 1.77, 0xe4f0ff], // Alnitak (Cinturón)
+                [5.604, -1.202, 1.69, 0xeaf4ff], // Alnilam (Cinturón)
+                [5.533, -0.299, 2.23, 0xe4f0ff], // Mintaka (Cinturón)
+                [5.586,  9.934, 3.39, 0xdfeaff], // Meissa
+                [5.588, -5.390, 2.40, 0xffe4f0], // M42 Espada
+                [5.591, -5.910, 2.77, 0xd8e8ff], // Iota Ori
+                [5.588, -4.840, 3.60, 0xd8e8ff], // 42 Ori
+                [4.831,  6.961, 3.19, 0xf2f4ff], // Pi3 Ori
+                [4.853,  5.605, 3.69, 0xddeaff], // Pi4 Ori
+                [4.844,  8.900, 4.20, 0xddeaff], // Pi2 Ori
+                [4.904,  2.441, 3.72, 0xddeaff]  // Pi5 Ori
+            ]);
+
+            // 2. TAURO (Aldebarán, Híades en V, Elnath y Tianguan) + LAS PLÉYADES (M45)
+            placeRaDecConstellation(14.0, 27.5, 4.55, 17.5, 1.05, -10.0, [
+                [4.599, 16.509, 0.85, 0xffc68c], // Aldebarán
+                [4.478, 19.180, 3.53, 0xffe8c8], // Epsilon Tau
+                [4.382, 17.543, 3.76, 0xffe8cc], // Delta1 Tau
+                [4.330, 15.628, 3.65, 0xffe8cc], // Gamma Tau (vértice V)
+                [4.478, 15.871, 3.40, 0xf4f7ff], // Theta2 Tau
+                [5.438, 28.607, 1.65, 0xd8e8ff], // Elnath (cuerno sup)
+                [5.627, 21.143, 3.00, 0xd8e8ff], // Tianguan (cuerno inf)
+                [4.011, 12.490, 3.47, 0xddeaff], // Lambda Tau
+                [3.453,  9.733, 3.73, 0xddeaff], // Xi Tau
+                [3.413,  9.029, 3.60, 0xffe6c8]  // Omicron Tau
+            ]);
+            // Las Pléyades (M45) arriba-derecha de Tauro
+            placeRaDecConstellation(25.5, 34.5, 3.785, 24.12, 1.95, -10.0, [
+                [3.791, 24.105, 1.60, 0xcce4ff], // Alcyone
+                [3.819, 24.053, 2.35, 0xcce4ff], // Atlas
+                [3.748, 24.113, 2.30, 0xcce4ff], // Electra
+                [3.764, 24.368, 2.45, 0xcce4ff], // Maia
+                [3.772, 23.948, 2.65, 0xcce4ff], // Merope
+                [3.753, 24.467, 2.75, 0xcce4ff], // Taygeta
+                [3.820, 24.137, 3.20, 0xcce4ff], // Pleione
+                [3.747, 24.290, 3.45, 0xcce4ff]  // Celaeno
+            ]);
+
+            // 3. ARIES (az ~ +44°)
+            placeRaDecConstellation(44.0, 23.0, 2.12, 21.5, 1.10, -8.0, [
+                [2.120, 23.462, 2.00, 0xffd2a0], // Hamal
+                [1.911, 20.808, 2.64, 0xe8f0ff], // Sheratan
+                [1.892, 19.294, 3.88, 0xddeaff], // Mesarthim
+                [2.833, 27.260, 3.63, 0xddeaff]  // 41 Ari
+            ]);
+
+            // 4. PISCIS (az ~ +72°)
+            placeRaDecConstellation(72.0, 22.0, 0.90, 12.0, 0.82, 0.0, [
+                [2.034,  2.764, 3.82, 0xddeaff], // Alrescha (nudo)
+                [1.525, 15.346, 3.62, 0xffe4c4], // Eta Psc
+                [1.048,  7.890, 4.27, 0xffe8cc], // Epsilon Psc
+                [0.244,  7.585, 4.01, 0xffe8cc], // Omega Psc
+                [23.988, 6.863, 3.70, 0xffe2be], // Gamma Psc
+                [23.455, 6.379, 4.13, 0xe4eeff], // Theta Psc
+                [23.666, 5.626, 4.13, 0xf2f6ff], // Iota Psc
+                [23.286, 3.282, 4.53, 0xddeaff], // Beta Psc
+                [1.230, 24.584, 4.07, 0xffe6cc], // Tau Psc
+                [1.320, 27.264, 4.50, 0xe4eeff]  // Upsilon Psc
+            ]);
+
+            // 5. ACUARIO (az ~ +102°)
+            placeRaDecConstellation(102.0, 22.5, 22.35, -7.0, 0.85, 4.0, [
+                [22.096, -0.320, 2.95, 0xffe2be], // Sadalmelik
+                [21.526, -5.571, 2.90, 0xffe4c2], // Sadalsuud
+                [22.911, -15.82, 3.27, 0xe2eeff], // Skat
+                [22.361, -1.387, 3.84, 0xddeaff], // Sadachbia
+                [22.480, -0.020, 3.65, 0xe8f0ff], // Zeta Aqr
+                [22.589, -0.119, 4.02, 0xddeaff], // Eta Aqr
+                [20.795, -9.496, 3.77, 0xddeaff], // Albali
+                [22.281, -7.783, 4.16, 0xffe6cc], // Ancha
+                [23.238, -6.049, 4.22, 0xffd2a4]  // Phi Aqr
+            ]);
+
+            // 6. CAPRICORNIO (az ~ +132°)
+            placeRaDecConstellation(132.0, 22.0, 21.05, -18.5, 0.95, 6.0, [
+                [21.784, -16.127, 2.85, 0xe8f0ff], // Deneb Algedi
+                [21.668, -16.662, 3.68, 0xe8f0ff], // Nashira
+                [20.350, -14.781, 3.05, 0xffe2be], // Dabih
+                [20.301, -12.545, 3.58, 0xffe4c4], // Algedi
+                [20.768, -25.271, 4.13, 0xf2f4ff], // Psi Cap
+                [20.864, -26.919, 4.12, 0xffd0a0], // Omega Cap
+                [21.444, -22.411, 3.74, 0xffe4c4], // Zeta Cap
+                [21.099, -17.233, 4.08, 0xe4eeff]  // Theta Cap
+            ]);
+
+            // 7. SAGITARIO - La Tetera (az ~ +160°)
+            placeRaDecConstellation(160.0, 22.5, 18.65, -28.5, 1.05, 6.0, [
+                [18.403, -34.385, 1.79, 0xd8e8ff], // Kaus Australis
+                [18.921, -26.297, 2.05, 0xd8e8ff], // Nunki
+                [19.043, -29.880, 2.60, 0xe4eeff], // Ascella
+                [18.350, -29.828, 2.72, 0xffd2a4], // Kaus Media
+                [18.466, -25.422, 2.82, 0xffd6aa], // Kaus Borealis
+                [18.097, -30.424, 2.98, 0xffd8ae], // Alnasl (pico tetera)
+                [18.761, -26.991, 3.17, 0xdceaff], // Phi Sgr
+                [19.115, -27.670, 3.32, 0xffd6aa], // Tau Sgr
+                [19.163, -21.024, 2.88, 0xffe4c4]  // Albaldah
+            ]);
+
+            // 8. ESCORPIO - Antares y la cola curva en J (az ~ -168°)
+            placeRaDecConstellation(-168.0, 22.5, 16.85, -30.0, 0.96, 8.0, [
+                [16.490, -26.432, 1.06, 0xffa878], // Antares (supergigante roja-naranja)
+                [17.560, -37.104, 1.62, 0xd4e6ff], // Shaula (aguijón)
+                [17.622, -42.998, 1.86, 0xffeac8], // Sargas
+                [16.005, -22.622, 2.29, 0xdceaff], // Dschubba (cabeza)
+                [16.091, -19.805, 2.56, 0xdceaff], // Graffias / Acrab
+                [15.981, -26.114, 2.89, 0xdceaff], // Pi Sco
+                [16.836, -34.293, 2.29, 0xffcfa0], // Larawag / Epsilon Sco
+                [17.203, -43.239, 3.32, 0xe4eeff], // Eta Sco
+                [17.512, -37.296, 2.70, 0xd8e8ff], // Lesath
+                [17.708, -39.030, 2.39, 0xdceaff], // Kappa Sco
+                [16.598, -28.216, 2.82, 0xdceaff], // Tau Sco
+                [16.353, -25.593, 2.90, 0xdceaff]  // Sigma Sco
+            ]);
+
+            // 9. LIBRA - La Balanza (az ~ -138°)
+            placeRaDecConstellation(-138.0, 23.0, 15.20, -16.5, 1.05, 5.0, [
+                [15.283, -9.383,  2.61, 0xdcf4e8], // Zubeneschamali
+                [14.848, -16.042, 2.75, 0xe8f0ff], // Zubenelgenubi
+                [15.068, -25.282, 3.25, 0xffc894], // Brachium / Sigma Lib
+                [15.592, -14.789, 3.91, 0xffe2be], // Zubenelhakrabi
+                [15.635, -28.135, 3.60, 0xdceaff]  // Upsilon Lib
+            ]);
+
+            // 10. VIRGO - Espiga / Spica (az ~ -108°)
+            placeRaDecConstellation(-108.0, 23.5, 13.05, 1.5, 0.85, 0.0, [
+                [13.420, -11.161, 0.98, 0xd0e4ff], // Spica / Espiga (muy brillante azul-blanca)
+                [12.694,  -1.449, 2.74, 0xf2f6ff], // Porrima
+                [13.036,  10.959, 2.85, 0xffe2be], // Vindemiatrix
+                [11.845,   1.765, 3.59, 0xffe8cc], // Zavijava
+                [12.927,   3.397, 3.38, 0xffd2a4], // Auva / Delta Vir
+                [13.578,  -0.596, 3.38, 0xe4eeff], // Heze
+                [14.268, -10.274, 4.07, 0xe8f0ff], // Syrma
+                [12.332,  -0.667, 3.89, 0xe8f0ff]  // Zaniah
+            ]);
+
+            // 11. LEO - Régulo, la Hoz y Denébola (az ~ -74°)
+            placeRaDecConstellation(-74.0, 24.0, 10.65, 17.5, 0.95, -5.0, [
+                [10.139, 11.967, 1.36, 0xd4e6ff], // Régulo (muy brillante)
+                [11.818, 14.572, 2.14, 0xe4eeff], // Denébola (cola)
+                [10.333, 19.841, 2.01, 0xffd6a6], // Algieba (Hoz)
+                [11.235, 20.524, 2.56, 0xe8f0ff], // Zosma
+                [11.237, 15.429, 3.33, 0xe8f0ff], // Chertan
+                [10.122, 16.763, 3.52, 0xe4eeff], // Eta Leo (Hoz)
+                [10.278, 23.417, 3.44, 0xf4f6ff], // Adhafera (Hoz)
+                [9.879,  26.007, 3.88, 0xffd8ac], // Rasalas (Hoz)
+                [9.764,  23.774, 2.97, 0xffe2be]  // Algenubi (cabeza)
+            ]);
+
+            // 12. CÁNCER - con el cúmulo del Pesebre M44 (az ~ -48°)
+            placeRaDecConstellation(-48.0, 23.0, 8.65, 19.0, 1.05, -8.0, [
+                [8.275,  9.186, 3.53, 0xffd0a0], // Al Tarf / Beta Cnc
+                [8.745, 18.154, 3.94, 0xffe2be], // Asellus Australis
+                [8.721, 21.469, 4.60, 0xe8f0ff], // Asellus Borealis
+                [8.778, 28.760, 4.03, 0xffe4c4], // Iota Cnc
+                [8.975, 11.858, 4.26, 0xe8f0ff], // Acubens
+                [8.670, 19.650, 3.90, 0xd8e8ff], // M44 Pesebre (estrella cúmulo 1)
+                [8.685, 19.950, 4.10, 0xe4eeff]  // M44 Pesebre (estrella cúmulo 2)
+            ]);
+
+            // 13. GÉMINIS - Cástor y Pólux a la izquierda de Orión (az ~ -28°)
+            placeRaDecConstellation(-28.0, 27.0, 7.05, 24.5, 0.96, -10.0, [
+                [7.755, 28.026, 1.16, 0xffd4a2], // Pólux (naranja dorada)
+                [7.577, 31.888, 1.58, 0xdceaff], // Cástor (blanca brillante)
+                [6.629, 16.399, 1.93, 0xe4eeff], // Alhena (pie inf)
+                [6.732, 25.131, 3.06, 0xffe2be], // Mebsuta
+                [6.383, 22.514, 2.87, 0xffc694], // Tejat
+                [6.248, 22.507, 3.31, 0xffcc9c], // Propus
+                [7.335, 21.982, 3.53, 0xf2f4ff], // Wasat
+                [7.068, 20.570, 3.79, 0xffe4c4], // Mekbuda
+                [7.080, 30.245, 3.35, 0xe4eeff]  // Tau Gem
+            ]);
+
+            // --- Estrellas genéricas en el centro/cenit del cielo (el = 40° a 90°) y relleno suave de fondo ---
+            let stSeed = 918273;
+            const stRand = () => { stSeed = (stSeed * 1103515245 + 12345) & 0x7fffffff; return stSeed / 2147483647; };
+            // 340 estrellas en el centro / bóveda alta del cielo (el: 42° a 89°)
+            for (let i = 0; i < 340; i++) {
+                const az = (stRand() * 360.0) - 180.0;
+                const el = 42.0 + Math.pow(stRand(), 0.85) * 47.0;
+                const sz = 1.6 + Math.pow(stRand(), 2.1) * 2.8;
+                const tintPick = stRand();
+                const col = tintPick < 0.62 ? 0xdde9ff : (tintPick < 0.84 ? 0xfff3de : 0xc4dcff);
+                addStarAzEl(az, el, sz, col, 0.55 + stRand() * 0.42);
+            }
+            // 180 estrellas tenues de fondo en la banda del horizonte para integrar las 12 constelaciones
+            for (let i = 0; i < 180; i++) {
+                const az = (stRand() * 360.0) - 180.0;
+                const el = 8.0 + stRand() * 34.0;
+                const sz = 1.4 + Math.pow(stRand(), 2.4) * 1.8;
+                addStarAzEl(az, el, sz, 0xd4e2ff, 0.36 + stRand() * 0.28);
+            }
+
+            const stGeo = new THREE.BufferGeometry();
+            stGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+            stGeo.setAttribute('color', new THREE.Float32BufferAttribute(starCol, 3));
+            stGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(starSize, 1));
+
+            const stMat = new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                fog: false,
+                blending: THREE.AdditiveBlending,
+                vertexShader: `
+                    attribute float aSize;
+                    attribute vec3 color;
+                    varying vec3 vCol;
+                    void main() {
+                        vCol = color;
+                        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                        gl_PointSize = aSize;
+                        gl_Position = projectionMatrix * mvPosition;
+                    }`,
+                fragmentShader: `
+                    varying vec3 vCol;
+                    void main() {
+                        float dist = length(gl_PointCoord - vec2(0.5));
+                        if (dist > 0.5) discard;
+                        float core = smoothstep(0.50, 0.08, dist);
+                        float glow = smoothstep(0.50, 0.0, dist) * 0.45;
+                        gl_FragColor = vec4(vCol * (core + glow), clamp(core + glow, 0.0, 1.0));
+                    }`
+            });
+            const pts = new THREE.Points(stGeo, stMat);
+            pts.name = 'Night_Starfield_12_Zodiac_Orion_Pleiades';
+            pts.renderOrder = -9;
+            pts.frustumCulled = false;
+            pts.visible = false;
+            return pts;
+        };
+        this.nightStarfield = buildNightStarfield();
+        this.scene.add(this.nightStarfield);
 
         // Cordilleras / lomas rurales lejanas en 360° detrás de los árboles rompeviento (profundidad real de valle)
         const createMountainRing = (radius, baseH, ampH, segs, colorHex, seedOff) => {
@@ -38730,6 +39077,7 @@ class AgriTerrain {
                 this.skyUniforms.uNightMix.value = 1.0;
                 this.skyUniforms.uSunDir.value.set(75, 14.0, -45).normalize();
             }
+            if (this.nightStarfield) this.nightStarfield.visible = true;
         } else {
             if (this.scene.background) this.scene.background.setHex(0xc4d9ec);
             if (this.scene.fog) {
@@ -38750,6 +39098,7 @@ class AgriTerrain {
                 this.skyUniforms.uNightMix.value = 0.0;
                 this.skyUniforms.uSunDir.value.set(38, 46, 26).normalize();
             }
+            if (this.nightStarfield) this.nightStarfield.visible = false;
         }
 
 
@@ -38824,22 +39173,9 @@ class AgriTerrain {
             }
         }
 
-        // Manchas orgánicas de humedad y tierra seca (rompe monotonía)
+        // Generador determinista para piedritas y grano fino (sin manchas cafés oscuras en el suelo)
         let sSeed = 7731;
         const sRand = () => { sSeed = (sSeed * 1103515245 + 12345) & 0x7fffffff; return sSeed / 2147483647; };
-        for (let i = 0; i < 140; i++) {
-            const px = sRand() * 1024;
-            const py = sRand() * 1024;
-            const pr = 22 + sRand() * 68;
-            const grad = ctx.createRadialGradient(px, py, 2, px, py, pr);
-            const dry = sRand() > 0.45;
-            grad.addColorStop(0, dry ? 'rgba(116, 92, 68, 0.24)' : 'rgba(38, 27, 18, 0.26)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(px, py, pr, 0, Math.PI * 2);
-            ctx.fill();
-        }
 
         // Terrones, piedritas y rastrojo seco fino
         for (let i = 0; i < 16000; i++) {
@@ -38895,7 +39231,7 @@ class AgriTerrain {
 
             heatmapVisible: { value: 1.0 },
 
-            showWaterColor: { value: 1.0 }
+            showWaterColor: { value: 0.0 }
 
         };
 
@@ -39094,13 +39430,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
                      // Z va de sur (-halfL) a norte (+halfL), en canvas fila 0 está en sur (-halfL)
 
-                     ${!isVegetation ? `
-                     // Variación macro orgánica del terreno en coordenadas de mundo (elimina patrón repetitivo)
-                     float macroSoil = sin(vAgriWorldPos.x * 0.065 + cos(vAgriWorldPos.z * 0.048) * 1.4)
-                                     * cos(vAgriWorldPos.z * 0.055 - sin(vAgriWorldPos.x * 0.042) * 1.2);
-                     float microSoil = sin(vAgriWorldPos.x * 0.21 + vAgriWorldPos.z * 0.17) * 0.5;
-                     gl_FragColor.rgb *= (1.0 + macroSoil * 0.085 + microSoil * 0.032);
-                     ` : ''}
+
                      vec2 wetUv = vec2((vAgriWorldPos.x + ${(this.fieldWidth / 2).toFixed(2)}) / ${this.fieldWidth.toFixed(2)}, (${(this.fieldLength / 2).toFixed(2)} - vAgriWorldPos.z) / ${this.fieldLength.toFixed(2)});
 
                      if (wetUv.x >= 0.0 && wetUv.x <= 1.0 && wetUv.y >= 0.0 && wetUv.y <= 1.0) {
@@ -46007,106 +46337,84 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
-        // SpotLight Faro Izquierdo
-
-        this.spotLightL = new THREE.SpotLight(0xfffaea, 0, 55.0, Math.PI / 4.2, 0.35, 1.0);
-
+        // SpotLights realistas con penumbra suave (sin bordes duros sobre el suelo)
+        this.spotLightL = new THREE.SpotLight(0xfff4df, 0, 56.0, Math.PI / 3.9, 0.85, 1.35);
         this.spotLightL.position.set(-0.74, 1.04, 2.60);
-
         this.spotLightL.target = this.truckSpotTarget;
-
         this.spotLightL.castShadow = false;
-
         this.spotLightL.visible = false;
-
         this.truckPivot.add(this.spotLightL);
 
-
-
-        // SpotLight Faro Derecho
-
-        this.spotLightR = new THREE.SpotLight(0xfffaea, 0, 55.0, Math.PI / 4.2, 0.35, 1.0);
-
+        this.spotLightR = new THREE.SpotLight(0xfff4df, 0, 56.0, Math.PI / 3.9, 0.85, 1.35);
         this.spotLightR.position.set(0.74, 1.04, 2.60);
-
         this.spotLightR.target = this.truckSpotTarget;
-
         this.spotLightR.castShadow = false;
-
         this.spotLightR.visible = false;
-
         this.truckPivot.add(this.spotLightR);
 
-
-
-        // SpotLight Barra LED Central (haz ancho potente)
-
-        this.spotLightBar = new THREE.SpotLight(0xf0f8ff, 0, 48.0, Math.PI / 3.0, 0.50, 1.0);
-
+        this.spotLightBar = new THREE.SpotLight(0xf0f6ff, 0, 48.0, Math.PI / 2.9, 0.90, 1.45);
         this.spotLightBar.position.set(0, 0.62, 2.72);
-
         this.spotLightBar.target = this.truckSpotTarget;
-
         this.spotLightBar.visible = false;
-
         this.truckPivot.add(this.spotLightBar);
 
-
-
-        // Haces Volumétricos de Luz (Conos de luz translúcidos visibles en la noche)
-
+        // Haces Volumétricos Realistas con Shader Fresnel + Atenuación Axial (sin aristas poligonales ni anillo final)
         this.lightBeamsGroup = new THREE.Group();
-
-        this.beamMat = new THREE.MeshBasicMaterial({
-
-            color: 0xfffaea,
-
+        this.beamUniforms = {
+            uColor: { value: new THREE.Color(0xfff4de) },
+            uIntensity: { value: 0.24 }
+        };
+        this.beamMat = new THREE.ShaderMaterial({
+            uniforms: this.beamUniforms,
             transparent: true,
-
-            opacity: 0.10, // Atenuado un 40% para confort visual en modo noche
-
             blending: THREE.AdditiveBlending,
-
-            side: THREE.DoubleSide,
-
-            depthWrite: false
-
+            side: THREE.FrontSide,
+            depthWrite: false,
+            vertexShader: `
+                varying vec2 vUv;
+                varying vec3 vNormalView;
+                varying vec3 vViewPos;
+                void main() {
+                    vUv = uv;
+                    vNormalView = normalize(normalMatrix * normal);
+                    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+                    vViewPos = -mvPos.xyz;
+                    gl_Position = projectionMatrix * mvPos;
+                }`,
+            fragmentShader: `
+                uniform vec3 uColor;
+                uniform float uIntensity;
+                varying vec2 vUv;
+                varying vec3 vNormalView;
+                varying vec3 vViewPos;
+                void main() {
+                    // vUv.y = 1.0 en el faro (origen), 0.0 en el extremo lejano del haz
+                    float axialDist = 1.0 - vUv.y;
+                    float nearSoft = smoothstep(0.0, 0.06, axialDist);
+                    float farFade = pow(clamp(1.0 - axialDist, 0.0, 1.0), 2.35);
+                    // Atenuación suave tipo Fresnel en bordes laterales (elimina cualquier contorno poligonal)
+                    float edgeSoft = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 2.2);
+                    float alpha = nearSoft * farFade * edgeSoft * uIntensity;
+                    gl_FragColor = vec4(uColor * alpha, alpha);
+                }`
         });
 
-
-
-        // Geometría cónica alargada de 22 metros
-
-        const beamGeo = new THREE.CylinderGeometry(0.12, 2.6, 22.0, 16, 1, true);
-
+        // Geometría suave de 36 segmentos (cero facetas octogonales)
+        const beamGeo = new THREE.CylinderGeometry(0.11, 2.7, 23.0, 36, 1, true);
         beamGeo.rotateX(-Math.PI / 2);
-
-        beamGeo.translate(0, 0, 11.0);
-
-
+        beamGeo.translate(0, 0, 11.5);
 
         const beamMeshL = new THREE.Mesh(beamGeo, this.beamMat);
-
         beamMeshL.position.set(-0.74, 1.04, 2.60);
-
         const beamMeshR = new THREE.Mesh(beamGeo, this.beamMat);
-
         beamMeshR.position.set(0.74, 1.04, 2.60);
-
         this.lightBeamsGroup.add(beamMeshL, beamMeshR);
 
-
-
-        const barBeamGeo = new THREE.CylinderGeometry(0.35, 3.8, 20.0, 16, 1, true);
-
+        const barBeamGeo = new THREE.CylinderGeometry(0.32, 3.8, 21.0, 36, 1, true);
         barBeamGeo.rotateX(-Math.PI / 2);
-
-        barBeamGeo.translate(0, 0, 10.0);
-
+        barBeamGeo.translate(0, 0, 10.5);
         const barBeamMesh = new THREE.Mesh(barBeamGeo, this.beamMat);
-
         barBeamMesh.position.set(0, 0.62, 2.72);
-
         this.lightBeamsGroup.add(barBeamMesh);
 
 
@@ -46227,7 +46535,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
                 this.lightBeamsGroup.visible = true;
 
-                if (this.beamMat) this.beamMat.opacity = 0.10; // Atenuado un 40%
+                if (this.beamUniforms) this.beamUniforms.uIntensity.value = 0.24;
 
             }
 
@@ -47501,39 +47809,52 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
-        // Follajes con geometría orgánica lobulada optimizada (56 tris en lugar de 352; -1.0M tris por frame)
-        const folGeo = new THREE.SphereGeometry(1.0, 7, 5);
-        const fPos = folGeo.attributes.position;
-        for (let vi = 0; vi < fPos.count; vi++) {
-            const vx = fPos.getX(vi);
-            const vy = fPos.getY(vi);
-            const vz = fPos.getZ(vi);
-            const lobe1 = Math.sin(vx * 3.8 + vy * 2.7) * Math.cos(vz * 3.8 - vy * 2.1);
-            const lobe2 = Math.sin(vz * 6.2 - vx * 5.1) * Math.cos(vy * 5.4);
-            const disp = 1.0 + 0.14 * lobe1 + 0.07 * lobe2;
-            // Base ligeramente achatada como racimo foliar real
-            const yMod = (vy < -0.25) ? (0.86 + 0.14 * Math.max(0, 1 + vy)) : 1.02;
-            fPos.setXYZ(vi, vx * disp, vy * disp * yMod, vz * disp);
-        }
-        folGeo.computeVertexNormals();
+        // 3 arquetipos distintos de copas orgánicas (cónica alta, frondosa ancha y asimétrica natural) sin subir draw calls
+        const makeTreeCrownGeo = (style) => {
+            const g = new THREE.SphereGeometry(1.0, 8, 6);
+            const fp = g.attributes.position;
+            for (let vi = 0; vi < fp.count; vi++) {
+                let vx = fp.getX(vi), vy = fp.getY(vi), vz = fp.getZ(vi);
+                const lobe1 = Math.sin(vx * 3.9 + vy * 2.8 + style * 1.7) * Math.cos(vz * 3.7 - vy * 2.2);
+                const lobe2 = Math.sin(vz * 6.4 - vx * 5.3 + style * 2.3) * Math.cos(vy * 5.1);
+                const disp = 1.0 + 0.19 * lobe1 + 0.09 * lobe2;
+                if (style === 0) {
+                    // Tipo A: copa cónica/piramidal estilizada (ciprés / eucalipto joven)
+                    const taper = 1.15 - Math.max(0.0, vy + 0.35) * 0.42;
+                    vx *= taper * disp * 0.86;
+                    vz *= taper * disp * 0.86;
+                    vy *= disp * 1.32;
+                } else if (style === 1) {
+                    // Tipo B: copa ancha tipo sombrilla / encino extendido
+                    const yFlat = (vy > 0.25) ? (0.82 + 0.18 * (1.0 - vy)) : ((vy < -0.20) ? 0.72 : 1.0);
+                    vx *= disp * 1.24;
+                    vz *= disp * 1.18;
+                    vy *= disp * 0.84 * yFlat;
+                } else {
+                    // Tipo C: copa asimétrica natural esculpida por viento con doble lóbulo
+                    const skewX = vy * 0.22;
+                    vx = (vx + skewX) * disp * 1.05;
+                    vz *= disp * 0.96;
+                    vy *= disp * 1.08;
+                }
+                fp.setXYZ(vi, vx, vy, vz);
+            }
+            g.computeVertexNormals();
+            return g;
+        };
+        const folGeoA = makeTreeCrownGeo(0);
+        const folGeoB = makeTreeCrownGeo(1);
+        const folGeoC = makeTreeCrownGeo(2);
 
-        const folInstMeshA = new THREE.InstancedMesh(folGeo, folMatA, Math.max(1, totalFoliageA));
-
+        const folInstMeshA = new THREE.InstancedMesh(folGeoA, folMatA, Math.max(1, totalFoliageA));
         folInstMeshA.castShadow = true;
-
         folInstMeshA.receiveShadow = true;
 
-
-
-        const folInstMeshB = new THREE.InstancedMesh(folGeo, folMatB, Math.max(1, totalFoliageB));
-
+        const folInstMeshB = new THREE.InstancedMesh(folGeoB, folMatB, Math.max(1, totalFoliageB));
         folInstMeshB.castShadow = true;
-
         folInstMeshB.receiveShadow = true;
 
-
-
-        const folInstMeshC = new THREE.InstancedMesh(folGeo, folMatC, Math.max(1, totalFoliageC));
+        const folInstMeshC = new THREE.InstancedMesh(folGeoC, folMatC, Math.max(1, totalFoliageC));
 
         folInstMeshC.castShadow = true;
 
@@ -47559,32 +47880,28 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
+        const puffColor = new THREE.Color();
         const addFoliagePuff = (px, py, pz, sx, sy, sz, rx, ry, rz, matGroup) => {
-
+            const hKey = Math.sin(px * 0.73 + pz * 0.41 + py * 1.19);
+            const vStretch = 0.80 + Math.abs(hKey) * 0.48;
+            const wStretch = 0.82 + Math.abs(Math.cos(px * 0.51 - pz * 0.67)) * 0.44;
             dummy.position.set(px, py, pz);
-
-            dummy.scale.set(sx, sy, sz);
-
-            dummy.rotation.set(rx, ry, rz);
-
+            dummy.scale.set(sx * wStretch, sy * vStretch, sz * (0.85 + Math.abs(Math.sin(pz * 0.91)) * 0.36));
+            dummy.rotation.set(rx + hKey * 0.18, ry + hKey * 1.4, rz + Math.cos(px * 0.37) * 0.16);
             dummy.updateMatrix();
 
-
+            puffColor.setHSL(0.27 + hKey * 0.032, 0.16 + Math.abs(hKey) * 0.12, 0.84 + Math.cos(px * 0.29 + pz * 0.23) * 0.14);
 
             if (matGroup === 0 && folIdxA < totalFoliageA) {
-
+                folInstMeshA.setColorAt(folIdxA, puffColor);
                 folInstMeshA.setMatrixAt(folIdxA++, dummy.matrix);
-
             } else if (matGroup === 1 && folIdxB < totalFoliageB) {
-
+                folInstMeshB.setColorAt(folIdxB, puffColor);
                 folInstMeshB.setMatrixAt(folIdxB++, dummy.matrix);
-
             } else if (folIdxC < totalFoliageC) {
-
+                folInstMeshC.setColorAt(folIdxC, puffColor);
                 folInstMeshC.setMatrixAt(folIdxC++, dummy.matrix);
-
             }
-
         };
 
 
@@ -47770,6 +48087,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         folInstMeshB.instanceMatrix.needsUpdate = true;
 
         folInstMeshC.instanceMatrix.needsUpdate = true;
+        if (folInstMeshA.instanceColor) folInstMeshA.instanceColor.needsUpdate = true;
+        if (folInstMeshB.instanceColor) folInstMeshB.instanceColor.needsUpdate = true;
+        if (folInstMeshC.instanceColor) folInstMeshC.instanceColor.needsUpdate = true;
 
 
 
@@ -63604,7 +63924,7 @@ class AgriSimulatorApp3 {
 
             if (ud.bottomSpotLight) { ud.bottomSpotLight.intensity = this.isNightMode ? 2.2 : 0; ud.bottomSpotLight.visible = this.isNightMode; }
 
-            if (ud.ledMatrixMaterial) ud.ledMatrixMaterial.color.setHex(this.isNightMode ? 0xffea00 : 0x221a00);
+            if (ud.ledMatrixMaterial) { ud.ledMatrixMaterial.toneMapped = !this.isNightMode; ud.ledMatrixMaterial.color.setHex(this.isNightMode ? 0xffffff : 0xbda64e); }
 
             if (ud.chassisFillLights && ud.chassisFillLights.length > 0) {
 
@@ -64301,7 +64621,53 @@ class AgriSimulatorApp3 {
 
                 e.preventDefault();
 
-                if (typeof this.setCameraMode === 'function') this.setCameraMode('orbit');
+                if (e.repeat) return;
+
+                const now1 = performance.now();
+
+                if (!this._key1LastTime || (now1 - this._key1LastTime) > 550) {
+
+                    this._key1TapCount = 0;
+
+                }
+
+                this._key1TapCount = (this._key1TapCount || 0) + 1;
+
+                this._key1LastTime = now1;
+
+                if (this._key1OrbitTimer) {
+
+                    clearTimeout(this._key1OrbitTimer);
+
+                    this._key1OrbitTimer = null;
+
+                }
+
+                if (this._key1TapCount >= 3) {
+
+                    this._key1TapCount = 0;
+
+                    this._key1LastTime = 0;
+
+                    const isClean = document.body.classList.toggle('promo-clean-ui');
+
+                    this.isPromoCleanUI = isClean;
+
+                } else if (this._key1TapCount === 1) {
+
+                    this._key1OrbitTimer = setTimeout(() => {
+
+                        this._key1OrbitTimer = null;
+
+                        if (this._key1TapCount === 1 && typeof this.setCameraMode === 'function') {
+
+                            this.setCameraMode('orbit');
+
+                        }
+
+                    }, 340);
+
+                }
 
                 return;
 
