@@ -15834,6 +15834,12 @@ class SpraySystem {
                 hitGround: false,
                 impactY: 0,
                 splashLife: 0,
+                splashDuration: 0.45,
+                latDirX: 1,
+                latDirZ: 0,
+                groundTargetLat: 0,
+                groundOriginLat: 0,
+                groundCurlH: 0.16,
                 canopyTargetY: null,
                 pendingDt: -1,
                 spawnY: 0,
@@ -16073,11 +16079,11 @@ class SpraySystem {
         const fD = Math.max(0.0, Math.min(1.0, (vmdUm - 50.0) / 450.0));
         const fineFactor = 1.0 - fD;
 
-        // Geometría de Cono Hueco Espumoso estilo video (65 grados):
-        // Mantiene el grosor completo de la columna incluso con gota fina mediante dispersión persistente
-        const coneHalfAngleRad = (CONFIG.spray.sprayAngle || 65.0) * 0.5 * (Math.PI / 180.0);
-        const radialFrac = 0.58 + 0.46 * Math.random();
-        const shellAngle = coneHalfAngleRad * Math.min(1.08, radialFrac);
+        // Punto medio natural (campana aerodinámica): apertura moderada en caída (~44 deg)
+        // que se curva progresivamente hacia afuera y completa la expansión suavemente al tocar el suelo.
+        const coneHalfAngleRad = Math.min(44.0, (CONFIG.spray.sprayAngle || 65.0) * 0.68) * 0.5 * (Math.PI / 180.0);
+        const radialFrac = 0.52 + 0.48 * Math.random();
+        const shellAngle = coneHalfAngleRad * Math.min(1.06, radialFrac);
 
         const phi = Math.random() * Math.PI * 2;
         const cosPhi = Math.cos(phi);
@@ -16088,36 +16094,36 @@ class SpraySystem {
         this.tempTanDir.copy(this.cachedDroneRight).multiplyScalar(-sinPhi).addScaledVector(this.cachedDroneForward, cosPhi);
 
         // Emisión compacta desde el borde del disco atomizador
-        p.pos.addScaledVector(this.tempRadDir, 0.04 + Math.random() * 0.03 + fineFactor * (0.04 + Math.random() * 0.05));
+        p.pos.addScaledVector(this.tempRadDir, 0.04 + Math.random() * 0.03 + fineFactor * (0.03 + Math.random() * 0.04));
 
-        // Velocidades orgánicas del cono acopladas a tamaño de gota (fD), caudal (fQ) y avance del dron
-        const exitSpeed = (this.config.exitVelocity || 6.5) * (0.86 + fQ * 0.26) * (0.88 + Math.random() * 0.24);
-        const axialSpeed = exitSpeed * Math.cos(shellAngle) * (0.82 + fD * 0.55);
-        const radialSpeed = exitSpeed * Math.sin(shellAngle) * Math.max(0.55, 0.96 - fD * 0.32);
-        const swirlSpeed = radialSpeed * 0.38; // Remolino fluido que genera la espuma turbulenta del video
+        // Velocidades orgánicas equilibradas (descenso firme + apertura progresiva en abanico suave)
+        const exitSpeed = (this.config.exitVelocity || 6.5) * (0.88 + fQ * 0.24) * (0.90 + Math.random() * 0.20);
+        const axialSpeed = exitSpeed * Math.cos(shellAngle) * (0.88 + fD * 0.50);
+        const radialSpeed = exitSpeed * Math.sin(shellAngle) * Math.max(0.45, 0.78 - fD * 0.26);
+        const swirlSpeed = radialSpeed * 0.36;
 
         p.vel.copy(nozzleDownDir).multiplyScalar(axialSpeed);
         p.vel.addScaledVector(this.tempRadDir, radialSpeed);
         p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
 
-        const dispMag = (0.34 + Math.random() * 0.18) * radialFrac * fineFactor;
-        const dispSwirl = dispMag * 0.32;
+        const dispMag = (0.20 + Math.random() * 0.14) * radialFrac * fineFactor;
+        const dispSwirl = dispMag * 0.30;
         p.dispX = this.tempRadDir.x * dispMag + this.tempTanDir.x * dispSwirl;
         p.dispZ = this.tempRadDir.z * dispMag + this.tempTanDir.z * dispSwirl;
         p.turbPhase = Math.random() * Math.PI * 2;
 
         if (this.drone && this.drone.velocity) {
-            // Inercia acoplada al tamaño de gota: estela larga inclinada a alta velocidad
+            // Inercia acoplada al tamaño de gota
             const droneInherit = 0.22 + fD * 0.22;
             p.vel.addScaledVector(this.drone.velocity, droneInherit);
         }
 
         const cropH = (CONFIG.field && CONFIG.field.cropHeight) || 0.45;
         const distToGround = Math.max(0.5, nozzleWorldPos.y - cropH);
-        const vDownRef = 1.45 + 5.45 * Math.pow(fD, 0.85);
+        const vDownRef = 1.65 + 5.45 * Math.pow(fD, 0.85);
         const expectedFall = Math.max(0.22, distToGround / vDownRef);
 
-        // Acoplamiento aerodinámico visual en 3D con la franja calibrada W_eff / Visual
+        // Objetivo lateral exacto en el suelo = ancho de franja calibrado W (expansión real por efecto suelo)
         const velObj = (this.drone && this.drone.velocity) ? this.drone.velocity : null;
         const vxD = velObj ? velObj.x : 0.0;
         const vzD = velObj ? velObj.z : 0.0;
@@ -16133,7 +16139,7 @@ class SpraySystem {
         }
         const dPos = (this.drone && this.drone.position) ? this.drone.position : nozzleWorldPos;
         const latNoz = (nozzleWorldPos.x - dPos.x) * latX + (nozzleWorldPos.z - dPos.z) * latZ;
-        const rEffVis = ((this.currentSwathWidth || 7.2) * 0.5) + 0.55 * fineFactor + 0.20;
+        const rEffVis = ((this.currentSwathWidth || 7.2) * 0.5) + 0.25 * fineFactor;
         const safeN = Math.max(1, numNozzles || 4);
         const bandMin = -1.0 + 2.0 * (nozzleRank / safeN);
         const bandMax = -1.0 + 2.0 * ((nozzleRank + 1) / safeN);
@@ -16141,12 +16147,21 @@ class SpraySystem {
         const latTarget = latTargetFrac * rEffVis;
         const deltaLat = latTarget - latNoz;
         const fallHVis = Math.max(0.55, p.pos.y - cropH);
-        const slopeRaw = Math.max(-3.8, Math.min(3.8, (deltaLat * 1.08) / fallHVis));
+
+        // Punto medio aerodinámico: en caída abre ~56% del ancho de franja de forma curva y natural,
+        // y el ~44% restante se expande suavemente al ras del suelo por efecto suelo sin quiebre brusco.
+        const airDeltaLat = deltaLat * 0.56;
+        const slopeRaw = Math.max(-2.10, Math.min(2.10, airDeltaLat / fallHVis));
         p.fallH = fallHVis;
         p.washSlopeX = latX * slopeRaw;
         p.washSlopeZ = latZ * slopeRaw;
-        p.vel.x += p.washSlopeX * vDownRef * 0.35;
-        p.vel.z += p.washSlopeZ * vDownRef * 0.35;
+        p.vel.x += p.washSlopeX * vDownRef * 0.14;
+        p.vel.z += p.washSlopeZ * vDownRef * 0.14;
+        p.latDirX = latX;
+        p.latDirZ = latZ;
+        p.groundOriginLat = dPos.x * latX + dPos.z * latZ;
+        p.groundTargetLat = latTarget;
+        p.groundCurlH = 0.06 + Math.random() * 0.15 + fineFactor * 0.10;
 
         p.spawnY = p.pos.y;
         p.radialRatio = Math.min(1.0, radialFrac);
@@ -16270,9 +16285,9 @@ class SpraySystem {
                 const fraction = (b + 0.1) / (burstCount + 1);
                 const pos = nozzle.clone().addScaledVector(droneDown, distToGround * (0.05 + fraction * 0.70));
 
-                const coneHalfAngleRad = (CONFIG.spray.sprayAngle || 65.0) * 0.5 * (Math.PI / 180.0);
-                const radialFrac = 0.58 + 0.46 * Math.random();
-                const shellAngle = coneHalfAngleRad * Math.min(1.08, radialFrac);
+                const coneHalfAngleRad = Math.min(44.0, (CONFIG.spray.sprayAngle || 65.0) * 0.68) * 0.5 * (Math.PI / 180.0);
+                const radialFrac = 0.52 + 0.48 * Math.random();
+                const shellAngle = coneHalfAngleRad * Math.min(1.06, radialFrac);
                 const coneRadiusAtH = 0.035 + (distToGround * fraction) * Math.tan(shellAngle);
                 const r = coneRadiusAtH * (0.90 + Math.random() * 0.20);
                 const phi = Math.random() * Math.PI * 2;
@@ -16600,11 +16615,21 @@ class SpraySystem {
                     this.positions[idx + 1] = -100;
                     continue;
                 }
-                // Expansión radial sutil sobre la superficie
+                // Expansión horizontal por efecto suelo (wall-jet): la neblina corre a ras del suelo/cultivo
+                // desacelerando suavemente y levantando un ligero rizo turbulento hasta cubrir toda la franja W
                 if (!p.isUrea) {
-                    p.pos.addScaledVector(p.vel, dt);
+                    const dragDecel = Math.exp(-2.5 * dt);
+                    p.pos.x += p.vel.x * dt;
+                    p.pos.z += p.vel.z * dt;
+                    p.vel.x *= dragDecel;
+                    p.vel.z *= dragDecel;
+                    const dur = Math.max(0.18, p.splashDuration || 0.55);
+                    const prog = Math.max(0.0, Math.min(1.0, 1.0 - (p.splashLife / dur)));
+                    const curlLift = Math.sin(prog * Math.PI) * (p.groundCurlH || 0.16);
+                    p.pos.y = (p.impactY || (cropHeight + 0.03)) + curlLift;
+                } else {
+                    p.pos.y = p.impactY || (cropHeight + 0.03);
                 }
-                p.pos.y = p.impactY || (cropHeight + 0.03);
             } else {
                 const stepDt = (p.pendingDt !== undefined && p.pendingDt >= 0) ? p.pendingDt : dt;
                 p.pendingDt = -1;
@@ -16766,10 +16791,11 @@ class SpraySystem {
                 let washVx = 0.0, washVz = 0.0;
                 if (!p.isUrea && (p.washSlopeX !== 0.0 || p.washSlopeZ !== 0.0)) {
                     const fallProg = Math.max(0.0, Math.min(1.0, (p.spawnY - p.pos.y) / Math.max(0.4, p.fallH || 2.0)));
-                    const washRamp = 0.45 + 1.10 * fallProg;
+                    // Curva de campana continua: apertura suave desde el inicio que acelera progresivamente al acercarse al suelo
+                    const washRamp = 0.24 + 1.28 * Math.pow(fallProg, 1.35);
                     const vDownAbs = Math.max(0.5, Math.min(9.0, -p.vel.y));
-                    washVx = Math.max(-16.0, Math.min(16.0, p.washSlopeX * vDownAbs * washRamp));
-                    washVz = Math.max(-16.0, Math.min(16.0, p.washSlopeZ * vDownAbs * washRamp));
+                    washVx = Math.max(-13.5, Math.min(13.5, p.washSlopeX * vDownAbs * washRamp));
+                    washVz = Math.max(-13.5, Math.min(13.5, p.washSlopeZ * vDownAbs * washRamp));
                 }
                 const effAirX = u_aire.x * windInfluence + dispAirX + washVx;
                 const effAirZ = u_aire.z * windInfluence + dispAirZ + washVz;
@@ -16870,11 +16896,24 @@ class SpraySystem {
                             p.splashLife = 0.05; // Desvanecimiento instantáneo (50ms) para evitar anillos estáticos en el suelo
                             p.vel.set(0, 0, 0);
                         } else {
-                            const splashAngle = Math.random() * Math.PI * 2;
-                            const splashSpeed = 0.45 + (p.diameter / 500e-6) * 0.75;
-                            p.vel.set(Math.cos(splashAngle) * splashSpeed, 0, Math.sin(splashAngle) * splashSpeed);
-                            const fineMistLinger = fineFactor * 0.42;
-                            p.splashLife = 0.14 + (p.diameter / 500e-6) * 0.10 + fineMistLinger;
+                            // Expansión lateral real por efecto suelo (wall-jet) hasta llenar exactamente el ancho de franja W
+                            const lX = p.latDirX || 1.0;
+                            const lZ = p.latDirZ || 0.0;
+                            const currLat = (p.pos.x * lX + p.pos.z * lZ) - (p.groundOriginLat || 0.0);
+                            const remLat = (p.groundTargetLat || 0.0) - currLat;
+                            const absRem = Math.abs(remLat);
+                            const dur = 0.32 + 0.28 * Math.min(1.0, absRem / 3.5) + fineFactor * 0.22;
+                            p.splashDuration = dur;
+                            p.splashLife = dur;
+                            // Integral suave de v0 * exp(-2.6 * t) para completar el ancho de franja sin verse forzado
+                            const kDrag = 2.6;
+                            const integFactor = Math.max(0.15, (1.0 - Math.exp(-kDrag * dur)) / kDrag);
+                            const vLat0 = Math.max(-11.0, Math.min(11.0, (remLat * 0.92) / integFactor));
+                            // Dispersión longitudinal orgánica natural
+                            const fX = -lZ;
+                            const fZ = lX;
+                            const vLon0 = (Math.random() - 0.5) * (1.4 + absRem * 0.32);
+                            p.vel.set(lX * vLat0 + fX * vLon0, 0, lZ * vLat0 + fZ * vLon0);
                         }
                     }
                 }
@@ -16918,9 +16957,9 @@ class SpraySystem {
 
                     const fadeStart = 0.82 - fineWhiteness * 0.20;
                     const endFade = lifeRatio < fadeStart ? 1.0 : Math.max(0.0, 1.0 - (lifeRatio - fadeStart) / (1.0 - fadeStart));
-                    const splashDenom = 0.18 + fineFactor * 0.42;
+                    const splashDenom = Math.max(0.22, p.splashDuration || (0.42 + fineFactor * 0.28));
                     if (p.hitGround) {
-                        const splashFade = Math.max(0.0, Math.min(1.0, p.splashLife / splashDenom));
+                        const splashFade = Math.max(0.0, Math.min(1.0, Math.pow(p.splashLife / splashDenom, 0.72)));
                         const wMix = fineWhiteness * 0.90;
                         const rSp = 0.15 + (0.90 - 0.15) * wMix;
                         const gSp = 0.65 + (0.95 - 0.65) * wMix;
@@ -20530,8 +20569,10 @@ function createConedBlurDiskGeo(outerRadius, coneRise = 0.045, radialSegs = 6, a
 function attachT55CinematicBlurAssembly(rotorHub, bladeSpan = 0.785, spinDir = 1, bladeA = null, bladeB = null, yOffset = 0.008) {
     if (!rotorHub) return;
     const tex = getT55CinematicPropBlurTexture(spinDir);
-    const geo1 = createConedBlurDiskGeo(bladeSpan * 1.03, 0.044, 6, 56);
-    const geo2 = createConedBlurDiskGeo(bladeSpan * 1.01, 0.024, 5, 48);
+    const cone1 = Math.min(0.044, bladeSpan * 0.056);
+    const cone2 = Math.min(0.024, bladeSpan * 0.030);
+    const geo1 = createConedBlurDiskGeo(bladeSpan * 1.03, cone1, 6, 56);
+    const geo2 = createConedBlurDiskGeo(bladeSpan * 1.01, cone2, 5, 48);
 
     const mat1 = new THREE.MeshBasicMaterial({
         map: tex,
@@ -20553,7 +20594,7 @@ function attachT55CinematicBlurAssembly(rotorHub, bladeSpan = 0.785, spinDir = 1
     layer1.renderOrder = 4;
 
     const layer2 = new THREE.Mesh(geo2, mat2);
-    layer2.position.y = yOffset + 0.010;
+    layer2.position.y = yOffset + Math.min(0.010, bladeSpan * 0.015);
     layer2.rotation.y = 0.58 * (spinDir >= 0 ? 1 : -1);
     layer2.renderOrder = 5;
 
@@ -25918,7 +25959,7 @@ function createRealisticAgrasT25P() {
 
     // Polietileno HDPE blanco-grisáceo mate y 100% opaco para el tanque de 20 L
     const matTankWhite = new THREE.MeshStandardMaterial({
-        color: 0xe8edf3,
+        color: 0xdce2e8,
         map: tankTex,
         bumpMap: tankTex,
         bumpScale: 0.0052,
@@ -25930,7 +25971,7 @@ function createRealisticAgrasT25P() {
 
     // Polímero gris pizarra mate oficial de la torre de radar, cúpula y radar inferior
     const matCanopyGrey = new THREE.MeshStandardMaterial({
-        color: 0x6f7784,
+        color: 0xa4acb6,
         map: plasticGrainTex,
         bumpMap: plasticGrainTex,
         bumpScale: 0.0032,
@@ -25940,7 +25981,7 @@ function createRealisticAgrasT25P() {
     });
 
     const matBatterySlate = new THREE.MeshStandardMaterial({
-        color: 0x525a67,
+        color: 0x8f98a3,
         bumpMap: plasticGrainTex,
         bumpScale: 0.0032,
         roughness: 0.68,
@@ -25992,7 +26033,7 @@ function createRealisticAgrasT25P() {
 
     const matMotorPlate = new THREE.MeshStandardMaterial({
 
-        color: 0xdce1e8,
+        color: 0x262b33,
 
         roughness: 0.26,
 
@@ -26004,7 +26045,7 @@ function createRealisticAgrasT25P() {
 
     const matStatorRing = new THREE.MeshStandardMaterial({
 
-        color: 0xb2b9c4,
+        color: 0x20242c,
 
         roughness: 0.32,
 
@@ -26545,29 +26586,15 @@ function createRealisticAgrasT25P() {
         // Arco longitudinal tubular continuo Agras T25P (Fotos 3 y 4)
 
         const skidCurve = new THREE.CatmullRomCurve3([
-
-            new THREE.Vector3(sx, SKID_Y + 0.090,  0.36), // Punta delantera curvada hacia arriba
-
-            new THREE.Vector3(sx, SKID_Y + 0.020,  0.28), // Descenso hacia el suelo
-
-            new THREE.Vector3(sx, SKID_Y + 0.008,  0.22), // Zona de apoyo delantero en suelo (Y=0)
-
-            new THREE.Vector3(sx, SKID_Y + 0.008,  0.15), // Fin de apoyo delantero
-
-            new THREE.Vector3(sx, SKID_Y + 0.060,  0.08), // Rampa ascendente del puente arqueado
-
-            new THREE.Vector3(sx, SKID_Y + 0.105,  0.00), // Cúspide del arco central (10.5 cm sobre suelo)
-
-            new THREE.Vector3(sx, SKID_Y + 0.060, -0.08), // Rampa descendente del puente arqueado
-
-            new THREE.Vector3(sx, SKID_Y + 0.008, -0.15), // Inicio de apoyo trasero en suelo (Y=0)
-
-            new THREE.Vector3(sx, SKID_Y + 0.008, -0.22), // Zona de apoyo trasero en suelo (Y=0)
-
-            new THREE.Vector3(sx, SKID_Y + 0.020, -0.28), // Curva hacia arriba
-
-            new THREE.Vector3(sx, SKID_Y + 0.090, -0.36)  // Punta trasera curvada hacia arriba
-
+            new THREE.Vector3(sx, SKID_Y + 0.055,  0.285), // Curva esquina delantera compacta (Fotos 1-6)
+            new THREE.Vector3(sx, SKID_Y + 0.011,  0.245), // Apoyo delantero en suelo (Y=0)
+            new THREE.Vector3(sx, SKID_Y + 0.011,  0.175), // Base delantera
+            new THREE.Vector3(sx, SKID_Y + 0.062,  0.105), // Rampa ascendente al puente central
+            new THREE.Vector3(sx, SKID_Y + 0.068,  0.000), // Puente central plano elevado (silueta real T25P)
+            new THREE.Vector3(sx, SKID_Y + 0.062, -0.105), // Rampa descendente
+            new THREE.Vector3(sx, SKID_Y + 0.011, -0.180), // Base trasera
+            new THREE.Vector3(sx, SKID_Y + 0.011, -0.255), // Apoyo trasero en suelo (Y=0)
+            new THREE.Vector3(sx, SKID_Y + 0.055, -0.295)  // Curva esquina trasera compacta
         ]);
 
         const skidTube = new THREE.Mesh(new THREE.TubeGeometry(skidCurve, 36, 0.0125, 14, false), matDarkFrame);
@@ -26596,11 +26623,9 @@ function createRealisticAgrasT25P() {
 
 
 
-        // Montante delantero inclinado (desde chasis en z=0.08 hasta patín en z=0.23)
-
-        const frontTop = new THREE.Vector3(sx * 0.13, -0.02, 0.08);
-
-        const frontBot = new THREE.Vector3(sx, SKID_Y, 0.23);
+        // Montante delantero firme (desde chasis en z=0.14 hasta esquina delantera del patín en z=0.255)
+        const frontTop = new THREE.Vector3(sx * 0.48, -0.02, 0.14);
+        const frontBot = new THREE.Vector3(sx, SKID_Y + 0.014, 0.255);
 
         const frontVec = frontBot.clone().sub(frontTop);
 
@@ -26620,11 +26645,9 @@ function createRealisticAgrasT25P() {
 
 
 
-        // Montante trasero inclinado (desde chasis en z=-0.14 hasta patín en z=-0.23)
-
-        const rearTop = new THREE.Vector3(sx * 0.13, -0.02, -0.14);
-
-        const rearBot = new THREE.Vector3(sx, SKID_Y, -0.23);
+        // Montante trasero inclinado hacia atrás en trapecio (Fotos 1, 2, 3, 6)
+        const rearTop = new THREE.Vector3(sx * 0.48, -0.02, -0.10);
+        const rearBot = new THREE.Vector3(sx, SKID_Y + 0.014, -0.265);
 
         const rearVec = rearBot.clone().sub(rearTop);
 
@@ -26876,39 +26899,34 @@ function createRealisticAgrasT25P() {
 
     // =========================================================================
 
-    // Cilindro horizontal suspendido bajo el chasis sobre el travesaño inferior
+    // Travesaño bajo trasero del tren de aterrizaje donde cuelga el tambor de radar trasero (Fotos 1, 2, 3, 4, 5, 6)
+    const rearLowBar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, SKID_X * 2.0, 14), matDarkFrame);
+    rearLowBar.rotation.z = Math.PI / 2;
+    rearLowBar.position.set(0, SKID_Y + 0.095, -0.235);
+    landingGearGroup.add(rearLowBar);
 
-    const bottomRadarCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.155, 28), matCanopyGrey);
-
+    // Tambor cilíndrico negro/gris del radar trasero inferior (icónico del T25P en todas las fotos reales)
+    const bottomRadarCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.125, 28), matDarkFrame);
     bottomRadarCyl.rotation.z = Math.PI / 2;
-
-    bottomRadarCyl.position.set(0, SKID_Y + 0.15, -0.02);
-
+    bottomRadarCyl.position.set(0, SKID_Y + 0.088, -0.235);
     bottomRadarCyl.castShadow = true;
-
     landingGearGroup.add(bottomRadarCyl);
 
-
-
-    [-0.078, 0.078].forEach(capX => {
-
-        const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.012, 24), matDarkFrame);
-
+    [-0.064, 0.064].forEach(capX => {
+        const endCap = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.010, 24), matCanopyGrey);
         endCap.rotation.z = Math.PI / 2;
-
-        endCap.position.set(capX, SKID_Y + 0.15, -0.02);
-
+        endCap.position.set(capX, SKID_Y + 0.088, -0.235);
         landingGearGroup.add(endCap);
-
     });
 
-
-
-    const radarHanger = new THREE.Mesh(createRoundedBox(0.024, 0.055, 0.028, 0.004, 2), matDarkFrame);
-
-    radarHanger.position.set(0, SKID_Y + 0.185, -0.02);
-
+    const radarHanger = new THREE.Mesh(createRoundedBox(0.028, 0.050, 0.028, 0.004, 2), matDarkFrame);
+    radarHanger.position.set(0, SKID_Y + 0.128, -0.235);
     landingGearGroup.add(radarHanger);
+
+    // Antena vertical negra RTK/4G en la parte trasera superior (Foto 1)
+    const rearMast = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.135, 0.022), matDarkFrame);
+    rearMast.position.set(0.055, 0.255, -0.165);
+    bodyRoot.add(rearMast);
 
 
 
@@ -27030,7 +27048,7 @@ function createRealisticAgrasT25P() {
 
         // =====================================================================
 
-        const lockRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0215, 0.0215, 0.026, 20), matSafetyYellow);
+        const lockRing = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.026, 20), matBatteryDark);
 
         lockRing.position.copy(localMotorVec.clone().multiplyScalar(0.24));
 
@@ -27070,7 +27088,7 @@ function createRealisticAgrasT25P() {
 
 
 
-        const escHeatsink = new THREE.Mesh(createRoundedBox(0.050, 0.016, 0.105, 0.004, 2), matAluminumFin);
+        const escHeatsink = new THREE.Mesh(createRoundedBox(0.048, 0.014, 0.095, 0.004, 2), matBatteryDark);
 
         escHeatsink.position.set(0, 0.024, 0.003);
 
@@ -27148,12 +27166,9 @@ function createRealisticAgrasT25P() {
 
 
 
-        // Anillo y baliza luminosa envolvente de alta visibilidad 360° en la base del motor
-
-        const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.032, 28), armNavMat);
-
-        navBeaconCyl.position.set(0, -0.012, 0);
-
+        // Base cilíndrica negra mate del motor brushless (fiel a Fotos 1-6, sin cilindro neón gigante)
+        const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.072, 0.042, 28), matDarkFrame);
+        navBeaconCyl.position.set(0, -0.008, 0);
         motorMountGroup.add(navBeaconCyl);
 
 
@@ -27178,12 +27193,9 @@ function createRealisticAgrasT25P() {
 
 
 
-        // Barra LED de alta visibilidad inferior en el brazo (Rojo en delanteros, Verde en traseros)
-
-        const underMotorLed = new THREE.Mesh(createRoundedBox(0.068, 0.012, 0.030, 0.004, 2), armNavMat);
-
-        underMotorLed.position.set(0, -0.045, 0);
-
+        // Barra LED compacta horizontal bajo el brazo junto al motor (Rojo delante, Verde detrás - Fotos 4 y 5)
+        const underMotorLed = new THREE.Mesh(createRoundedBox(0.056, 0.014, 0.016, 0.003, 2), armNavMat);
+        underMotorLed.position.set(-spec.sx * 0.095, -0.022, -spec.sz * 0.092);
         motorMountGroup.add(underMotorLed);
 
 
@@ -27372,43 +27384,31 @@ function createRealisticAgrasT25P() {
 
 
 
-            // Puntal aerodinámico descendente
-
-            const dropStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.16, 16), matDarkFrame);
-
-            dropStrut.position.set(0, -0.08, 0);
-
+            // Puntal vertical largo negro del atomizador bajo cada motor (Fotos 1, 2, 3, 4, 5, 6)
+            const dropStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.22, 16), matDarkFrame);
+            dropStrut.position.set(0, -0.11, 0);
             dropStrut.castShadow = true;
-
             sprayerGroup.add(dropStrut);
 
-
-
-            // Aleta estabilizadora
-
-            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.12, 0.028), matDarkFrame);
-            fin.position.set(0, -0.075, -0.008);
+            // Aleta estabilizadora vertical
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.17, 0.032), matDarkFrame);
+            fin.position.set(0, -0.105, -0.008);
             sprayerGroup.add(fin);
 
-            // Tubo de suministro de agroquímico curvado internamente hacia el cabezal atomizador
+            // Manguera blanca/translúcida curvada entrando al disco atomizador (detalle visible en Fotos 2 y 6)
             const hoseCurve = new THREE.CatmullRomCurve3([
-                new THREE.Vector3(-spec.sx * 0.014, -0.008, -spec.sz * 0.010),
-                new THREE.Vector3(-spec.sx * 0.022, -0.075, -spec.sz * 0.012),
-                new THREE.Vector3(-spec.sx * 0.016, -0.135, -spec.sz * 0.006),
-                new THREE.Vector3(-spec.sx * 0.006, -0.160,  0.0)
+                new THREE.Vector3(-spec.sx * 0.014, -0.012, -spec.sz * 0.010),
+                new THREE.Vector3(-spec.sx * 0.034, -0.115, -spec.sz * 0.014),
+                new THREE.Vector3(-spec.sx * 0.028, -0.188, -spec.sz * 0.008),
+                new THREE.Vector3(-spec.sx * 0.008, -0.215,  0.0)
             ]);
-            const hoseGeo = new THREE.TubeGeometry(hoseCurve, 14, 0.004, 8, false);
-            const hoseMesh = new THREE.Mesh(hoseGeo, matCanopyGrey);
-
+            const hoseGeo = new THREE.TubeGeometry(hoseCurve, 14, 0.0055, 8, false);
+            const hoseMesh = new THREE.Mesh(hoseGeo, matTankWhite);
             sprayerGroup.add(hoseMesh);
 
-
-
-            // Cabezal atomizador centrífugo LX07550SX
-
+            // Cabezal atomizador centrífugo LX07550SX con disco inferior acampanado
             const atomHead = createAgrasAtomizerHead();
-
-            atomHead.position.set(0, -0.155, 0);
+            atomHead.position.set(0, -0.215, 0);
 
             sprayerGroup.add(atomHead);
 
@@ -30179,19 +30179,8 @@ function createRealisticMavic3M() {
         bladeB.rotation.y = Math.PI;
         propGroup.add(bladeB);
 
-        // Disco de blur de hélice en vuelo (oculto en tierra)
-        const blurMat = new THREE.MeshBasicMaterial({
-            color: 0x1a2028,
-            transparent: true,
-            opacity: 0.0,
-            side: THREE.DoubleSide,
-            depthWrite: false
-        });
-        const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.1194, 28), blurMat);
-        blurDisc.rotation.x = -Math.PI / 2;
-        blurDisc.position.y = 0.001;
-        propGroup.add(blurDisc);
-        propGroup.userData.blurDisc = blurDisc;
+        // Disco cinemático de hélice con perímetro amarillo/ámbar al girar (igual que los drones Agras)
+        attachT55CinematicBlurAssembly(propGroup, 0.1194, m.dir, bladeA, bladeB, 0.002);
 
         rotors.push(propGroup);
 
@@ -38523,59 +38512,187 @@ class AgriTerrain {
 
     initLighting() {
 
-        // Luz hemisférica (cielo azul diurno y rebote cálido de tierra)
-
-        this.hemiLight = new THREE.HemisphereLight(0xddeeff, 0x3d2817, 0.75);
-
+        // Luz hemisférica natural (cielo atmosférico diurno + rebote cálido de tierra fértil)
+        this.hemiLight = new THREE.HemisphereLight(0xcbe3ff, 0x6b5139, 0.68);
         this.hemiLight.position.set(0, 50, 0);
-
         this.scene.add(this.hemiLight);
 
-
-
-        // Luz solar principal con sombras de alta calidad
-
-        this.dirLight = new THREE.DirectionalLight(0xfff7e6, 1.25);
-
-        this.dirLight.position.set(35, 45, 25);
-
+        // Luz solar principal cálida con sombras suaves de alta definición en escritorio
+        this.dirLight = new THREE.DirectionalLight(0xfff2dc, 1.42);
+        this.dirLight.position.set(38, 46, 26);
         this.dirLight.castShadow = true;
-
-        this.dirLight.shadow.mapSize.width = 1024;
-
-        this.dirLight.shadow.mapSize.height = 1024;
-
+        const isMobShadow = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const sMapSize = isMobShadow ? 1024 : 2048;
+        this.dirLight.shadow.mapSize.width = sMapSize;
+        this.dirLight.shadow.mapSize.height = sMapSize;
         this.dirLight.shadow.camera.near = 0.5;
-
         this.dirLight.shadow.camera.far = 320;
 
-
-
         const dX = 75;
-
         const dZ = 135;
-
         this.dirLight.shadow.camera.left = -dX;
-
         this.dirLight.shadow.camera.right = dX;
-
         this.dirLight.shadow.camera.top = dZ;
-
         this.dirLight.shadow.camera.bottom = -dZ;
-
-        this.dirLight.shadow.bias = -0.0003;
-
-        this.dirLight.shadow.normalBias = 0.02;
-
-
-
+        this.dirLight.shadow.bias = -0.00025;
+        this.dirLight.shadow.normalBias = 0.022;
         this.scene.add(this.dirLight);
 
+        // Niebla atmosférica realista color horizonte brumoso (funde árboles y cerros lejanos)
+        this.scene.fog = new THREE.FogExp2(0xc4d9ec, 0.00195);
 
+        // Domo de cielo atmosférico físico (Rayleigh + halo solar Mie + nubes procedurales + estrellas nocturnas)
+        this.skyUniforms = {
+            uSunDir: { value: new THREE.Vector3(38, 46, 26).normalize() },
+            uNightMix: { value: 0.0 },
+            uTime: { value: 0.0 }
+        };
+        const skyGeo = new THREE.SphereGeometry(460, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: this.skyUniforms,
+            side: THREE.BackSide,
+            depthWrite: false,
+            fog: false,
+            vertexShader: `
+                varying vec3 vWorldDir;
+                void main() {
+                    vWorldDir = normalize(position);
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }`,
+            fragmentShader: `
+                uniform vec3 uSunDir;
+                uniform float uNightMix;
+                uniform float uTime;
+                varying vec3 vWorldDir;
 
-        // Niebla atmosférica sutil para profundidad visual en el horizonte diurno (calibrada para 233.5m)
+                float hash21(vec2 p) {
+                    p = fract(p * vec2(123.34, 456.21));
+                    p += dot(p, p + 45.32);
+                    return fract(p.x * p.y);
+                }
+                float noise2(vec2 p) {
+                    vec2 i = floor(p);
+                    vec2 f = fract(p);
+                    f = f * f * (3.0 - 2.0 * f);
+                    float a = hash21(i);
+                    float b = hash21(i + vec2(1.0, 0.0));
+                    float c = hash21(i + vec2(0.0, 1.0));
+                    float d = hash21(i + vec2(1.0, 1.0));
+                    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+                }
+                float fbmClouds(vec2 p) {
+                    float v = 0.0;
+                    float amp = 0.52;
+                    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+                    for (int i = 0; i < 4; i++) {
+                        v += amp * noise2(p);
+                        p = rot * p * 2.04 + vec2(11.3, 7.1);
+                        amp *= 0.50;
+                    }
+                    return v;
+                }
 
-        this.scene.fog = new THREE.FogExp2(0x4da8ea, 0.0028);
+                void main() {
+                    vec3 d = normalize(vWorldDir);
+                    float h = max(d.y, 0.0);
+
+                    // Gradiente diurno realista (horizonte brumoso claro -> azul medio -> cenit profundo)
+                    vec3 dayHor = vec3(0.77, 0.85, 0.93);
+                    vec3 dayMid = vec3(0.32, 0.58, 0.86);
+                    vec3 dayTop = vec3(0.11, 0.31, 0.62);
+                    vec3 dayCol = mix(dayHor, dayMid, smoothstep(0.0, 0.24, h));
+                    dayCol = mix(dayCol, dayTop, smoothstep(0.18, 0.85, h));
+
+                    // Brillo solar atmosférico (dispersión Mie + disco solar suave)
+                    float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+                    vec3 sunGlow = vec3(1.0, 0.94, 0.82) * pow(sunCos, 10.0) * 0.26
+                                 + vec3(1.0, 0.97, 0.90) * pow(sunCos, 120.0) * 0.85
+                                 + vec3(1.0, 0.99, 0.96) * smoothstep(0.9985, 0.9996, sunCos) * 1.4;
+                    dayCol += sunGlow;
+
+                    // Nubes cúmulos/cirros ligeras procedurales en el hemisferio superior
+                    if (d.y > 0.02) {
+                        vec2 uvC = (d.xz / (d.y + 0.22)) * 0.85 + vec2(uTime * 0.0025, uTime * 0.0012);
+                        float c1 = fbmClouds(uvC);
+                        float c2 = fbmClouds(uvC * 2.1 + vec2(4.2, -2.7));
+                        float cloudMask = smoothstep(0.44, 0.72, c1 * 0.68 + c2 * 0.32);
+                        float horizonFade = smoothstep(0.02, 0.16, d.y) * smoothstep(0.98, 0.50, d.y);
+                        float litEdge = smoothstep(0.40, 0.80, c2) * 0.28 + pow(sunCos, 4.0) * 0.22;
+                        vec3 cloudCol = mix(vec3(0.82, 0.88, 0.94), vec3(1.0, 0.99, 0.96), clamp(0.58 + litEdge, 0.0, 1.0));
+                        dayCol = mix(dayCol, cloudCol, cloudMask * horizonFade * 0.82);
+                    }
+
+                    // Cielo nocturno / crepuscular realista con resplandor tenue en poniente y estrellas
+                    vec3 nightHor = vec3(0.06, 0.08, 0.13);
+                    vec3 nightTop = vec3(0.018, 0.028, 0.065);
+                    vec3 nightCol = mix(nightHor, nightTop, smoothstep(0.0, 0.45, h));
+                    float duskBand = pow(sunCos, 4.0) * (1.0 - smoothstep(0.0, 0.32, h));
+                    nightCol += vec3(0.32, 0.14, 0.09) * duskBand * 0.65;
+                    if (d.y > 0.10) {
+                        vec2 starCell = floor((d.xz / (d.y + 0.35)) * 140.0);
+                        float starVal = hash21(starCell);
+                        float starMask = smoothstep(0.994, 0.9995, starVal) * smoothstep(0.10, 0.38, d.y);
+                        nightCol += vec3(0.85, 0.90, 1.0) * starMask * 0.75;
+                    }
+
+                    // Bajo el horizonte: fundido limpio al color de niebla
+                    vec3 skyFinal = mix(dayCol, nightCol, uNightMix);
+                    vec3 fogBase = mix(vec3(0.76, 0.85, 0.93), vec3(0.035, 0.043, 0.086), uNightMix);
+                    skyFinal = mix(fogBase, skyFinal, smoothstep(-0.04, 0.03, d.y));
+                    gl_FragColor = vec4(skyFinal, 1.0);
+                }`
+        });
+        this.skyDomeMesh = new THREE.Mesh(skyGeo, skyMat);
+        this.skyDomeMesh.renderOrder = -10;
+        this.skyDomeMesh.frustumCulled = false;
+        this.scene.add(this.skyDomeMesh);
+
+        // Cordilleras / lomas rurales lejanas en 360° detrás de los árboles rompeviento (profundidad real de valle)
+        const createMountainRing = (radius, baseH, ampH, segs, colorHex, seedOff) => {
+            const mPos = [];
+            const mIdx = [];
+            for (let i = 0; i <= segs; i++) {
+                const a = (i / segs) * Math.PI * 2.0;
+                const ca = Math.cos(a), sa = Math.sin(a);
+                const ridge = baseH
+                    + Math.sin(a * 3.0 + seedOff) * ampH * 0.42
+                    + Math.sin(a * 7.0 - seedOff * 1.4) * ampH * 0.28
+                    + Math.cos(a * 13.0 + seedOff * 0.7) * ampH * 0.16
+                    + Math.sin(a * 23.0 + seedOff * 2.1) * ampH * 0.08;
+                mPos.push(ca * radius, -6.0, sa * radius);
+                mPos.push(ca * radius, Math.max(4.0, ridge), sa * radius);
+            }
+            for (let i = 0; i < segs; i++) {
+                const b = i * 2;
+                mIdx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
+            g.setIndex(mIdx);
+            g.computeVertexNormals();
+            const m = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                roughness: 0.96,
+                metalness: 0.0,
+                side: THREE.DoubleSide
+            });
+            const mesh = new THREE.Mesh(g, m);
+            mesh.receiveShadow = false;
+            mesh.castShadow = false;
+            return mesh;
+        };
+        this.distantHillsNear = createMountainRing(215, 14.0, 9.5, 96, 0x486e4d, 0.7);
+        this.distantHillsFar  = createMountainRing(295, 26.0, 17.5, 96, 0x6788a3, 2.3);
+        this.scene.add(this.distantHillsNear);
+        this.scene.add(this.distantHillsFar);
+
+        // Falda de valle exterior verde-tierra bajo los árboles perimetrales (evita rendija blanca en los 4 lados)
+        const outerApronGeo = new THREE.RingGeometry(55, 340, 48);
+        outerApronGeo.rotateX(-Math.PI / 2);
+        const outerApronMat = new THREE.MeshStandardMaterial({ color: 0x455e38, roughness: 0.96, metalness: 0.0 });
+        const outerApron = new THREE.Mesh(outerApronGeo, outerApronMat);
+        outerApron.position.y = -0.22;
+        this.scene.add(outerApron);
 
     }
 
@@ -38594,81 +38711,45 @@ class AgriTerrain {
         this.isNight = !!enabled;
 
         if (this.isNight) {
-
-            // Noche Profunda / Ocaso Crepuscular Oscuro: atenuación marcada del cielo y luz ambiental
-
-            if (this.scene.background) {
-
-                this.scene.background.setHex(0x070914); // Cielo nocturno profundo oscuro (azul marino / negro)
-
-            }
-
+            if (this.scene.background) this.scene.background.setHex(0x070914);
             if (this.scene.fog) {
-
-                this.scene.fog.color.setHex(0x090b16); // Niebla atmosférica nocturna profunda
-
-                this.scene.fog.density = 0.0038;
-
+                this.scene.fog.color.setHex(0x090d1a);
+                this.scene.fog.density = 0.0036;
             }
-
             if (this.dirLight) {
-
-                this.dirLight.color.setHex(0xff7a3c); // Resplandor rasante tenue en el horizonte
-
-                this.dirLight.intensity = 0.38; // Calibrado para visibilidad y contraste nocturno óptimo
-
-                this.dirLight.position.set(75, 14.0, -45); // Bajo en el horizonte poniente
-
+                this.dirLight.color.setHex(0xff7a3c);
+                this.dirLight.intensity = 0.38;
+                this.dirLight.position.set(75, 14.0, -45);
             }
-
             if (this.hemiLight) {
-
-                this.hemiLight.color.setHex(0x354258); // Luz difusa cenital nocturna suave
-
-                this.hemiLight.groundColor.setHex(0x1e2430); // Penumbra suave del suelo para contraste
-
-                this.hemiLight.intensity = 0.42; // Calibrado para que el fuselaje del dron sea claramente visible
-
+                this.hemiLight.color.setHex(0x354258);
+                this.hemiLight.groundColor.setHex(0x1e2430);
+                this.hemiLight.intensity = 0.42;
             }
-
+            if (this.skyUniforms) {
+                this.skyUniforms.uNightMix.value = 1.0;
+                this.skyUniforms.uSunDir.value.set(75, 14.0, -45).normalize();
+            }
         } else {
-
-            // Modo diurno despejado
-
-            if (this.scene.background) {
-
-                this.scene.background.setHex(0x2d8fe8);
-
-            }
-
+            if (this.scene.background) this.scene.background.setHex(0xc4d9ec);
             if (this.scene.fog) {
-
-                this.scene.fog.color.setHex(0x2d8fe8);
-
-                this.scene.fog.density = 0.0028;
-
+                this.scene.fog.color.setHex(0xc4d9ec);
+                this.scene.fog.density = 0.00195;
             }
-
             if (this.dirLight) {
-
-                this.dirLight.color.setHex(0xfff7e6);
-
-                this.dirLight.intensity = 1.25;
-
-                this.dirLight.position.set(35, 45, 25);
-
+                this.dirLight.color.setHex(0xfff2dc);
+                this.dirLight.intensity = 1.42;
+                this.dirLight.position.set(38, 46, 26);
             }
-
             if (this.hemiLight) {
-
-                this.hemiLight.color.setHex(0xddeeff);
-
-                this.hemiLight.groundColor.setHex(0x3d2817);
-
-                this.hemiLight.intensity = 0.75;
-
+                this.hemiLight.color.setHex(0xcbe3ff);
+                this.hemiLight.groundColor.setHex(0x6b5139);
+                this.hemiLight.intensity = 0.68;
             }
-
+            if (this.skyUniforms) {
+                this.skyUniforms.uNightMix.value = 0.0;
+                this.skyUniforms.uSunDir.value.set(38, 46, 26).normalize();
+            }
         }
 
 
@@ -38711,61 +38792,88 @@ class AgriTerrain {
 
     createSoilAndCrops() {
 
-        // Textura procedural del suelo con surcos agrícolas
-
+        // Textura procedural PBR de suelo agrícola real (1024x1024 albedo + mapa de relieve bump)
         const canvas = document.createElement('canvas');
-
-        canvas.width = 512;
-
-        canvas.height = 512;
-
+        canvas.width = 1024;
+        canvas.height = 1024;
         const ctx = canvas.getContext('2d');
 
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = 512;
+        bumpCanvas.height = 512;
+        const bctx = bumpCanvas.getContext('2d');
 
+        ctx.fillStyle = '#4f3c2b';
+        ctx.fillRect(0, 0, 1024, 1024);
+        bctx.fillStyle = '#808080';
+        bctx.fillRect(0, 0, 512, 512);
 
-        // Color base de tierra fértil oscura
-
-        ctx.fillStyle = '#2f241a';
-
-        ctx.fillRect(0, 0, 512, 512);
-
-
-
-        // Dibujar surcos y variaciones de tono
-
-        for (let i = 0; i < 512; i += 8) {
-
-            ctx.fillStyle = (i % 16 === 0) ? '#261c14' : '#382c20';
-
-            ctx.fillRect(0, i, 512, 6);
-
+        // Surcos arados suaves con crestas iluminadas y valles sombreados (sin barras rígidas)
+        for (let y = 0; y < 1024; y += 2) {
+            const wave = Math.sin((y / 32.0) * Math.PI * 2.0);
+            const gShade = Math.round(wave * 15);
+            const r = Math.max(28, Math.min(115, 79 + gShade));
+            const g = Math.max(22, Math.min(92, 60 + Math.round(gShade * 0.8)));
+            const b = Math.max(16, Math.min(72, 43 + Math.round(gShade * 0.6)));
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(0, y, 1024, 2);
+            if (y % 4 === 0) {
+                const bv = Math.max(40, Math.min(220, 128 + Math.round(wave * 54)));
+                bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                bctx.fillRect(0, y / 2, 512, 2);
+            }
         }
 
-
-
-        // Ruido y textura granular
-
-        for (let i = 0; i < 5000; i++) {
-
-            const rx = Math.random() * 512;
-
-            const ry = Math.random() * 512;
-
-            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(50, 40, 30, 0.4)' : 'rgba(20, 15, 10, 0.4)';
-
-            ctx.fillRect(rx, ry, 2, 2);
-
+        // Manchas orgánicas de humedad y tierra seca (rompe monotonía)
+        let sSeed = 7731;
+        const sRand = () => { sSeed = (sSeed * 1103515245 + 12345) & 0x7fffffff; return sSeed / 2147483647; };
+        for (let i = 0; i < 140; i++) {
+            const px = sRand() * 1024;
+            const py = sRand() * 1024;
+            const pr = 22 + sRand() * 68;
+            const grad = ctx.createRadialGradient(px, py, 2, px, py, pr);
+            const dry = sRand() > 0.45;
+            grad.addColorStop(0, dry ? 'rgba(116, 92, 68, 0.24)' : 'rgba(38, 27, 18, 0.26)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.fill();
         }
 
-
+        // Terrones, piedritas y rastrojo seco fino
+        for (let i = 0; i < 16000; i++) {
+            const rx = sRand() * 1024;
+            const ry = sRand() * 1024;
+            const sz = 1.5 + sRand() * 3.2;
+            const tPick = sRand();
+            if (tPick < 0.45) {
+                ctx.fillStyle = 'rgba(42, 31, 22, 0.48)';
+            } else if (tPick < 0.84) {
+                ctx.fillStyle = 'rgba(118, 94, 70, 0.42)';
+            } else if (tPick < 0.94) {
+                ctx.fillStyle = 'rgba(155, 134, 98, 0.50)'; // piedritas claras
+            } else {
+                ctx.fillStyle = 'rgba(168, 146, 88, 0.52)'; // rastrojo seco
+            }
+            ctx.fillRect(rx, ry, sz, sz * (tPick >= 0.94 ? 0.55 : 0.9));
+            if (i % 3 === 0) {
+                const bv = (tPick < 0.45) ? 75 : 190;
+                bctx.fillStyle = `rgba(${bv},${bv},${bv},0.45)`;
+                bctx.fillRect(rx * 0.5, ry * 0.5, 2, 2);
+            }
+        }
 
         const soilTexture = new THREE.CanvasTexture(canvas);
-
         soilTexture.wrapS = THREE.RepeatWrapping;
-
         soilTexture.wrapT = THREE.RepeatWrapping;
+        soilTexture.repeat.set(14, 28);
+        soilTexture.anisotropy = 4;
 
-        soilTexture.repeat.set(18, 36);
+        const soilBumpTex = new THREE.CanvasTexture(bumpCanvas);
+        soilBumpTex.wrapS = THREE.RepeatWrapping;
+        soilBumpTex.wrapT = THREE.RepeatWrapping;
+        soilBumpTex.repeat.set(14, 28);
 
 
 
@@ -38986,6 +39094,13 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
                      // Z va de sur (-halfL) a norte (+halfL), en canvas fila 0 está en sur (-halfL)
 
+                     ${!isVegetation ? `
+                     // Variación macro orgánica del terreno en coordenadas de mundo (elimina patrón repetitivo)
+                     float macroSoil = sin(vAgriWorldPos.x * 0.065 + cos(vAgriWorldPos.z * 0.048) * 1.4)
+                                     * cos(vAgriWorldPos.z * 0.055 - sin(vAgriWorldPos.x * 0.042) * 1.2);
+                     float microSoil = sin(vAgriWorldPos.x * 0.21 + vAgriWorldPos.z * 0.17) * 0.5;
+                     gl_FragColor.rgb *= (1.0 + macroSoil * 0.085 + microSoil * 0.032);
+                     ` : ''}
                      vec2 wetUv = vec2((vAgriWorldPos.x + ${(this.fieldWidth / 2).toFixed(2)}) / ${this.fieldWidth.toFixed(2)}, (${(this.fieldLength / 2).toFixed(2)} - vAgriWorldPos.z) / ${this.fieldLength.toFixed(2)});
 
                      if (wetUv.x >= 0.0 && wetUv.x <= 1.0 && wetUv.y >= 0.0 && wetUv.y <= 1.0) {
@@ -39041,13 +39156,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
         this.soilMat = new THREE.MeshStandardMaterial({
-
             map: soilTexture,
-
-            roughness: 0.9,
-
-            metalness: 0.1
-
+            bumpMap: soilBumpTex,
+            bumpScale: 0.055,
+            roughness: 0.95,
+            metalness: 0.01
         });
 
         setupWetShader(this.soilMat, 0.42, 0.92);
@@ -39411,29 +39524,78 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const rowSpacing = 2.5; // Espaciado estándar entre surcos
         const rowLength = 100.0; // 100.0 m de longitud (x entre -50.0 m y +50.0 m)
 
+        // Textura foliar orgánica PBR + relieve para los 40 surcos de la Parcela Sur (adiós tubos lisos)
+        const rowTexC = document.createElement('canvas');
+        rowTexC.width = 512;
+        rowTexC.height = 512;
+        const rctx = rowTexC.getContext('2d');
+        rctx.fillStyle = '#2d5a24';
+        rctx.fillRect(0, 0, 512, 512);
+        let rSeed = 4421;
+        const rRand = () => { rSeed = (rSeed * 1103515245 + 12345) & 0x7fffffff; return rSeed / 2147483647; };
+        const leafPalette = ['#1f4419', '#2b5922', '#3a6e2b', '#4d8234', '#5c8f3a', '#244d1d', '#6b8e3a'];
+        for (let i = 0; i < 4800; i++) {
+            const lx = rRand() * 512;
+            const ly = rRand() * 512;
+            const rx = 2.5 + rRand() * 6.5;
+            const ry = 1.6 + rRand() * 3.8;
+            rctx.save();
+            rctx.translate(lx, ly);
+            rctx.rotate(rRand() * Math.PI);
+            rctx.fillStyle = leafPalette[Math.floor(rRand() * leafPalette.length)];
+            rctx.beginPath();
+            rctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            rctx.fill();
+            rctx.restore();
+        }
+        const cropRowTex = new THREE.CanvasTexture(rowTexC);
+        cropRowTex.wrapS = THREE.RepeatWrapping;
+        cropRowTex.wrapT = THREE.RepeatWrapping;
+        cropRowTex.repeat.set(4, 34);
+        cropRowTex.anisotropy = 4;
+
         this.cropRowMat = new THREE.MeshStandardMaterial({
-            color: 0x2e6b27,
-            roughness: 0.7,
-            metalness: 0.1
+            map: cropRowTex,
+            bumpMap: cropRowTex,
+            bumpScale: 0.08,
+            roughness: 0.88,
+            metalness: 0.01
         });
         setupWetShader(this.cropRowMat, 0.52, 0.85, true, 1.05, 'row');
 
-        // 40 surcos tradicionales en Parcela Sur (z = -106.25 m a z = -8.75 m)
-        const fullRowGeo = new THREE.CylinderGeometry(0.35, 0.45, rowLength, 8, 80);
+        // 40 surcos tradicionales con ondulación orgánica vegetal (Parcela Sur)
+        const fullRowGeo = new THREE.CylinderGeometry(0.36, 0.48, rowLength, 10, 96);
         fullRowGeo.rotateZ(Math.PI / 2);
+        const rPos = fullRowGeo.attributes.position;
+        for (let vi = 0; vi < rPos.count; vi++) {
+            const vx = rPos.getX(vi);
+            const vy = rPos.getY(vi);
+            const vz = rPos.getZ(vi);
+            if (vy > -0.15) {
+                const clump = Math.sin(vx * 2.4 + vz * 3.1) * 0.045 + Math.cos(vx * 5.7 - vz * 2.3) * 0.028;
+                const wJitter = 1.0 + Math.sin(vx * 1.9 + vy * 4.0) * 0.08;
+                rPos.setXYZ(vi, vx, vy + clump, vz * wJitter);
+            }
+        }
+        fullRowGeo.computeVertexNormals();
 
         const southSurcosMesh = new THREE.InstancedMesh(fullRowGeo, this.cropRowMat, 40);
         southSurcosMesh.receiveShadow = true;
         southSurcosMesh.castShadow = false;
 
         const dummyRow = new THREE.Object3D();
+        const rowTint = new THREE.Color();
         for (let i = 0; i < 40; i++) {
             const zPos = -106.25 + i * rowSpacing;
-            dummyRow.position.set(0, 0.22, zPos);
+            dummyRow.position.set(0, 0.21, zPos);
+            dummyRow.scale.set(1.0, 0.94 + Math.sin(i * 1.7) * 0.08, 1.0);
             dummyRow.updateMatrix();
             southSurcosMesh.setMatrixAt(i, dummyRow.matrix);
+            rowTint.setHSL(0.28 + Math.sin(i * 2.3) * 0.018, 0.14, 0.88 + Math.cos(i * 1.3) * 0.07);
+            southSurcosMesh.setColorAt(i, rowTint);
         }
         southSurcosMesh.instanceMatrix.needsUpdate = true;
+        if (southSurcosMesh.instanceColor) southSurcosMesh.instanceColor.needsUpdate = true;
         this.cropGroup.add(southSurcosMesh);
 
         this.cropGroup.visible = (this.cropType !== 'nopal');
@@ -43842,6 +44004,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             hIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
         };
         addHeatRect(-50.0, 50.0, -107.5, -7.5, 0.032);
+        addHeatRect(-50.0, 50.0, 7.5, 107.5, 0.032);
         roadCentersZ.forEach(rz => addHeatRect(-50.0, 50.0, rz - 2.0, rz + 2.0, 0.034));
         heatGeo.setAttribute('position', new THREE.Float32BufferAttribute(hPos, 3));
         heatGeo.setAttribute('uv', new THREE.Float32BufferAttribute(hUv, 2));
@@ -44047,8 +44210,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
             metalness: 0.04,
             side: THREE.DoubleSide
         });
-        if (typeof this.setupWetShader === 'function') {
-            this.setupWetShader(this.pinaPlantMat, 0.46, 0.80, true, 0.35, 'clump');
+        if (typeof this.setupDownwashOnlyShader === 'function') {
+            this.setupDownwashOnlyShader(this.pinaPlantMat, 0.35, 'clump');
         }
 
         const pinaModGeo = createPineappleModuleGeo();
@@ -46933,9 +47096,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
         // 2. Texturas PBR de follaje perimetral con racimos de hojas, sombras profundas y luces solares
-        const folTexA = this.createFoliageTexture('#142c17', ['#1d3d21', '#264e2b', '#0d1f10', '#316137', '#17331b']);
-        const folTexB = this.createFoliageTexture('#18331c', ['#224527', '#2c5832', '#102413', '#386b3e', '#1c3b20']);
-        const folTexC = this.createFoliageTexture('#162f22', ['#1f402f', '#28523c', '#0e2017', '#33644a', '#1a3828']);
+        const folTexA = this.createFoliageTexture('#233a1e', ['#2f4d26', '#3d612e', '#172814', '#4e7436', '#284221']);
+        const folTexB = this.createFoliageTexture('#284121', ['#36542a', '#486c34', '#1b2d17', '#5d7e3b', '#2e4a24']);
+        const folTexC = this.createFoliageTexture('#223926', ['#2e4c32', '#3c613f', '#16271a', '#4d7348', '#27422c']);
 
 
 
@@ -57658,11 +57821,9 @@ class AgriSimulatorApp3 {
 
         this.scene = new THREE.Scene();
 
-        this.scene.background = new THREE.Color(0x2d8fe8);
+        this.scene.background = new THREE.Color(0xc4d9ec);
 
-
-
-        this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+        this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 700);
 
         this.camera.position.set(0, 2.3, 4.4);
 
@@ -57701,19 +57862,62 @@ class AgriSimulatorApp3 {
             // que provocan pantallas negras por sobrecarga de render targets en WebGL móvil.
             this.renderer.shadowMap.enabled = !isMobileOrAndroid;
             if (!isMobileOrAndroid) {
-                this.renderer.shadowMap.type = THREE.PCFShadowMap;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             }
         } catch (e) {
             this.renderer.shadowMap.enabled = false;
         }
         try {
-            this.renderer.toneMapping = isMobileOrAndroid ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping;
-            this.renderer.toneMappingExposure = 1.1;
-        } catch (e) {}
-        try {
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            this.renderer.toneMappingExposure = 1.1;
+            this.renderer.toneMappingExposure = 1.05;
         } catch (e) {}
+        // Iluminación Basada en Imagen (IBL procedural CubeTexture 6 caras compatible 100% con Three.js r128):
+        // Reflejos realistas del cielo, sol y rebote cálido de tierra en carbono, aluminio, lentes y tanques (~0 FPS)
+        try {
+            const buildCubeEnv = (topCss, midCss, horCss, gndCss, sunCss) => {
+                const sz = 64;
+                const makeFace = (mode) => {
+                    const c = document.createElement('canvas');
+                    c.width = sz; c.height = sz;
+                    const ctx = c.getContext('2d');
+                    if (mode === 'top') {
+                        ctx.fillStyle = topCss;
+                        ctx.fillRect(0, 0, sz, sz);
+                        const sg = ctx.createRadialGradient(sz * 0.65, sz * 0.65, 2, sz * 0.65, sz * 0.65, sz * 0.55);
+                        sg.addColorStop(0, sunCss);
+                        sg.addColorStop(1, 'rgba(255,255,255,0)');
+                        ctx.fillStyle = sg;
+                        ctx.fillRect(0, 0, sz, sz);
+                    } else if (mode === 'bottom') {
+                        ctx.fillStyle = gndCss;
+                        ctx.fillRect(0, 0, sz, sz);
+                    } else {
+                        const g = ctx.createLinearGradient(0, 0, 0, sz);
+                        g.addColorStop(0.00, topCss);
+                        g.addColorStop(0.35, midCss);
+                        g.addColorStop(0.50, horCss);
+                        g.addColorStop(0.56, gndCss);
+                        g.addColorStop(1.00, gndCss);
+                        ctx.fillStyle = g;
+                        ctx.fillRect(0, 0, sz, sz);
+                    }
+                    return c;
+                };
+                const faces = [
+                    makeFace('side'), makeFace('side'),
+                    makeFace('top'),  makeFace('bottom'),
+                    makeFace('side'), makeFace('side')
+                ];
+                const cubeTex = new THREE.CubeTexture(faces);
+                cubeTex.needsUpdate = true;
+                return cubeTex;
+            };
+            this.dayEnvRT = { texture: buildCubeEnv('#2a6ec0', '#6daee2', '#dbeaf7', '#6c543c', 'rgba(255,244,214,0.85)') };
+            this.nightEnvRT = { texture: buildCubeEnv('#080f22', '#131f3a', '#262332', '#12151e', 'rgba(255,130,70,0.35)') };
+            this.scene.environment = this.dayEnvRT.texture;
+        } catch (e) {
+            console.warn('[FlyMomo PBR] CubeEnv IBL omitido:', e);
+        }
         this.container.appendChild(this.renderer.domElement);
 
         // Protección contra pérdida de contexto WebGL en Android
@@ -63378,10 +63582,12 @@ class AgriSimulatorApp3 {
 
         }
 
+        if (this.scene) {
+            if (this.isNightMode && this.nightEnvRT) this.scene.environment = this.nightEnvRT.texture;
+            else if (!this.isNightMode && this.dayEnvRT) this.scene.environment = this.dayEnvRT.texture;
+        }
         if (this.terrain && typeof this.terrain.setNightMode === 'function') {
-
             this.terrain.setNightMode(this.isNightMode);
-
         }
 
         if (this.drone && typeof this.drone.setHeadlight === 'function') {
