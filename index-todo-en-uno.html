@@ -29503,73 +29503,79 @@ function createRealisticMavic3M() {
     droneGroup.name = 'DJI_Mavic_3M_Multispectral_1to1';
 
     // =========================================================================
-    // DIMENSIONES REALES 1:1 (Ficha Técnica Oficial DJI Mavic 3 Multiespectral)
-    //   Desplegado sin hélices (con RTK): 347.5 mm (L) × 283.0 mm (A) × 139.6 mm (H)
+    // DJI MAVIC 3 MULTIESPECTRAL (M3M) — MODELO CAD ESCULPIDO V2 (ESCALA 1:1)
+    //   Dimensiones reales PDF (sin hélices, con RTK): 347.5 mm (L) × 283.0 mm (A) × 139.6 mm (H)
     //   Diagonal motor a motor: 380.1 mm | Módulo RTK: 50.2 × 40.2 × 66.2 mm
-    //   Hélices 9.4" (238.8 mm diámetro) negras mate con puntas naranjas
-    //   Sistema local: y = 0.0000 m apoyo de patas, +Z nariz/gimbal, +Y hacia arriba
+    //   Hélices 9.4" (238.8 mm) perfil scimitar low-noise negras con puntas naranjas
+    //   Local: y = 0.0000 m apoyo de patas, +Z nariz/gimbal, +Y arriba (RTK tope = 0.1396 m)
     // =========================================================================
 
-    // Paleta de materiales satinados fieles a las fotos oficiales DJI Enterprise
-    const matBodyGraphite = new THREE.MeshStandardMaterial({
-        color: 0x4f555e, // Gris grafito mate antirreflejo (chasis superior)
+    // Paleta grafito satinado oscuro fiel a DJI Mavic 3 Enterprise / Multiespectral
+    const matShellUpper = new THREE.MeshStandardMaterial({
+        color: 0x3b4047, // Gris grafito oscuro satinado (carcasa dorsal esculpida)
+        roughness: 0.44,
+        metalness: 0.18
+    });
+    const matShellMid = new THREE.MeshStandardMaterial({
+        color: 0x343940, // Brazos aerodinámicos y flancos
+        roughness: 0.48,
+        metalness: 0.18
+    });
+    const matShellDark = new THREE.MeshStandardMaterial({
+        color: 0x22252b, // Vientre, batería trasera, patas, bisagras y cavidad gimbal
         roughness: 0.56,
-        metalness: 0.14
-    });
-    const matBodyMid = new THREE.MeshStandardMaterial({
-        color: 0x454b53, // Brazos y flancos grafito medio
-        roughness: 0.58,
-        metalness: 0.14
-    });
-    const matBodyDark = new THREE.MeshStandardMaterial({
-        color: 0x2c3037, // Vientre, patas, bisagras y detalle inferior
-        roughness: 0.64,
         metalness: 0.16
     });
     const matRtkMatte = new THREE.MeshStandardMaterial({
-        color: 0x525861, // Domo RTK grafito mate
-        roughness: 0.58,
-        metalness: 0.12
+        color: 0x41464e, // Domo RTK grafito mate
+        roughness: 0.50,
+        metalness: 0.14
     });
     const matGimbalMetal = new THREE.MeshStandardMaterial({
-        color: 0x24282f, // Aluminio/magnesio anodizado oscuro del gimbal
-        roughness: 0.34,
-        metalness: 0.52
+        color: 0x1d2026, // Magnesio/aluminio anodizado negro-grafito del gimbal
+        roughness: 0.30,
+        metalness: 0.56
     });
     const matMatteBlack = new THREE.MeshStandardMaterial({
-        color: 0x15171b, // Motores, hélices, biseles de sensores
-        roughness: 0.46,
+        color: 0x131518, // Motores, palas, rejillas, biseles ópticos
+        roughness: 0.42,
         metalness: 0.24
     });
+    const matPropBlade = new THREE.MeshStandardMaterial({
+        color: 0x1c1f24, // Palas compuestas negro-carbón satinado
+        roughness: 0.38,
+        metalness: 0.20
+    });
     const matChrome = new THREE.MeshStandardMaterial({
-        color: 0x9aa3af, // Tornillos de hélice y aros finos
-        roughness: 0.25,
-        metalness: 0.85
+        color: 0xb0b8c4, // Anillo mecanizado del motor y tornillos de hélice
+        roughness: 0.22,
+        metalness: 0.88
     });
     const matLensGlass = new THREE.MeshStandardMaterial({
-        color: 0x060b12, // Vidrio óptico multiespectral/RGB
-        roughness: 0.06,
-        metalness: 0.92
+        color: 0x050910, // Vidrio óptico de alta reflectividad
+        roughness: 0.05,
+        metalness: 0.94
     });
     const matFilterRing = new THREE.MeshStandardMaterial({
-        color: 0x2c6eb5, // Reflejo AR sutil en lentes multiespectrales
+        color: 0x2d6cb5, // Recubrimiento óptico AR sutil
         roughness: 0.18,
-        metalness: 0.78
+        metalness: 0.80
     });
     const matPropOrange = new THREE.MeshStandardMaterial({
         color: 0xf97316, // Puntas naranja seguridad oficial DJI 9.4"
-        roughness: 0.36,
+        roughness: 0.34,
         metalness: 0.06
     });
     const matSunlightSensor = new THREE.MeshStandardMaterial({
         color: 0xeaf0f6, // Sensor superior trasero de irradiancia solar (blanco translúcido)
         roughness: 0.22,
-        metalness: 0.04,
+        metalness: 0.05,
         emissive: 0x1e293b,
-        emissiveIntensity: 0.18
+        emissiveIntensity: 0.20
     });
     const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xff2233 });
     const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
+    const matLedWhite = new THREE.MeshBasicMaterial({ color: 0xdbeafe });
     const matHeadlightLens = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: 0xffffff,
@@ -29578,7 +29584,91 @@ function createRealisticMavic3M() {
         metalness: 0.2
     });
 
-    // Helper: etiqueta tipográfica "MAVIC 3 ENTERPRISE" en canvas de alta nitidez
+    // Helper: malla lofted multi-estación para fuselaje orgánico cónico (estrecho atrás, hombros anchos adelante, casco en V abajo)
+    function createLoftedFuselageGeometry(stations, radialSegs = 28) {
+        const positions = [];
+        const indices = [];
+        const nS = stations.length;
+
+        for (let s = 0; s < nS; s++) {
+            const st = stations[s];
+            const z = st.z;
+            const yBot = st.yBot;
+            const yMid = st.yMid;
+            const yTop = st.yTop;
+            const wBot = st.wBot;
+            const wMid = st.wMid;
+            const wTop = st.wTop;
+
+            for (let j = 0; j < radialSegs; j++) {
+                const theta = (j / radialSegs) * Math.PI * 2; // 0 = derecha (+X), PI/2 = arriba (+Y), PI = izq (-X), 3PI/2 = abajo (-Y)
+                const c = Math.cos(theta);
+                const sn = Math.sin(theta);
+                const absC = Math.abs(c);
+                const absS = Math.abs(sn);
+
+                let x, y;
+                if (sn >= 0) {
+                    // Mitad superior: hombros biselados con corona ligeramente aplanada (superelipse n=2.8)
+                    const t = Math.pow(absS, 0.72);
+                    const w = wMid + (wTop - wMid) * t;
+                    const sx = Math.sign(c) * Math.pow(absC, 0.68);
+                    const sy = Math.pow(absS, 0.72);
+                    x = sx * w;
+                    y = yMid + sy * (yTop - yMid);
+                } else {
+                    // Mitad inferior: casco tipo barco (boat-hull) biselado hacia el vientre estrecho
+                    const t = Math.pow(absS, 0.78);
+                    const w = wMid + (wBot - wMid) * t;
+                    const sx = Math.sign(c) * Math.pow(absC, 0.72);
+                    const sy = Math.pow(absS, 0.78);
+                    x = sx * w;
+                    y = yMid - sy * (yMid - yBot);
+                }
+                positions.push(x, y, z);
+            }
+        }
+
+        // Conectar anillos consecutivos (winding horario->antihorario con normales HACIA AFUERA)
+        for (let s = 0; s < nS - 1; s++) {
+            const rowA = s * radialSegs;
+            const rowB = (s + 1) * radialSegs;
+            for (let j = 0; j < radialSegs; j++) {
+                const jNext = (j + 1) % radialSegs;
+                const a = rowA + j;
+                const b = rowA + jNext;
+                const c = rowB + jNext;
+                const d = rowB + j;
+                indices.push(a, c, d);
+                indices.push(a, b, c);
+            }
+        }
+
+        // Tapa trasera (s = 0, normal -Z) y tapa delantera (s = nS - 1, normal +Z)
+        const rearCenterIdx = positions.length / 3;
+        const st0 = stations[0];
+        positions.push(0, (st0.yBot + st0.yTop) * 0.5, st0.z - 0.002);
+        for (let j = 0; j < radialSegs; j++) {
+            const jNext = (j + 1) % radialSegs;
+            indices.push(rearCenterIdx, jNext, j);
+        }
+
+        const frontCenterIdx = positions.length / 3;
+        const stN = stations[nS - 1];
+        const baseN = (nS - 1) * radialSegs;
+        positions.push(0, (stN.yBot + stN.yTop) * 0.5, stN.z + 0.003);
+        for (let j = 0; j < radialSegs; j++) {
+            const jNext = (j + 1) % radialSegs;
+            indices.push(frontCenterIdx, baseN + j, baseN + jNext);
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
     function makeEnterpriseDecalMat() {
         const c = document.createElement('canvas');
         c.width = 512;
@@ -29586,149 +29676,210 @@ function createRealisticMavic3M() {
         const ctx = c.getContext('2d');
         ctx.clearRect(0, 0, c.width, c.height);
         ctx.textBaseline = 'middle';
-        ctx.font = '600 42px "Segoe UI", Arial, sans-serif';
+        ctx.font = '700 40px "Segoe UI", Arial, sans-serif';
         ctx.fillStyle = '#e5e7eb';
-        ctx.fillText('MAVIC 3', 18, 48);
-        ctx.font = '500 38px "Segoe UI", Arial, sans-serif';
-        ctx.fillStyle = '#b99f6b'; // Dorado/arena Enterprise oficial
-        ctx.fillText('ENTERPRISE', 208, 48);
+        ctx.fillText('MAVIC 3', 16, 48);
+        ctx.font = '600 36px "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#c8aa6e';
+        ctx.fillText('ENTERPRISE', 202, 48);
         const tex = new THREE.CanvasTexture(c);
         tex.anisotropy = 4;
         return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     }
 
-    function makeDjiLogoMat(scaleW = 128, scaleH = 64) {
+    function makeDjiLogoMat() {
         const c = document.createElement('canvas');
-        c.width = scaleW;
-        c.height = scaleH;
+        c.width = 128;
+        c.height = 64;
         const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, scaleW, scaleH);
+        ctx.clearRect(0, 0, 128, 64);
         ctx.fillStyle = '#e2e8f0';
         ctx.font = 'italic 900 40px "Segoe UI", Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('dji', scaleW / 2, scaleH / 2);
+        ctx.fillText('dji', 64, 32);
         const tex = new THREE.CanvasTexture(c);
         return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
     }
 
     // -------------------------------------------------------------------------
-    // 1. FUSELAJE ESCULPIDO AERODINÁMICO (perfil lateral biselado extruido)
-    //    Longitud del cuerpo ~220 mm (z: -0.118 a +0.106), ancho ~84 mm (x: ±0.042)
-    //    Altura vientre en y = 0.044 m, lomo dorsal en y = 0.095 m
+    // 1. FUSELAJE ESCULPIDO LOFTED (16 estaciones longitudinales exactas)
+    //    Estrecho en la cola trasera, ensanchándose hacia los hombros frontales
+    //    y curvándose suavemente sobre el visor delantero del gimbal.
     // -------------------------------------------------------------------------
     const bodyGroup = new THREE.Group();
     droneGroup.add(bodyGroup);
 
-    // Perfil lateral (en plano 2D X=z_body, Y=y_body) extruido a lo ancho y biselado
-    const bodyShape = new THREE.Shape();
-    bodyShape.moveTo(-0.112, 0.056);   // Cola trasera baja
-    bodyShape.lineTo(-0.088, 0.045);   // Vientre trasero
-    bodyShape.lineTo( 0.055, 0.044);   // Vientre central plano
-    bodyShape.lineTo( 0.096, 0.058);   // Arco bajo frontal sobre el gimbal
-    bodyShape.quadraticCurveTo(0.110, 0.074, 0.100, 0.091); // Frente redondeado
-    bodyShape.quadraticCurveTo(0.082, 0.098, 0.042, 0.097); // Visera frontal suave
-    bodyShape.lineTo(-0.042, 0.093);   // Lomo dorsal (base RTK)
-    bodyShape.lineTo(-0.104, 0.080);   // Pendiente trasera hacia batería/sensor solar
-    bodyShape.quadraticCurveTo(-0.118, 0.072, -0.112, 0.056);
-
-    const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
-        depth: 0.068,
-        bevelEnabled: true,
-        bevelThickness: 0.008,
-        bevelSize: 0.006,
-        bevelSegments: 4,
-        curveSegments: 14
-    });
-    // Centrar en X (la extrusión es en +Z local -> rotamos -90° en Y para que shape X sea +Z nariz)
-    bodyGeo.translate(0, 0, -0.034);
-    bodyGeo.rotateY(-Math.PI / 2);
-    const mainFuselage = new THREE.Mesh(bodyGeo, matBodyGraphite);
+    const fuselageStations = [
+        // Cola trasera (batería integrada)
+        { z: -0.114, yBot: 0.052, yMid: 0.068, yTop: 0.082, wBot: 0.020, wMid: 0.027, wTop: 0.024 },
+        { z: -0.104, yBot: 0.048, yMid: 0.068, yTop: 0.086, wBot: 0.024, wMid: 0.031, wTop: 0.027 },
+        { z: -0.088, yBot: 0.046, yMid: 0.069, yTop: 0.089, wBot: 0.025, wMid: 0.032, wTop: 0.029 },
+        // Cintura trasera estrecha (taper clásico del Mavic 3 en vista cenital)
+        { z: -0.065, yBot: 0.044, yMid: 0.070, yTop: 0.092, wBot: 0.025, wMid: 0.034, wTop: 0.031 },
+        { z: -0.038, yBot: 0.043, yMid: 0.072, yTop: 0.095, wBot: 0.027, wMid: 0.037, wTop: 0.034 },
+        // Sección central bajo el módulo RTK (hombros abriéndose suavemente)
+        { z: -0.008, yBot: 0.043, yMid: 0.074, yTop: 0.097, wBot: 0.029, wMid: 0.041, wTop: 0.038 },
+        { z:  0.024, yBot: 0.044, yMid: 0.076, yTop: 0.098, wBot: 0.031, wMid: 0.044, wTop: 0.041 },
+        // Hombros delanteros anchos (donde nacen los brazos frontales)
+        { z:  0.052, yBot: 0.048, yMid: 0.079, yTop: 0.098, wBot: 0.032, wMid: 0.046, wTop: 0.043 },
+        { z:  0.076, yBot: 0.056, yMid: 0.082, yTop: 0.097, wBot: 0.031, wMid: 0.045, wTop: 0.041 },
+        // Visera frontal arqueada sobre la cavidad del gimbal
+        { z:  0.094, yBot: 0.068, yMid: 0.083, yTop: 0.094, wBot: 0.028, wMid: 0.041, wTop: 0.036 },
+        { z:  0.105, yBot: 0.074, yMid: 0.082, yTop: 0.090, wBot: 0.020, wMid: 0.032, wTop: 0.026 },
+        { z:  0.111, yBot: 0.078, yMid: 0.082, yTop: 0.086, wBot: 0.011, wMid: 0.018, wTop: 0.014 }
+    ];
+    const fuselageGeo = createLoftedFuselageGeometry(fuselageStations, 28);
+    const mainFuselage = new THREE.Mesh(fuselageGeo, matShellUpper);
     mainFuselage.castShadow = true;
     mainFuselage.receiveShadow = true;
     bodyGroup.add(mainFuselage);
 
-    // Tapa inferior oscura estilizada (vientre con sensores ópticos y rejillas)
-    const bellyGeo = new THREE.BoxGeometry(0.056, 0.010, 0.155);
-    const belly = new THREE.Mesh(bellyGeo, matBodyDark);
-    belly.position.set(0, 0.041, -0.012);
-    bodyGroup.add(belly);
+    // Cavidad frontal oscura empotrada bajo la visera (donde se aloja el gimbal de 3 ejes, Fotos 2 y 5)
+    const gimbalBay = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.024, 0.028), matShellDark);
+    gimbalBay.position.set(0, 0.064, 0.078);
+    bodyGroup.add(gimbalBay);
 
-    // Paquete de batería inteligente trasera integrada (negro/grafito oscuro con clip)
-    const rearBattery = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.026, 0.038), matBodyDark);
-    rearBattery.position.set(0, 0.066, -0.104);
-    bodyGroup.add(rearBattery);
+    // Placa ventral oscura con sensores ópticos inferiores, sensores ToF y luz auxiliar (Fotos 7, 8 y 9)
+    const bellyPlate = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.006, 0.124), matShellDark);
+    bellyPlate.position.set(0, 0.0425, -0.016);
+    bodyGroup.add(bellyPlate);
 
-    // Rejilla frontal de ventilación en la visera dorsal (Foto 1)
-    const frontVent = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.003, 0.008), matMatteBlack);
-    frontVent.position.set(0, 0.102, 0.072);
-    bodyGroup.add(frontVent);
+    for (const sx of [-0.012, 0.012]) {
+        const downRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 14), matMatteBlack);
+        downRing.position.set(sx, 0.0392, -0.034);
+        bodyGroup.add(downRing);
+        const downLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0044, 0.0036, 14), matLensGlass);
+        downLens.position.set(sx, 0.0388, -0.034);
+        bodyGroup.add(downLens);
+    }
+    const auxLed = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.003, 14), matHeadlightLens);
+    auxLed.position.set(0, 0.0390, -0.004);
+    bodyGroup.add(auxLed);
 
-    // Rejillas laterales de refrigeración (Foto 3)
-    for (const sx of [-1, 1]) {
-        const sideVent = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.022), matMatteBlack);
-        sideVent.position.set(sx * 0.0435, 0.058, -0.028);
-        bodyGroup.add(sideVent);
+    // Rejilla frontal ranurada empotrada en la frente de la visera (Fotos 2, 4 y 5)
+    const intakeRecess = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0032, 0.0085), matMatteBlack);
+    intakeRecess.position.set(0, 0.0956, 0.083);
+    intakeRecess.rotation.x = 0.22;
+    bodyGroup.add(intakeRecess);
+    for (let i = -3; i <= 3; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.0011, 0.0034, 0.0078), matShellMid);
+        fin.position.set(i * 0.0046, 0.0958, 0.083);
+        fin.rotation.x = 0.22;
+        bodyGroup.add(fin);
     }
 
-    // Dos ojos de visión omnidireccional frontales empotrados en esquinas de la nariz (Fotos 2 y 3)
+    // Dos ojos de visión omnidireccional frontales semi-empotrados en las esquinas de la visera (Fotos 2, 4 y 5)
     for (const sx of [-1, 1]) {
-        const eyePod = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 12), matBodyDark);
-        eyePod.scale.set(1.0, 0.95, 1.15);
-        eyePod.position.set(sx * 0.035, 0.084, 0.095);
-        bodyGroup.add(eyePod);
+        const eyeHousing = new THREE.Mesh(new THREE.SphereGeometry(0.0086, 16, 14), matShellDark);
+        eyeHousing.scale.set(0.95, 0.92, 1.12);
+        eyeHousing.position.set(sx * 0.0335, 0.0825, 0.0915);
+        bodyGroup.add(eyeHousing);
 
-        const eyeLens = new THREE.Mesh(new THREE.SphereGeometry(0.0080, 14, 12), matLensGlass);
-        eyeLens.position.set(sx * 0.0375, 0.0845, 0.1015);
-        bodyGroup.add(eyeLens);
+        const eyeBezel = new THREE.Mesh(new THREE.TorusGeometry(0.0056, 0.0010, 8, 16), matMatteBlack);
+        eyeBezel.position.set(sx * 0.0362, 0.0826, 0.0975);
+        eyeBezel.rotation.y = sx * 0.42;
+        bodyGroup.add(eyeBezel);
+
+        const eyeGlass = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 14, 12), matLensGlass);
+        eyeGlass.position.set(sx * 0.0360, 0.0826, 0.0968);
+        bodyGroup.add(eyeGlass);
     }
 
-    // Ojos de visión trasera + Sensor superior de irradiancia solar (blanco translúcido, Foto 1)
+    // Branquias laterales de ventilación (2 superiores inclinadas + 2 inferiores verticales, Fotos 1, 4, 6, 7 y 9)
     for (const sx of [-1, 1]) {
-        const rearEye = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 12, 10), matLensGlass);
-        rearEye.position.set(sx * 0.021, 0.080, -0.106);
-        bodyGroup.add(rearEye);
+        for (let g = 0; g < 2; g++) {
+            const topGill = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.007, 0.0035), matMatteBlack);
+            topGill.position.set(sx * 0.0315, 0.085, -0.072 - g * 0.008);
+            topGill.rotation.x = 0.35;
+            bodyGroup.add(topGill);
+
+            const botGill = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.010, 0.0032), matMatteBlack);
+            botGill.position.set(sx * 0.0335, 0.056, -0.056 - g * 0.0075);
+            botGill.rotation.x = -0.18;
+            bodyGroup.add(botGill);
+        }
     }
-    const sunBezel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.005, 0.018), matMatteBlack);
-    sunBezel.position.set(0, 0.084, -0.098);
-    sunBezel.rotation.x = -0.16;
-    bodyGroup.add(sunBezel);
-    const sunSensor = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0062, 0.004, 16), matSunlightSensor);
-    sunSensor.position.set(0, 0.0865, -0.098);
+
+    // Cola trasera icónica del Mavic 3: dos "orejas" de visión trasera integradas + rejilla + sensor solar + batería biselada con 4 LEDs (Fotos 3, 6, 8 y 10)
+    for (const sx of [-1, 1]) {
+        const rearPod = new THREE.Mesh(new THREE.SphereGeometry(0.0094, 16, 14), matShellUpper);
+        rearPod.scale.set(0.95, 0.86, 1.32);
+        rearPod.position.set(sx * 0.0205, 0.0825, -0.095);
+        bodyGroup.add(rearPod);
+
+        const rearLens = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 12, 10), matLensGlass);
+        rearLens.position.set(sx * 0.0222, 0.0825, -0.1048);
+        bodyGroup.add(rearLens);
+    }
+
+    // Rejilla dorsal trasera + Sensor superior de irradiancia solar (blanco translúcido, exclusivo Mavic 3M)
+    const rearTopVent = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.0038, 0.015), matMatteBlack);
+    rearTopVent.position.set(0, 0.0878, -0.086);
+    rearTopVent.rotation.x = -0.14;
+    bodyGroup.add(rearTopVent);
+
+    const sunSensor = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0054, 0.0032, 16), matSunlightSensor);
+    sunSensor.position.set(0, 0.0882, -0.098);
     sunSensor.rotation.x = -0.16;
     bodyGroup.add(sunSensor);
 
-    // Sensores ópticos inferiores + luz auxiliar inferior en el vientre (Foto 4)
-    for (const sx of [-0.014, 0.014]) {
-        const downEye = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.004, 12), matLensGlass);
-        downEye.position.set(sx, 0.0365, -0.036);
-        bodyGroup.add(downEye);
-    }
-    const auxLed = new THREE.Mesh(new THREE.CylinderGeometry(0.0050, 0.0050, 0.003, 12), matHeadlightLens);
-    auxLed.position.set(0, 0.0365, -0.008);
-    bodyGroup.add(auxLed);
+    // Paquete de batería trasera biselado y enrasado con 4 LEDs de carga, botón de encendido y rejilla inferior (Fotos 3, 6 y 8)
+    const battShape = new THREE.Shape();
+    battShape.moveTo(-0.016, -0.011);
+    battShape.lineTo( 0.016, -0.011);
+    battShape.quadraticCurveTo(0.019, -0.011, 0.019, -0.007);
+    battShape.lineTo( 0.019,  0.008);
+    battShape.quadraticCurveTo(0.019,  0.012, 0.015,  0.012);
+    battShape.lineTo(-0.015,  0.012);
+    battShape.quadraticCurveTo(-0.019,  0.012, -0.019,  0.008);
+    battShape.lineTo(-0.019, -0.007);
+    battShape.quadraticCurveTo(-0.019, -0.011, -0.016, -0.011);
+    const battGeo = new THREE.ExtrudeGeometry(battShape, {
+        depth: 0.008,
+        bevelEnabled: true,
+        bevelThickness: 0.002,
+        bevelSize: 0.002,
+        bevelSegments: 3
+    });
+    const battBack = new THREE.Mesh(battGeo, matShellDark);
+    battBack.position.set(0, 0.065, -0.111);
+    bodyGroup.add(battBack);
 
-    // Logotipos "dji" en el lomo trasero y frente de la base RTK (Fotos 1 y 2)
+    for (let i = 0; i < 4; i++) {
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.002, 8), matLedWhite);
+        dot.rotation.x = Math.PI / 2;
+        dot.position.set(-0.011 + i * 0.0050, 0.068, -0.1132);
+        bodyGroup.add(dot);
+    }
+    const pwrBtn = new THREE.Mesh(new THREE.BoxGeometry(0.0068, 0.0058, 0.0022), matMatteBlack);
+    pwrBtn.position.set(0.0112, 0.068, -0.1132);
+    bodyGroup.add(pwrBtn);
+
+    const rearLowerVent = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.0065, 0.009), matMatteBlack);
+    rearLowerVent.position.set(0, 0.049, -0.104);
+    bodyGroup.add(rearLowerVent);
+
+    // Logotipos "dji" en lomo trasero y base delantera del RTK
     const djiLogoMat = makeDjiLogoMat();
-    const djiRear = new THREE.Mesh(new THREE.PlaneGeometry(0.020, 0.010), djiLogoMat);
-    djiRear.rotation.x = -Math.PI / 2 - 0.12;
-    djiRear.position.set(0, 0.0955, -0.064);
+    const djiRear = new THREE.Mesh(new THREE.PlaneGeometry(0.019, 0.0095), djiLogoMat);
+    djiRear.rotation.x = -Math.PI / 2 - 0.14;
+    djiRear.position.set(0, 0.0935, -0.064);
     bodyGroup.add(djiRear);
 
-    const djiFront = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.009), djiLogoMat);
-    djiFront.rotation.x = -Math.PI / 2 + 0.08;
-    djiFront.position.set(0, 0.1035, 0.046);
+    const djiFront = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.008), djiLogoMat);
+    djiFront.rotation.x = -Math.PI / 2 + 0.06;
+    djiFront.position.set(0, 0.0992, 0.048);
     bodyGroup.add(djiFront);
 
     // -------------------------------------------------------------------------
-    // 2. MÓDULO RTK SUPERIOR OFICIAL (50.2 × 40.2 × 66.2 mm)
-    //    Base montura + 2 tornillos moleteados + domo cilíndrico hasta y = 0.1396 m
+    // 2. MÓDULO RTK SUPERIOR OFICIAL (CONO RTK EN SU POSICIÓN EXACTA: y = 0.1396 m)
+    //    Montura perfilada + 2 tornillos moleteados + domo cilíndrico RTK
     // -------------------------------------------------------------------------
     const rtkGroup = new THREE.Group();
     rtkGroup.position.set(0, 0.095, 0.004);
     droneGroup.add(rtkGroup);
 
-    // Montura/collarín base acoplado al lomo dorsal
     const rtkBaseShape = new THREE.Shape();
     rtkBaseShape.moveTo(-0.023, -0.020);
     rtkBaseShape.lineTo( 0.023, -0.020);
@@ -29736,7 +29887,7 @@ function createRealisticMavic3M() {
     rtkBaseShape.lineTo(-0.020, 0.020);
     rtkBaseShape.quadraticCurveTo(-0.026, 0, -0.023, -0.020);
     const rtkBaseGeo = new THREE.ExtrudeGeometry(rtkBaseShape, {
-        depth: 0.009,
+        depth: 0.0085,
         bevelEnabled: true,
         bevelThickness: 0.002,
         bevelSize: 0.002,
@@ -29747,110 +29898,106 @@ function createRealisticMavic3M() {
     rtkBase.position.y = 0.009;
     rtkGroup.add(rtkBase);
 
-    // 2 tornillos moleteados laterales de sujeción RTK (Fotos 1, 2 y 3)
     for (const sx of [-1, 1]) {
-        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0045, 0.013, 14), matBodyDark);
+        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0040, 0.0043, 0.013, 14), matShellDark);
         screw.position.set(sx * 0.0235, 0.012, 0.001);
         rtkGroup.add(screw);
     }
 
-    // Domo cilíndrico principal RTK (taper sutil hacia arriba + tapa biselada)
-    // Altura total: 0.095 + 0.0446 = 0.1396 m exactos del PDF!
-    const rtkTower = new THREE.Mesh(new THREE.CylinderGeometry(0.0178, 0.0198, 0.036, 24), matRtkMatte);
+    // Domo cilíndrico principal RTK (tope exacto en 0.095 + 0.0446 = 0.1396 m)
+    const rtkTower = new THREE.Mesh(new THREE.CylinderGeometry(0.0176, 0.0196, 0.036, 28), matRtkMatte);
     rtkTower.position.y = 0.0245;
     rtkTower.castShadow = true;
     rtkGroup.add(rtkTower);
 
-    const rtkCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0178, 0.0028, 24), matRtkMatte);
+    const rtkCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0152, 0.0176, 0.0028, 28), matRtkMatte);
     rtkCap.position.y = 0.0432;
     rtkGroup.add(rtkCap);
 
     // -------------------------------------------------------------------------
     // 3. GIMBAL 3 EJES + CÁMARA MULTIESPECTRAL 4 BANDAS (G, R, RE, NIR) + 20 MP RGB
-    //    Fiel a Fotos 2, 3 y 4: barra superior de 4 lentes + cámara RGB cuadrada abajo
     // -------------------------------------------------------------------------
     const gimbalGroup = new THREE.Group();
-    gimbalGroup.position.set(0, 0.052, 0.104);
+    gimbalGroup.position.set(0, 0.050, 0.098);
     droneGroup.add(gimbalGroup);
 
-    // Brazos laterales en U del estabilizador de 3 ejes + motores de pitch laterales
-    const gimbalYoke = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.006, 0.018), matGimbalMetal);
+    const gimbalYoke = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.0055, 0.016), matGimbalMetal);
     gimbalYoke.position.set(0, 0.024, -0.005);
     gimbalGroup.add(gimbalYoke);
 
     for (const sx of [-1, 1]) {
-        const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.026, 0.014), matGimbalMetal);
-        sideArm.position.set(sx * 0.026, 0.006, -0.004);
+        const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.024, 0.013), matGimbalMetal);
+        sideArm.position.set(sx * 0.0255, 0.006, -0.004);
         gimbalGroup.add(sideArm);
 
-        const pitchMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.008, 16), matGimbalMetal);
-        pitchMotor.rotation.z = Math.PI / 2;
-        pitchMotor.position.set(sx * 0.0265, -0.004, 0.002);
-        gimbalGroup.add(pitchMotor);
+        const pitchDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.0088, 0.0088, 0.0085, 20), matGimbalMetal);
+        pitchDrum.rotation.z = Math.PI / 2;
+        pitchDrum.position.set(sx * 0.0265, -0.003, 0.002);
+        gimbalGroup.add(pitchDrum);
     }
 
-    // Carcasa principal del cabezal óptico (perfil compacto redondeado)
-    const camHousingShape = new THREE.Shape();
-    camHousingShape.moveTo(-0.020, -0.020);
-    camHousingShape.lineTo( 0.020, -0.020);
-    camHousingShape.quadraticCurveTo(0.024, -0.018, 0.024, -0.010);
-    camHousingShape.lineTo( 0.024,  0.014);
-    camHousingShape.quadraticCurveTo(0.024,  0.019, 0.018,  0.019);
-    camHousingShape.lineTo(-0.018,  0.019);
-    camHousingShape.quadraticCurveTo(-0.024, 0.019, -0.024, 0.014);
-    camHousingShape.lineTo(-0.024, -0.010);
-    camHousingShape.quadraticCurveTo(-0.024, -0.018, -0.020, -0.020);
-    const camHousingGeo = new THREE.ExtrudeGeometry(camHousingShape, {
+    // Carcasa principal redondeada del cabezal óptico multiespectral + RGB
+    const camShape = new THREE.Shape();
+    camShape.moveTo(-0.019, -0.019);
+    camShape.lineTo( 0.019, -0.019);
+    camShape.quadraticCurveTo(0.0235, -0.017, 0.0235, -0.009);
+    camShape.lineTo( 0.0235,  0.014);
+    camShape.quadraticCurveTo(0.0235,  0.0185, 0.018,  0.0185);
+    camShape.lineTo(-0.018,  0.0185);
+    camShape.quadraticCurveTo(-0.0235, 0.0185, -0.0235, 0.014);
+    camShape.lineTo(-0.0235, -0.009);
+    camShape.quadraticCurveTo(-0.0235, -0.017, -0.019, -0.019);
+    const camGeo = new THREE.ExtrudeGeometry(camShape, {
         depth: 0.024,
         bevelEnabled: true,
-        bevelThickness: 0.0025,
+        bevelThickness: 0.0024,
         bevelSize: 0.0020,
-        bevelSegments: 3
+        bevelSegments: 4
     });
-    camHousingGeo.translate(0, 0, -0.012);
-    const camHousing = new THREE.Mesh(camHousingGeo, matGimbalMetal);
-    camHousing.position.set(0, 0.000, 0.002);
+    camGeo.translate(0, 0, -0.012);
+    const camHousing = new THREE.Mesh(camGeo, matGimbalMetal);
+    camHousing.position.set(0, 0, 0.002);
     camHousing.castShadow = true;
     gimbalGroup.add(camHousing);
 
-    // Placa frontal oscura de la barra superior de 4 lentes multiespectrales (G, R, RE, NIR)
-    const msBar = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.0125, 0.004), matMatteBlack);
-    msBar.position.set(0, 0.0105, 0.0155);
+    // Barra superior de 4 lentes multiespectrales (G, R, RE, NIR) con aros metálicos sutiles
+    const msBar = new THREE.Mesh(new THREE.BoxGeometry(0.043, 0.0115, 0.0035), matMatteBlack);
+    msBar.position.set(0, 0.0102, 0.0155);
     gimbalGroup.add(msBar);
 
-    const lensXs = [-0.0155, -0.0052, 0.0052, 0.0155];
-    const bandColors = [0x22c55e, 0xef4444, 0xd946ef, 0x3b82f6]; // Tinte AR sutil G, R, RE, NIR
+    const lensXs = [-0.0152, -0.0051, 0.0051, 0.0152];
+    const bandTints = [0x22c55e, 0xef4444, 0xd946ef, 0x3b82f6];
     for (let i = 0; i < 4; i++) {
         const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.0038, 0.0007, 8, 16),
-            new THREE.MeshStandardMaterial({ color: bandColors[i], roughness: 0.25, metalness: 0.75 })
+            new THREE.TorusGeometry(0.0036, 0.00055, 8, 16),
+            new THREE.MeshStandardMaterial({ color: bandTints[i], roughness: 0.24, metalness: 0.78 })
         );
-        ring.position.set(lensXs[i], 0.0105, 0.0178);
+        ring.position.set(lensXs[i], 0.0102, 0.0176);
         gimbalGroup.add(ring);
 
-        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.0033, 0.0033, 0.0025, 14), matLensGlass);
+        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0025, 14), matLensGlass);
         glass.rotation.x = Math.PI / 2;
-        glass.position.set(lensXs[i], 0.0105, 0.0172);
+        glass.position.set(lensXs[i], 0.0102, 0.0170);
         gimbalGroup.add(glass);
     }
 
-    // Cámara inferior cuadrada RGB 20 MP (4/3 CMOS) con bisel y barril circular
-    const rgbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.021, 0.004), matMatteBlack);
-    rgbFrame.position.set(0, -0.0085, 0.0155);
+    // Cámara inferior 20 MP RGB (4/3 CMOS) con marco cuadrado biselado
+    const rgbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.020, 0.0038), matMatteBlack);
+    rgbFrame.position.set(0, -0.0082, 0.0155);
     gimbalGroup.add(rgbFrame);
 
-    const rgbRing = new THREE.Mesh(new THREE.TorusGeometry(0.0072, 0.0010, 10, 20), matFilterRing);
-    rgbRing.position.set(0, -0.0085, 0.0180);
+    const rgbRing = new THREE.Mesh(new THREE.TorusGeometry(0.0070, 0.00085, 10, 22), matFilterRing);
+    rgbRing.position.set(0, -0.0082, 0.0178);
     gimbalGroup.add(rgbRing);
 
-    const rgbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 18), matLensGlass);
+    const rgbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.003, 20), matLensGlass);
     rgbLens.rotation.x = Math.PI / 2;
-    rgbLens.position.set(0, -0.0085, 0.0174);
+    rgbLens.position.set(0, -0.0082, 0.0172);
     gimbalGroup.add(rgbLens);
 
     // -------------------------------------------------------------------------
-    // 4. 4 BRAZOS DELGADOS ESCULPIDOS + PATAS INTEGRADAS + MOTORES + HÉLICES 9.4"
-    //    Diagonal exacta: 380.1 mm | Envergadura sin hélices: 283.0 mm (X) × 347.5 mm (Z)
+    // 4. 4 BRAZOS AERODINÁMICOS TRAPEZOIDALES + PATAS ESCULPIDAS + HÉLICES SCIMITAR 9.4"
+    //    Diagonal exacta: 380.1 mm | Envergadura sin hélices: 283.0 × 347.5 mm
     // -------------------------------------------------------------------------
     const rotors = [];
     const rotorOrigins = [];
@@ -29859,49 +30006,47 @@ function createRealisticMavic3M() {
     const armHalos = [];
     const enterpriseDecalMat = makeEnterpriseDecalMat();
 
-    // Geometría de pala aerodinámica curvada/afilada (9.4" -> radio 0.1194 m)
-    function createSweptBladeMesh(matBlack, matOrange, dir) {
-        const bladeGrp = new THREE.Group();
-        // Cuerpo negro de la pala (de r=0.010 a r=0.098)
-        const sBlack = new THREE.Shape();
-        sBlack.moveTo(0.010, -0.0045);
-        sBlack.quadraticCurveTo(0.048, -0.0125, 0.098, -0.0082);
-        sBlack.lineTo(0.098,  0.0078);
-        sBlack.quadraticCurveTo(0.048,  0.0100, 0.010,  0.0045);
-        sBlack.closePath();
-        const gBlack = new THREE.ExtrudeGeometry(sBlack, { depth: 0.0016, bevelEnabled: false });
-        gBlack.rotateX(Math.PI / 2);
-        gBlack.translate(0, 0.0008, 0);
-        const mBlack = new THREE.Mesh(gBlack, matBlack);
-        mBlack.rotation.x = dir * 0.11; // Paso aerodinámico sutil
-        bladeGrp.add(mBlack);
+    // Pala low-noise scimitar oficial del Mavic 3 (radio 0.1194 m, 9.4" diámetro)
+    function createScimitarBladeMesh(matBody, matTip, dir) {
+        const grp = new THREE.Group();
+        const sMain = new THREE.Shape();
+        sMain.moveTo(0.009, -0.0032);
+        sMain.lineTo(0.026, -0.0048);
+        sMain.quadraticCurveTo(0.056, -0.0128, 0.100, -0.0072);
+        sMain.lineTo(0.100,  0.0068);
+        sMain.quadraticCurveTo(0.056,  0.0092, 0.024,  0.0046);
+        sMain.lineTo(0.009,  0.0032);
+        sMain.closePath();
+        const gMain = new THREE.ExtrudeGeometry(sMain, { depth: 0.0014, bevelEnabled: false });
+        gMain.rotateX(Math.PI / 2);
+        gMain.translate(0, 0.0007, 0);
+        const mMain = new THREE.Mesh(gMain, matBody);
+        mMain.rotation.x = dir * 0.12;
+        grp.add(mMain);
 
-        // Punta naranja seguridad DJI (de r=0.098 a r=0.1194)
+        // Punta naranja en ángulo agudo (Fotos 1, 4 y 10)
         const sTip = new THREE.Shape();
-        sTip.moveTo(0.098, -0.0082);
-        sTip.lineTo(0.117, -0.0055);
-        sTip.quadraticCurveTo(0.1205, 0.0, 0.115, 0.0055);
-        sTip.lineTo(0.098,  0.0078);
+        sTip.moveTo(0.100, -0.0072);
+        sTip.lineTo(0.1175, -0.0045);
+        sTip.quadraticCurveTo(0.1205, 0.0005, 0.114, 0.0048);
+        sTip.lineTo(0.100,  0.0068);
         sTip.closePath();
-        const gTip = new THREE.ExtrudeGeometry(sTip, { depth: 0.0016, bevelEnabled: false });
+        const gTip = new THREE.ExtrudeGeometry(sTip, { depth: 0.0014, bevelEnabled: false });
         gTip.rotateX(Math.PI / 2);
-        gTip.translate(0, 0.0008, 0);
-        const mTip = new THREE.Mesh(gTip, matOrange);
-        mTip.rotation.x = dir * 0.11;
-        bladeGrp.add(mTip);
-
-        return bladeGrp;
+        gTip.translate(0, 0.0007, 0);
+        const mTip = new THREE.Mesh(gTip, matTip);
+        mTip.rotation.x = dir * 0.12;
+        grp.add(mTip);
+        return grp;
     }
 
     const motorSpecs = [
-        // Delantero Izquierdo (R1, CW)
-        { name: 'R1_FL', root: [-0.036, 0.072,  0.046], tip: [-0.1415, 0.076,  0.114], dir: -1, isFront: true,  sx: -1, sz:  1 },
-        // Delantero Derecho (R2, CCW)
-        { name: 'R2_FR', root: [ 0.036, 0.072,  0.046], tip: [ 0.1415, 0.076,  0.114], dir:  1, isFront: true,  sx:  1, sz:  1 },
-        // Trasero Derecho (R3, CW)
-        { name: 'R3_RR', root: [ 0.030, 0.056, -0.056], tip: [ 0.1325, 0.046, -0.156], dir: -1, isFront: false, sx:  1, sz: -1 },
-        // Trasero Izquierdo (R4, CCW)
-        { name: 'R4_RL', root: [-0.030, 0.056, -0.056], tip: [-0.1325, 0.046, -0.156], dir:  1, isFront: false, sx: -1, sz: -1 }
+        // Delanteros: salen altos desde los hombros frontales, bajan suavemente hacia afuera (Fotos 2 y 10)
+        { name: 'R1_FL', root: [-0.038, 0.077,  0.044], tip: [-0.1415, 0.066,  0.112], dir: -1, isFront: true,  sx: -1, sz:  1 },
+        { name: 'R2_FR', root: [ 0.038, 0.077,  0.044], tip: [ 0.1415, 0.066,  0.112], dir:  1, isFront: true,  sx:  1, sz:  1 },
+        // Traseros: salen desde la cadera trasera baja hacia atrás en V limpia (Fotos 1, 3, 6 y 10)
+        { name: 'R3_RR', root: [ 0.026, 0.056, -0.066], tip: [ 0.1325, 0.044, -0.156], dir: -1, isFront: false, sx:  1, sz: -1 },
+        { name: 'R4_RL', root: [-0.026, 0.056, -0.066], tip: [-0.1325, 0.044, -0.156], dir:  1, isFront: false, sx: -1, sz: -1 }
     ];
 
     motorSpecs.forEach((m, idx) => {
@@ -29915,91 +30060,101 @@ function createRealisticMavic3M() {
         const dz = m.tip[2] - m.root[2];
         const armLen = Math.hypot(dx, dy, dz);
 
-        // Brazo delgado y estilizado (sección cilíndrica/ovalada cónica grafito)
         const armContainer = new THREE.Group();
         const dirVec = new THREE.Vector3(dx, dy, dz).normalize();
         armContainer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dirVec);
 
-        const armTubeGeo = new THREE.CylinderGeometry(0.0052, 0.0076, armLen, 12);
+        // Brazo aerodinámico facetado/trapezoidal con conicidad hacia el motor (Fotos 1, 2, 4, 7 y 10)
+        const armTubeGeo = new THREE.CylinderGeometry(0.0048, 0.0074, armLen, 6);
         armTubeGeo.rotateX(Math.PI / 2);
-        armTubeGeo.scale(0.85, 1.25, 1.0); // Perfil aerodinámico delgado
-        const armTube = new THREE.Mesh(armTubeGeo, matBodyMid);
+        armTubeGeo.scale(0.82, 1.32, 1.0);
+        const armTube = new THREE.Mesh(armTubeGeo, matShellMid);
         armTube.position.z = armLen * 0.5;
         armTube.castShadow = true;
         armContainer.add(armTube);
 
-        // Etiqueta "MAVIC 3 ENTERPRISE" en cara exterior de ambos brazos frontales (Fotos 2 y 3)
-        if (m.isFront) {
-            const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.0135), enterpriseDecalMat);
-            decal.position.set(m.sx * 0.0082, 0.001, armLen * 0.44);
-            decal.rotation.y = m.sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        // Articulación/bisagra esculpida en la raíz del brazo
+        const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.016, 12), matShellDark);
+        hinge.position.z = 0.004;
+        armContainer.add(hinge);
+
+        // Etiqueta "MAVIC 3 ENTERPRISE" en la cara frontal del brazo delantero izquierdo (Fotos 2, 3, 4 y 10)
+        if (m.isFront && m.sx < 0) {
+            const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.0115), enterpriseDecalMat);
+            decal.position.set(0.0056, 0.0005, armLen * 0.42);
+            decal.rotation.y = Math.PI / 2;
             armContainer.add(decal);
         }
         pivot.add(armContainer);
 
-        // Pod de motor en el extremo del brazo
+        // Pod de motor esculpido en el extremo del brazo
         const podGrp = new THREE.Group();
         podGrp.position.set(m.tip[0], m.tip[1], m.tip[2]);
         droneGroup.add(podGrp);
 
-        const podCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0092, 0.014, 18), matBodyMid);
-        podCollar.position.y = -0.002;
+        const podCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0102, 0.0092, 0.015, 20), matShellMid);
+        podCollar.position.y = -0.001;
         podGrp.add(podCollar);
 
-        // Motor brushless negro mate + anillo metálico sutil
-        const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.0122, 0.0122, 0.013, 20), matMatteBlack);
-        motorBell.position.y = 0.010;
+        // Motor brushless negro mate + anillo mecanizado plateado (Foto 1 y 5)
+        const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.0124, 0.0124, 0.014, 24), matMatteBlack);
+        motorBell.position.y = 0.0115;
         motorBell.castShadow = true;
         podGrp.add(motorBell);
 
-        const motorRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.002, 20), matChrome);
-        motorRing.position.y = 0.0045;
+        const motorRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0126, 0.0126, 0.0022, 24), matChrome);
+        motorRing.position.y = 0.0052;
         podGrp.add(motorRing);
 
-        // Tren de aterrizaje integrado con patas delanteras largas inclinadas hacia y = 0.000 m (Fotos 2, 3, 4)
+        // Patas integradas aerodinámicas llegando exactamente a y = 0.0000 m (Fotos 1, 2, 5, 7 y 9)
         if (m.isFront) {
-            // Pata delantera estilizada inclinada suavemente hacia abajo y afuera
-            const legHeight = m.tip[1] - 0.004; // 0.072 m exactos hasta el suelo
-            const legGeo = new THREE.CylinderGeometry(0.0056, 0.0036, legHeight, 12);
-            legGeo.scale(0.85, 1.0, 1.35);
-            const frontLeg = new THREE.Mesh(legGeo, matBodyDark);
-            frontLeg.position.set(m.sx * 0.006, -legHeight * 0.5 - 0.003, 0.004);
-            frontLeg.rotation.z = m.sx * 0.18;
-            frontLeg.rotation.x = 0.14;
+            // Pivote fusionado en la base del pod del motor (sin escalón/hueco)
+            const legPivot = new THREE.Group();
+            legPivot.position.set(0, -0.005, 0);
+            legPivot.rotation.set(0.14, 0, m.sx * 0.21);
+            podGrp.add(legPivot);
+
+            const cosTilt = Math.cos(0.14) * Math.cos(0.21);
+            const legH = (m.tip[1] - 0.0068) / cosTilt; // Apoyo exacto en y = 0.0000 m
+            const legGeo = new THREE.CylinderGeometry(0.0068, 0.0032, legH, 8);
+            legGeo.scale(0.82, 1.0, 1.42); // Perfil aplanado tipo cuchilla del Mavic 3
+            const frontLeg = new THREE.Mesh(legGeo, matShellDark);
+            frontLeg.position.set(0, -legH * 0.5, 0);
             frontLeg.castShadow = true;
-            podGrp.add(frontLeg);
+            legPivot.add(frontLeg);
 
-            // Tapón de goma en contacto exacto con y = 0.000 m
-            const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0042, 0.004, 10), matMatteBlack);
-            footPad.position.set(m.sx * 0.0125, -m.tip[1] + 0.002, 0.009);
-            podGrp.add(footPad);
+            const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0038, 0.0035, 10), matMatteBlack);
+            footPad.position.set(0, -legH - 0.0008, 0);
+            legPivot.add(footPad);
 
-            // LED rojo frontal integrado en la pata delantera (Foto 4)
-            const ledFront = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.009, 0.004), matNavLedRed);
-            ledFront.position.set(m.sx * 0.004, -0.018, 0.0105);
-            podGrp.add(ledFront);
+            // Tira LED roja vertical empotrada en el borde frontal de la pata (hereda la inclinación exacta)
+            const ledFront = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.0095, 0.0022), matNavLedRed);
+            ledFront.position.set(0, -legH * 0.34, 0.0072);
+            legPivot.add(ledFront);
         } else {
-            // Tope de apoyo trasero compacto bajo motor trasero hacia y = 0.000 m (Fotos 2 y 3)
-            const rearLegH = m.tip[1] - 0.004; // 0.042 m exactos hasta y = 0.000
-            const rearStub = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0040, rearLegH, 12), matBodyDark);
-            rearStub.position.set(0, -rearLegH * 0.5 - 0.003, 0);
+            // Tacón trasero compacto y estilizado bajo motor trasero hasta y = 0.0000 m (Fotos 1, 3, 6 y 8)
+            const rearLegH = m.tip[1] - 0.003; // 0.041 m exactos
+            const rearGeo = new THREE.CylinderGeometry(0.0072, 0.0044, rearLegH, 10);
+            rearGeo.scale(0.85, 1.0, 1.25);
+            const rearStub = new THREE.Mesh(rearGeo, matShellDark);
+            rearStub.position.set(0, -rearLegH * 0.5 - 0.002, 0);
             rearStub.castShadow = true;
             podGrp.add(rearStub);
 
-            const rearPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0040, 0.0045, 0.004, 10), matMatteBlack);
-            rearPad.position.set(0, -m.tip[1] + 0.002, 0);
+            const rearPad = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0046, 0.0035, 10), matMatteBlack);
+            rearPad.position.set(0, -m.tip[1] + 0.00175, 0);
             podGrp.add(rearPad);
 
-            // LED verde trasero de navegación
-            const ledRear = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.006, 0.004), matNavLedGreen);
-            ledRear.position.set(0, -0.010, -0.0095);
+            // Tira LED verde/blanca vertical trasera en el pod trasero (Fotos 3 y 6)
+            const ledRear = new THREE.Mesh(new THREE.BoxGeometry(0.0042, 0.0085, 0.0032), matNavLedGreen);
+            ledRear.position.set(0, -0.015, -0.0088);
             podGrp.add(ledRear);
         }
 
-        // Conjunto de hélice 9.4" (238.8 mm) con 2 palas aerodinámicas negras + puntas naranjas
+        // Conjunto de hélice 9.4" scimitar con hub de doble tornillo plateado (Fotos 4 y 10)
         const propGroup = new THREE.Group();
-        propGroup.position.set(0, 0.0185, 0);
-        propGroup.rotation.y = (idx % 2 === 0) ? 0.55 : -0.55; // Ángulo natural desplegado (Foto 1)
+        propGroup.position.set(0, 0.020, 0);
+        propGroup.rotation.y = (idx % 2 === 0) ? 0.58 : -0.58;
         propGroup.userData = {
             spinDir: m.dir,
             sx: m.sx,
@@ -30009,21 +30164,24 @@ function createRealisticMavic3M() {
         };
         podGrp.add(propGroup);
 
-        const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.0055, 16), matMatteBlack);
+        const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0086, 0.0096, 0.0052, 18), matMatteBlack);
         propGroup.add(hubCap);
 
-        const hubScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0062, 12), matChrome);
-        propGroup.add(hubScrew);
+        for (const ox of [-0.0038, 0.0038]) {
+            const screwDot = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.0058, 10), matChrome);
+            screwDot.position.x = ox;
+            propGroup.add(screwDot);
+        }
 
-        const bladeA = createSweptBladeMesh(matMatteBlack, matPropOrange, m.dir);
+        const bladeA = createScimitarBladeMesh(matPropBlade, matPropOrange, m.dir);
         propGroup.add(bladeA);
-        const bladeB = createSweptBladeMesh(matMatteBlack, matPropOrange, m.dir);
+        const bladeB = createScimitarBladeMesh(matPropBlade, matPropOrange, m.dir);
         bladeB.rotation.y = Math.PI;
         propGroup.add(bladeB);
 
         // Disco de blur de hélice en vuelo (oculto en tierra)
         const blurMat = new THREE.MeshBasicMaterial({
-            color: 0x1e242c,
+            color: 0x1a2028,
             transparent: true,
             opacity: 0.0,
             side: THREE.DoubleSide,
@@ -30065,20 +30223,18 @@ function createRealisticMavic3M() {
 
     const nozzleOrigins = [];
     const camOrigin = new THREE.Object3D();
-    camOrigin.position.set(0, 0.044, 0.108);
+    camOrigin.position.set(0, 0.044, 0.104);
     droneGroup.add(camOrigin);
     nozzleOrigins.push(camOrigin);
 
     // -------------------------------------------------------------------------
     // 5. PIRÁMIDE ÓPTICA 3D DE ESCANEO MULTIESPECTRAL 4 BANDAS (HFOV 61.2°, 4:3)
-    //    Vértice en cámara (0,0,0), base exacta en (±0.5, -1.0, ±0.5) escalable por (wOpt, altAGL, lOpt)
     // -------------------------------------------------------------------------
     const scanBeamGroup = new THREE.Group();
     scanBeamGroup.name = 'M3M_Multispectral_ScanBeam';
-    scanBeamGroup.position.set(0, 0.044, 0.108);
+    scanBeamGroup.position.set(0, 0.044, 0.104);
     scanBeamGroup.visible = false;
 
-    // 4 caras triangulares exactas de la pirámide de barrido óptico
     const pyrVerts = new Float32Array([
         0, 0, 0,  -0.5, -1.0, -0.5,   0.5, -1.0, -0.5,
         0, 0, 0,   0.5, -1.0, -0.5,   0.5, -1.0,  0.5,
@@ -30100,14 +30256,11 @@ function createRealisticMavic3M() {
     scanConeMesh.renderOrder = 10;
     scanBeamGroup.add(scanConeMesh);
 
-    // 4 rayos diagonales de esquina + marco luminoso de huella sobre el cultivo
     const framePts = new Float32Array([
-        // Rayos desde la óptica a las 4 esquinas de la huella
         0, 0, 0,  -0.5, -1.0, -0.5,
         0, 0, 0,   0.5, -1.0, -0.5,
         0, 0, 0,   0.5, -1.0,  0.5,
         0, 0, 0,  -0.5, -1.0,  0.5,
-        // Perímetro rectangular de la huella 4:3 sobre el terreno
         -0.5, -1.0, -0.5,   0.5, -1.0, -0.5,
          0.5, -1.0, -0.5,   0.5, -1.0,  0.5,
          0.5, -1.0,  0.5,  -0.5, -1.0,  0.5,
