@@ -21079,6 +21079,206 @@ function createDjiVolumetricBeamMaterial(opacity = 0.20, tintHex = 0xfff8e8) {
     });
 }
 
+const _agrasNavGlowCache = {};
+function getAgrasNavGlowTexture(isFront) {
+    const key = isFront ? 'red' : 'green';
+    if (_agrasNavGlowCache[key]) return _agrasNavGlowCache[key];
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    if (isFront) {
+        g.addColorStop(0.00, 'rgba(255, 250, 248, 1.00)');
+        g.addColorStop(0.14, 'rgba(255, 110, 120, 0.94)');
+        g.addColorStop(0.34, 'rgba(255, 28, 46, 0.58)');
+        g.addColorStop(0.64, 'rgba(235, 12, 32, 0.18)');
+        g.addColorStop(1.00, 'rgba(210, 0, 20, 0.00)');
+    } else {
+        g.addColorStop(0.00, 'rgba(246, 255, 250, 1.00)');
+        g.addColorStop(0.14, 'rgba(115, 255, 165, 0.94)');
+        g.addColorStop(0.34, 'rgba(18, 255, 92, 0.58)');
+        g.addColorStop(0.64, 'rgba(8, 225, 76, 0.18)');
+        g.addColorStop(1.00, 'rgba(0, 190, 55, 0.00)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    _agrasNavGlowCache[key] = tex;
+    return tex;
+}
+
+/**
+ * Luz de navegación oficial en la parte superior exterior del ESC (T70P, T55, T25P - Fotos 4 y 5):
+ * - Apunta hacia arriba (+Y) con perfil elevado translúcido visible también de forma horizontal
+ * - Rojo en brazos delanteros, Verde en brazos traseros
+ * - Resplandor nocturno multicapa claramente visible desde vista cenital y horizontal
+ */
+function attachAgrasEscTopNavLed(parentGroup, opts) {
+    const isFront = !!opts.isFront;
+    const width = opts.width || 0.064;
+    const depth = opts.depth || 0.024;
+    const posY = opts.y !== undefined ? opts.y : 0.044;
+    const posZ = opts.z !== undefined ? opts.z : 0.066;
+    const armNavMat = opts.armNavMat;
+    const matBezel = opts.matBezel;
+    const armHalos = opts.armHalos;
+    const armLights = opts.armLights;
+    const glowScale = opts.glowScale || 1.0;
+
+    const grp = new THREE.Group();
+    grp.name = 'Agras_ESC_Top_NavLED';
+    grp.position.set(0, posY, posZ);
+    parentGroup.add(grp);
+
+    // Base oscura biselada montada sobre el extremo exterior del ESC
+    const bezel = new THREE.Mesh(createRoundedBox(width + 0.006, 0.009, depth + 0.006, 0.003, 2), matBezel);
+    bezel.position.set(0, 0.002, 0);
+    grp.add(bezel);
+
+    // Difusor LED translúcido elevado apuntando hacia arriba (+Y) y visible en ángulo horizontal
+    const ledBar = new THREE.Mesh(createRoundedBox(width, 0.013, depth, 0.004, 2), armNavMat);
+    ledBar.position.set(0, 0.009, 0);
+    grp.add(ledBar);
+
+    // Núcleo incandescente nocturno (toneMapped: false) visible solo con luces encendidas
+    const hotCoreMat = new THREE.MeshBasicMaterial({
+        color: isFront ? 0xffc6cc : 0xc6ffda,
+        toneMapped: false
+    });
+    const hotCore = new THREE.Mesh(createRoundedBox(width * 0.78, 0.007, depth * 0.72, 0.0025, 2), hotCoreMat);
+    hotCore.position.set(0, 0.0155, 0);
+    hotCore.visible = false;
+    grp.add(hotCore);
+    if (armHalos) armHalos.push(hotCore);
+
+    // Resplandor nocturno multicapa (núcleo intenso + halo vivo + aureola atmosférica amplia)
+    const glowTex = getAgrasNavGlowTexture(isFront);
+    const colorTint = isFront ? 0xff2238 : 0x16ff66;
+
+    const innerFlare = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffffff, transparent: true, opacity: 0.94,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    innerFlare.position.set(0, 0.022, 0);
+    innerFlare.scale.set(0.20 * glowScale, 0.16 * glowScale, 1);
+    innerFlare.visible = false;
+    grp.add(innerFlare);
+    if (armHalos) armHalos.push(innerFlare);
+
+    const midGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: colorTint, transparent: true, opacity: 0.68,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    midGlow.position.set(0, 0.026, 0);
+    midGlow.scale.set(0.48 * glowScale, 0.38 * glowScale, 1);
+    midGlow.visible = false;
+    grp.add(midGlow);
+    if (armHalos) armHalos.push(midGlow);
+
+    const outerGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: colorTint, transparent: true, opacity: 0.34,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    outerGlow.position.set(0, 0.030, 0);
+    outerGlow.scale.set(0.95 * glowScale, 0.78 * glowScale, 1);
+    outerGlow.visible = false;
+    grp.add(outerGlow);
+    if (armHalos) armHalos.push(outerGlow);
+
+    // PointLight local justo encima de la luz del ESC para bañar brazo, hélices, tanque y suelo
+    const pt = new THREE.PointLight(isFront ? 0xff1a30 : 0x00ff55, 0, 7.2, 1.55);
+    pt.position.set(0, 0.075, 0);
+    pt.visible = false;
+    grp.add(pt);
+    if (armLights) armLights.push(pt);
+
+    return grp;
+}
+
+/**
+ * Barra LED vertical oficial del DJI Agras T100 en la caja ESC plateada junto al motor coaxial (Fotos 1, 2 y 3):
+ * - Barra vertical luminosa en el borde interno/lateral del módulo ESC (Rojo delanteros, Verde traseros)
+ * - Resplandor nocturno vertical intenso visible de frente, atrás y costados
+ */
+function attachT100VerticalEscNavLed(innerEscBox, opts) {
+    const isFront = !!opts.isFront;
+    const armNavMat = opts.armNavMat;
+    const matBezel = opts.matBezel;
+    const armHalos = opts.armHalos;
+    const armLights = opts.armLights;
+
+    const grp = new THREE.Group();
+    grp.name = 'T100_Vertical_ESC_NavLED';
+    // Borde interior (-Z hacia el brazo) envolviendo ambos costados (±X) de innerEscBox (0.075 x 0.105 x 0.095)
+    grp.position.set(0, 0.0, -0.049);
+    innerEscBox.add(grp);
+
+    // Marco vertical negro de sujeción sobre el canto del ESC plateado
+    const frame = new THREE.Mesh(createRoundedBox(0.080, 0.106, 0.018, 0.004, 2), matBezel);
+    grp.add(frame);
+
+    // Barra LED vertical translúcida que sobresale por ambos costados (±X) y cara interior (-Z) como en Foto 2
+    const vBar = new THREE.Mesh(createRoundedBox(0.086, 0.098, 0.016, 0.004, 2), armNavMat);
+    vBar.position.set(0, 0, -0.004);
+    grp.add(vBar);
+
+    // Núcleo incandescente vertical nocturno (visible de frente, atrás y lados como en Fotos 1 y 3)
+    const hotCoreMat = new THREE.MeshBasicMaterial({
+        color: isFront ? 0xffccd2 : 0xccffdd,
+        toneMapped: false
+    });
+    const vCore = new THREE.Mesh(createRoundedBox(0.090, 0.088, 0.011, 0.003, 2), hotCoreMat);
+    vCore.position.set(0, 0, -0.005);
+    vCore.visible = false;
+    grp.add(vCore);
+    if (armHalos) armHalos.push(vCore);
+
+    // Resplandor nocturno multicapa vertical (Fotos 1 y 3)
+    const glowTex = getAgrasNavGlowTexture(isFront);
+    const colorTint = isFront ? 0xff2036 : 0x12ff62;
+
+    const innerFlare = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffffff, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    innerFlare.position.set(0, 0, -0.012);
+    innerFlare.scale.set(0.22, 0.30, 1);
+    innerFlare.visible = false;
+    grp.add(innerFlare);
+    if (armHalos) armHalos.push(innerFlare);
+
+    const midGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: colorTint, transparent: true, opacity: 0.72,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    midGlow.position.set(0, 0, -0.014);
+    midGlow.scale.set(0.55, 0.62, 1);
+    midGlow.visible = false;
+    grp.add(midGlow);
+    if (armHalos) armHalos.push(midGlow);
+
+    const outerGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: colorTint, transparent: true, opacity: 0.38,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    outerGlow.position.set(0, 0, -0.016);
+    outerGlow.scale.set(1.12, 1.05, 1);
+    outerGlow.visible = false;
+    grp.add(outerGlow);
+    if (armHalos) armHalos.push(outerGlow);
+
+    // PointLight potente en la barra ESC vertical para iluminar tanque, brazo y rastrojo/suelo (Fotos 1 y 3)
+    const pt = new THREE.PointLight(isFront ? 0xff1830 : 0x00ff55, 0, 8.2, 1.50);
+    pt.position.set(0, 0, -0.045);
+    pt.visible = false;
+    grp.add(pt);
+    if (armLights) armLights.push(pt);
+
+    return grp;
+}
+
 function createDjiNightLedModule(opts = {}) {
     const scale = opts.scale !== undefined ? opts.scale : 1.0;
     const mountStyle = opts.mountStyle || 'crossbar'; // 'crossbar' | 'strut_left' | 'strut_right' | 'none'
@@ -21319,31 +21519,31 @@ function createDjiNightLedModule(opts = {}) {
 
     // Cono volumétrico Fresnel sutil al comienzo del haz frontal (10 LEDs)
     // CylinderGeometry(topRadius @ vUv.y=1 en lente, bottomRadius @ vUv.y=0 lejos, length)
-    const fwdLen = 1.95;
-    const fwdConeGeo = new THREE.CylinderGeometry(0.044, 0.44, fwdLen, 24, 1, true);
+    const fwdLen = 2.25;
+    const fwdConeGeo = new THREE.CylinderGeometry(0.052, 0.78, fwdLen, 28, 1, true);
     fwdConeGeo.translate(0, -fwdLen * 0.5, 0);
     fwdConeGeo.rotateX(-Math.PI / 2); // Ahora vUv.y=1 está en z=0 y se proyecta hacia +Z
-    const fwdVolOuter = new THREE.Mesh(fwdConeGeo, createDjiVolumetricBeamMaterial(0.19, 0xfff8e6));
+    const fwdVolOuter = new THREE.Mesh(fwdConeGeo, createDjiVolumetricBeamMaterial(0.17, 0xfff8e6));
     fwdVolOuter.position.set(0, 0.0, 0.029);
     fwdVolOuter.renderOrder = 12;
     litGroup.add(fwdVolOuter);
 
-    // Núcleo corto más luminoso justo en la salida inmediata de la lente (primeros 0.65 m)
-    const coreLen = 0.68;
-    const coreConeGeo = new THREE.CylinderGeometry(0.036, 0.16, coreLen, 20, 1, true);
+    // Núcleo corto más luminoso justo en la salida inmediata de la lente
+    const coreLen = 0.80;
+    const coreConeGeo = new THREE.CylinderGeometry(0.042, 0.30, coreLen, 24, 1, true);
     coreConeGeo.translate(0, -coreLen * 0.5, 0);
     coreConeGeo.rotateX(-Math.PI / 2);
-    const fwdVolCore = new THREE.Mesh(coreConeGeo, createDjiVolumetricBeamMaterial(0.24, 0xfffcf2));
+    const fwdVolCore = new THREE.Mesh(coreConeGeo, createDjiVolumetricBeamMaterial(0.20, 0xfffcf2));
     fwdVolCore.position.set(0, 0.0, 0.029);
     fwdVolCore.renderOrder = 13;
     litGroup.add(fwdVolCore);
 
-    // Cono volumétrico Fresnel ligero al comienzo del haz inferior (sub-módulo de 2 LEDs)
-    const downLen = 1.15;
-    const downConeGeo = new THREE.CylinderGeometry(0.018, 0.25, downLen, 20, 1, true);
+    // Cono volumétrico Fresnel amplio y ligero al comienzo del haz inferior (sub-módulo de 2 LEDs)
+    const downLen = 1.28;
+    const downConeGeo = new THREE.CylinderGeometry(0.024, 0.46, downLen, 24, 1, true);
     downConeGeo.translate(0, -downLen * 0.5, 0);
     downConeGeo.rotateX(-Math.PI / 2);
-    const downVolMesh = new THREE.Mesh(downConeGeo, createDjiVolumetricBeamMaterial(0.15, 0xfffaf0));
+    const downVolMesh = new THREE.Mesh(downConeGeo, createDjiVolumetricBeamMaterial(0.13, 0xfffaf0));
     downVolMesh.position.set(0, 0, 0.019);
     downVolMesh.rotation.x = 0.55; // Apuntando más pronunciado hacia abajo/adelante
     downVolMesh.renderOrder = 12;
@@ -22814,167 +23014,45 @@ function createRealisticAgrasT70P() {
 
 
 
-        // Luces de navegación en los brazos: Delanteros (sz > 0) ROJAS, Traseros (sz < 0) VERDES
-
+        // Luces de navegación oficiales T70P sobre el extremo exterior del ESC (Rojo delanteros, Verde traseros - Fotos 4 y 5)
         const isFront = spec.sz > 0;
-
         const armNavMat = isFront ? matNavLedRed : matNavLedGreen;
-
-        const armHaloMat = isFront ? matNavHaloRed : matNavHaloGreen;
-
-        const armColorHex = isFront ? 0xff0020 : 0x00ff33;
-
-
-
-        // Barra LED ESC superior con halo luminoso reforzado
-
-        const escNavLed = new THREE.Mesh(createRoundedBox(0.068, 0.018, 0.028, 0.005, 2), armNavMat);
-
-        escNavLed.position.set(0, 0.034, -0.065);
-
-        escGroup.add(escNavLed);
-
-
-
-        const escNavHalo = new THREE.Mesh(createRoundedBox(0.082, 0.026, 0.038, 0.007, 2), armHaloMat);
-
-        escNavHalo.position.set(0, 0.034, -0.065);
-
-        escNavHalo.visible = false;
-
-        armHalos.push(escNavHalo);
-
-        escGroup.add(escNavHalo);
-
-
-
-        [-0.016, 0.016].forEach(wx => {
-
-            const wireCurve = new THREE.CatmullRomCurve3([
-
-                new THREE.Vector3(wx, 0.014, 0.070),
-
-                new THREE.Vector3(wx * 1.3, 0.020, 0.120),
-
-                new THREE.Vector3(wx * 1.1, 0.004, 0.180)
-
-            ]);
-
-            const wireGeo = new THREE.TubeGeometry(wireCurve, 12, 0.004, 8, false);
-
-            const wireMesh = new THREE.Mesh(wireGeo, matDarkFrame);
-
-            escGroup.add(wireMesh);
-
+        attachAgrasEscTopNavLed(escGroup, {
+            isFront,
+            width: 0.062,
+            depth: 0.024,
+            y: 0.044,
+            z: 0.068,
+            armNavMat,
+            matBezel: matDarkFrame,
+            armHalos,
+            armLights,
+            glowScale: 1.05
         });
 
-
+        [-0.016, 0.016].forEach(wx => {
+            const wireCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(wx, 0.014, 0.070),
+                new THREE.Vector3(wx * 1.3, 0.020, 0.120),
+                new THREE.Vector3(wx * 1.1, 0.004, 0.180)
+            ]);
+            const wireGeo = new THREE.TubeGeometry(wireCurve, 12, 0.004, 8, false);
+            const wireMesh = new THREE.Mesh(wireGeo, matDarkFrame);
+            escGroup.add(wireMesh);
+        });
 
         armPivotGroup.add(escGroup);
 
-
-
         const motorMountGroup = new THREE.Group();
-
         motorMountGroup.position.copy(localMotorVec);
 
-
-
-        // Potente PointLight local en cada brazo para bañar motor, hélices y entorno nocturno
-
-        const armPointLight = new THREE.PointLight(armColorHex, 0, 8.5, 1.25);
-
-        armPointLight.position.set(0, 0.05, 0);
-
-        armPointLight.visible = false;
-
-        motorMountGroup.add(armPointLight);
-
-        armLights.push(armPointLight);
-
-
-
-        // Anillo y baliza luminosa envolvente de alta visibilidad 360° en la base del motor
-
-        const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.034, 28), armNavMat);
-
-        navBeaconCyl.position.set(0, -0.015, 0);
-
-        motorMountGroup.add(navBeaconCyl);
-
-
-
-        const navHaloCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.100, 0.100, 0.044, 28), armHaloMat);
-
-        navHaloCyl.position.set(0, -0.015, 0);
-
-        navHaloCyl.visible = false;
-
-        armHalos.push(navHaloCyl);
-
-        motorMountGroup.add(navHaloCyl);
-
-
-
         const motorLowerMount = new THREE.Mesh(createRoundedBox(0.095, 0.075, 0.095, 0.022, 4), matDarkFrame);
-
         motorLowerMount.position.set(0, -0.015, 0);
-
         motorMountGroup.add(motorLowerMount);
 
-
-
         const lowerPodCap = new THREE.Mesh(createRoundedBox(0.064, 0.048, 0.105, 0.014, 4), matDarkFrame);
-
         lowerPodCap.position.set(0, -0.058, 0);
-
         motorMountGroup.add(lowerPodCap);
-
-
-
-        // Barra LED de alta visibilidad inferior en el brazo (Rojo en delanteros, Verde en traseros)
-
-        const underMotorLed = new THREE.Mesh(createRoundedBox(0.072, 0.014, 0.032, 0.004, 2), armNavMat);
-
-        underMotorLed.position.set(0, -0.076, 0);
-
-        motorMountGroup.add(underMotorLed);
-
-
-
-        // Cápsula LED de navegación lateral/exterior de alta visibilidad (Rojo frontal, Verde trasero)
-
-        const outerNavPod = new THREE.Mesh(createRoundedBox(0.044, 0.032, 0.054, 0.006, 3), matDarkFrame);
-
-        outerNavPod.position.set(spec.sx * 0.062, 0.012, spec.sz * 0.052);
-
-        outerNavPod.lookAt(new THREE.Vector3(spec.sx * 2, 0.012, spec.sz * 2));
-
-        motorMountGroup.add(outerNavPod);
-
-
-
-        const outerNavLens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16), armNavMat);
-
-        outerNavLens.rotation.x = Math.PI / 2;
-
-        outerNavLens.position.set(spec.sx * 0.062, 0.012, spec.sz * 0.052);
-
-        motorMountGroup.add(outerNavLens);
-
-
-
-        const outerNavHalo = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 16), armHaloMat);
-
-        outerNavHalo.position.set(spec.sx * 0.072, 0.012, spec.sz * 0.060);
-
-        outerNavHalo.visible = false;
-
-        armHalos.push(outerNavHalo);
-
-        motorMountGroup.add(outerNavHalo);
-
-
 
         const statorCore = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.088, 0.036, 36), matStatorRing);
 
@@ -25610,149 +25688,32 @@ function createRealisticAgrasT100() {
 
         const armNavMat = isFront ? matLedRed : matLedGreen;
 
-        const armHaloMat = isFront ? matNavHaloRed : matNavHaloGreen;
-
-        const armColorHex = isFront ? 0xff0020 : 0x00ff33;
-
-
-
-        // Módulo disipador ESC negro aletado antes del motor
-
+        // Módulo disipador ESC negro aletado sobre el brazo (sin LED falso aquí)
         const escSleeve = new THREE.Mesh(createRoundedBox(0.074, 0.068, 0.14, 0.010, 3), matDarkFrame);
-
         escSleeve.position.copy(localMotorVec.clone().multiplyScalar(0.76));
-
         escSleeve.lookAt(localMotorVec);
-
-
-
-        const escNavLed = new THREE.Mesh(createRoundedBox(0.070, 0.018, 0.028, 0.005, 2), armNavMat);
-
-        escNavLed.position.set(0, 0.040, -0.065);
-
-        escSleeve.add(escNavLed);
-
-
-
-        const escNavHalo = new THREE.Mesh(createRoundedBox(0.082, 0.026, 0.038, 0.007, 2), armHaloMat);
-
-        escNavHalo.position.set(0, 0.040, -0.065);
-
-        escNavHalo.visible = false;
-
-        armHalos.push(escNavHalo);
-
-        escSleeve.add(escNavHalo);
-
-
-
         armPivotGroup.add(escSleeve);
 
-
-
         // =====================================================================
-
         // COLUMNA DE DOBLE MOTOR COAXIAL (155×16 mm) EN EL EXTREMO DEL BRAZO
-
         // =====================================================================
-
         const motorMountGroup = new THREE.Group();
-
         motorMountGroup.position.copy(localMotorVec);
 
-
-
-        // Potente PointLight local en cada brazo para bañar motor, hélices y entorno nocturno
-
-        const armPointLight = new THREE.PointLight(armColorHex, 0, 9.0, 1.25);
-
-        armPointLight.position.set(0, 0.06, 0);
-
-        armPointLight.visible = false;
-
-        motorMountGroup.add(armPointLight);
-
-        armLights.push(armPointLight);
-
-
-
-        // Anillo y baliza luminosa envolvente de alta visibilidad 360° en la columna coaxial
-
-        const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.036, 28), armNavMat);
-
-        navBeaconCyl.position.set(0, 0.0, 0);
-
-        motorMountGroup.add(navBeaconCyl);
-
-
-
-        const navHaloCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.046, 28), armHaloMat);
-
-        navHaloCyl.position.set(0, 0.0, 0);
-
-        navHaloCyl.visible = false;
-
-        armHalos.push(navHaloCyl);
-
-        motorMountGroup.add(navHaloCyl);
-
-
-
-        // Barra LED de alta visibilidad inferior en el brazo (Rojo en delanteros, Verde en traseros)
-
-        const underMotorLed = new THREE.Mesh(createRoundedBox(0.076, 0.014, 0.034, 0.004, 2), armNavMat);
-
-        underMotorLed.position.set(0, -0.052, 0);
-
-        motorMountGroup.add(underMotorLed);
-
-
-
-        // Cápsula LED de navegación lateral/exterior de alta visibilidad (Rojo frontal, Verde trasero)
-
-        const outerNavPod = new THREE.Mesh(createRoundedBox(0.044, 0.034, 0.056, 0.006, 3), matDarkFrame);
-
-        outerNavPod.position.set(spec.sx * 0.068, 0, spec.sz * 0.058);
-
-        outerNavPod.lookAt(new THREE.Vector3(spec.sx * 2, 0, spec.sz * 2));
-
-        motorMountGroup.add(outerNavPod);
-
-
-
-        const outerNavLens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16), armNavMat);
-
-        outerNavLens.rotation.x = Math.PI / 2;
-
-        outerNavLens.position.set(spec.sx * 0.068, 0, spec.sz * 0.058);
-
-        motorMountGroup.add(outerNavLens);
-
-
-
-        const outerNavHalo = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 16), armHaloMat);
-
-        outerNavHalo.position.set(spec.sx * 0.078, 0, spec.sz * 0.068);
-
-        outerNavHalo.visible = false;
-
-        armHalos.push(outerNavHalo);
-
-        motorMountGroup.add(outerNavHalo);
-
-
-
-        // Caja ESC gris clara rectangular adosada al lado interior del soporte de motor (visible en foto 1 y 5)
-
+        // Caja ESC gris clara rectangular adosada al lado interior del soporte de motor coaxial (Fotos 1, 2 y 3)
         const innerEscBox = new THREE.Mesh(createRoundedBox(0.075, 0.105, 0.095, 0.008, 3), matMotorSilver);
-
         innerEscBox.position.set(-armUnitDir.x * 0.085, 0.0, -armUnitDir.z * 0.085);
-
         innerEscBox.lookAt(new THREE.Vector3(0, 0, 0));
-
         motorMountGroup.add(innerEscBox);
 
-
+        // Barra LED vertical oficial T100 montada en el canto interior/lateral de la caja ESC plateada (Fotos 1, 2 y 3)
+        attachT100VerticalEscNavLed(innerEscBox, {
+            isFront,
+            armNavMat,
+            matBezel: matDarkFrame,
+            armHalos,
+            armLights
+        });
 
         // Bloque central negro entre el motor superior e inferior con insignia hexagonal
 
@@ -27187,117 +27148,34 @@ function createRealisticAgrasT25P() {
 
 
 
-        const escLed = new THREE.Mesh(createRoundedBox(0.060, 0.016, 0.024, 0.004, 2), armNavMat);
-
-        escLed.position.set(0, 0.028, -0.052);
-
-        escGroup.add(escLed);
-
-
-
-        const escHalo = new THREE.Mesh(createRoundedBox(0.072, 0.024, 0.034, 0.006, 2), armHaloMat);
-
-        escHalo.position.set(0, 0.028, -0.052);
-
-        escHalo.visible = false;
-
-        armHalos.push(escHalo);
-
-        escGroup.add(escHalo);
-
-
+        // Luz de navegación oficial T25P sobre el extremo exterior del ESC apuntando hacia arriba (Fotos 4 y 5)
+        attachAgrasEscTopNavLed(escGroup, {
+            isFront,
+            width: 0.052,
+            depth: 0.020,
+            y: 0.036,
+            z: 0.054,
+            armNavMat,
+            matBezel: matDarkFrame,
+            armHalos,
+            armLights,
+            glowScale: 0.92
+        });
 
         armPivotGroup.add(escGroup);
 
-
-
         // Conjunto del motor brushless 100x28 mm
-
         const motorMountGroup = new THREE.Group();
-
         motorMountGroup.position.copy(localMotorVec);
 
-
-
-        // Potente PointLight local en cada brazo para bañar motor, hélices y entorno nocturno
-
-        const armPointLight = new THREE.PointLight(armColorHex, 0, 8.0, 1.25);
-
-        armPointLight.position.set(0, 0.05, 0);
-
-        armPointLight.visible = false;
-
-        motorMountGroup.add(armPointLight);
-
-        armLights.push(armPointLight);
-
-
-
-        // Base cilíndrica negra mate del motor brushless (fiel a Fotos 1-6, sin cilindro neón gigante)
+        // Base cilíndrica negra mate del motor brushless
         const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.072, 0.042, 28), matDarkFrame);
         navBeaconCyl.position.set(0, -0.008, 0);
         motorMountGroup.add(navBeaconCyl);
 
-
-
-        const navHaloCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.094, 0.040, 28), armHaloMat);
-
-        navHaloCyl.position.set(0, -0.012, 0);
-
-        navHaloCyl.visible = false;
-
-        armHalos.push(navHaloCyl);
-
-        motorMountGroup.add(navHaloCyl);
-
-
-
         const lowerMount = new THREE.Mesh(createRoundedBox(0.082, 0.064, 0.082, 0.018, 3), matDarkFrame);
-
         lowerMount.position.set(0, -0.012, 0);
-
         motorMountGroup.add(lowerMount);
-
-
-
-        // Barra LED compacta horizontal bajo el brazo junto al motor (Rojo delante, Verde detrás - Fotos 4 y 5)
-        const underMotorLed = new THREE.Mesh(createRoundedBox(0.056, 0.014, 0.016, 0.003, 2), armNavMat);
-        underMotorLed.position.set(-spec.sx * 0.095, -0.022, -spec.sz * 0.092);
-        motorMountGroup.add(underMotorLed);
-
-
-
-        // Cápsula LED de navegación lateral/exterior de alta visibilidad (Rojo frontal, Verde trasero)
-
-        const outerNavPod = new THREE.Mesh(createRoundedBox(0.040, 0.028, 0.048, 0.005, 3), matDarkFrame);
-
-        outerNavPod.position.set(spec.sx * 0.056, 0.010, spec.sz * 0.046);
-
-        outerNavPod.lookAt(new THREE.Vector3(spec.sx * 2, 0.010, spec.sz * 2));
-
-        motorMountGroup.add(outerNavPod);
-
-
-
-        const outerNavLens = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.010, 16), armNavMat);
-
-        outerNavLens.rotation.x = Math.PI / 2;
-
-        outerNavLens.position.set(spec.sx * 0.056, 0.010, spec.sz * 0.046);
-
-        motorMountGroup.add(outerNavLens);
-
-
-
-        const outerNavHalo = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 16), armHaloMat);
-
-        outerNavHalo.position.set(spec.sx * 0.064, 0.010, spec.sz * 0.054);
-
-        outerNavHalo.visible = false;
-
-        armHalos.push(outerNavHalo);
-
-        motorMountGroup.add(outerNavHalo);
 
 
 
@@ -28950,8 +28828,8 @@ function createRealisticAgrasT55() {
     const armHalos = [];
     const armPivots = [];
 
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xff1122 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x00e676 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x4a0c12 });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0e3818 });
 
     armConfig.forEach(cfg => {
         const rootX = cfg.signX * 0.215;
@@ -29048,6 +28926,22 @@ function createRealisticAgrasT55() {
         escDecal.rotation.x = -Math.PI / 2;
         escGroup.add(escDecal);
 
+        // Luz de navegación oficial T55 sobre el extremo exterior del ESC apuntando hacia arriba (Fotos 4 y 5)
+        const isFront = cfg.signZ > 0;
+        const ledMat = isFront ? matNavLedRed : matNavLedGreen;
+        attachAgrasEscTopNavLed(escGroup, {
+            isFront,
+            width: 0.060,
+            depth: 0.024,
+            y: 0.045,
+            z: 0.062,
+            armNavMat: ledMat,
+            matBezel: matFrameDark,
+            armHalos,
+            armLights,
+            glowScale: 1.04
+        });
+
         // =========================================================================
         // 7. CONJUNTO DE MOTOR CON CARCASA INFERIOR NEGRA Y ESTATOR CENTRÍFUGO PLATEADO (FOTOS 1-4)
         // =========================================================================
@@ -29087,18 +28981,7 @@ function createRealisticAgrasT55() {
         motorTopRim.position.y = 0.060;
         motorGroup.add(motorTopRim);
 
-        // LEDs de navegación ocultos bajo el motor (activos al encender luces nocturnas)
-        const isFront = cfg.signZ > 0;
-        const ledMat = isFront ? matNavLedRed : matNavLedGreen;
-        const ledDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.006, 16), ledMat);
-        ledDisk.position.set(0, -0.064, 0);
-        motorGroup.add(ledDisk);
-
-        const ledLight = new THREE.PointLight(isFront ? 0xff2233 : 0x00e676, 0, 3.5);
-        ledLight.position.set(0, -0.070, 0);
-        ledLight.visible = false;
-        motorGroup.add(ledLight);
-        armLights.push(ledLight);
+        // Luces de navegación montadas en la parte superior exterior del ESC (Fotos 4 y 5)
 
         // =========================================================================
         // 8. HÉLICE PLEGABLE 62" (R6220) CON YUGO NEGRO Y PUNTAS NARANJAS (FOTOS 1-4)
@@ -30999,28 +30882,43 @@ class AgriDrone3 {
 
         
 
-        // 1. Proyector frontal (SpotLight) - Haz suave cálido sin deslumbramiento
-
+        // 1. Proyector frontal (SpotLight) con cono/distancia calibrados y sombra dinámica selectiva nocturna (Guía §3.2 y §5.2)
+        const isMobLight = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         const spot = this.frontSpotLight || uData.frontSpotLight;
 
         if (spot) {
-
-            spot.intensity = enabled ? 3.0 : 0;
+            spot.color.setHex(0xfff6e4);
+            spot.distance = 46;
+            spot.angle = Math.PI / 2.45;
+            spot.penumbra = 0.72;
+            spot.decay = 1.65;
+            spot.intensity = enabled ? 2.45 : 0;
             spot.visible = !!enabled;
-
+            spot.castShadow = !!(enabled && !isMobLight);
+            if (spot.shadow) {
+                if (spot.shadow.mapSize.width !== 1024) {
+                    spot.shadow.mapSize.set(1024, 1024);
+                    if (spot.shadow.map) { spot.shadow.map.dispose(); spot.shadow.map = null; }
+                }
+                spot.shadow.bias = -0.0002;
+                spot.shadow.normalBias = 0.024;
+                spot.shadow.camera.near = 0.5;
+                spot.shadow.camera.far = 38;
+            }
         }
 
-
-
-        // 2. Foco inferior cenital / searchlight (SpotLight)
-
+        // 2. Foco inferior cenital / searchlight (SpotLight) calibrado hacia el cultivo
         const bottomSpot = this.bottomSpotLight || uData.bottomSpotLight;
 
         if (bottomSpot) {
-
-            bottomSpot.intensity = enabled ? 2.2 : 0;
+            bottomSpot.color.setHex(0xf4f8ff);
+            bottomSpot.distance = 34;
+            bottomSpot.angle = Math.PI / 2.25;
+            bottomSpot.penumbra = 0.75;
+            bottomSpot.decay = 1.60;
+            bottomSpot.intensity = enabled ? 1.55 : 0;
             bottomSpot.visible = !!enabled;
-
+            bottomSpot.castShadow = false;
         }
 
 
@@ -31047,7 +30945,7 @@ class AgriDrone3 {
 
         if (armLights && armLights.length > 0) {
 
-            const armIntensity = enabled ? 1.1 : 0;
+            const armIntensity = enabled ? 1.55 : 0;
 
             armLights.forEach(al => {
 
@@ -31082,9 +30980,9 @@ class AgriDrone3 {
 
         if (navMats) {
 
-            if (navMats.red) navMats.red.color.setHex(enabled ? 0xff0020 : 0x3a0808);
+            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0x4a0c12); }
 
-            if (navMats.green) navMats.green.color.setHex(enabled ? 0x00ff33 : 0x0a2a12);
+            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x0e3818); }
 
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
 
@@ -36429,22 +36327,21 @@ function createRealisticAgrasT70P_V2Fallback() {
             escGroup.add(fin);
         }
 
-        // Luces de navegación en los brazos: Delanteros (sz > 0) ROJAS, Traseros (sz < 0) VERDES
+        // Luces de navegación oficiales T70P sobre el extremo exterior del ESC (Rojo delanteros, Verde traseros - Fotos 4 y 5)
         const isFront = spec.sz > 0;
         const armNavMat = isFront ? matNavLedRed : matNavLedGreen;
-        const armHaloMat = isFront ? matNavHaloRed : matNavHaloGreen;
-        const armColorHex = isFront ? 0xff0020 : 0x00ff33;
-
-        // Barra LED ESC superior con halo luminoso reforzado
-        const escNavLed = new THREE.Mesh(createRoundedBox(0.068, 0.018, 0.028, 0.005, 2), armNavMat);
-        escNavLed.position.set(0, 0.034, -0.065);
-        escGroup.add(escNavLed);
-
-        const escNavHalo = new THREE.Mesh(createRoundedBox(0.082, 0.026, 0.038, 0.007, 2), armHaloMat);
-        escNavHalo.position.set(0, 0.034, -0.065);
-        escNavHalo.visible = false;
-        armHalos.push(escNavHalo);
-        escGroup.add(escNavHalo);
+        attachAgrasEscTopNavLed(escGroup, {
+            isFront,
+            width: 0.062,
+            depth: 0.024,
+            y: 0.044,
+            z: 0.068,
+            armNavMat,
+            matBezel: matDarkFrame,
+            armHalos,
+            armLights,
+            glowScale: 1.05
+        });
 
         [-0.016, 0.016].forEach(wx => {
             const wireCurve = new THREE.CatmullRomCurve3([
@@ -36462,24 +36359,6 @@ function createRealisticAgrasT70P_V2Fallback() {
         const motorMountGroup = new THREE.Group();
         motorMountGroup.position.copy(localMotorVec);
 
-        // Potente PointLight local en cada brazo para bañar motor, hélices y entorno nocturno
-        const armPointLight = new THREE.PointLight(armColorHex, 0, 8.5, 1.25);
-        armPointLight.position.set(0, 0.05, 0);
-        armPointLight.visible = false;
-        motorMountGroup.add(armPointLight);
-        armLights.push(armPointLight);
-
-        // Anillo y baliza luminosa envolvente de alta visibilidad 360° en la base del motor
-        const navBeaconCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.034, 28), armNavMat);
-        navBeaconCyl.position.set(0, -0.015, 0);
-        motorMountGroup.add(navBeaconCyl);
-
-        const navHaloCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.100, 0.100, 0.044, 28), armHaloMat);
-        navHaloCyl.position.set(0, -0.015, 0);
-        navHaloCyl.visible = false;
-        armHalos.push(navHaloCyl);
-        motorMountGroup.add(navHaloCyl);
-
         const motorLowerMount = new THREE.Mesh(createRoundedBox(0.095, 0.075, 0.095, 0.022, 4), matDarkFrame);
         motorLowerMount.position.set(0, -0.015, 0);
         motorMountGroup.add(motorLowerMount);
@@ -36487,28 +36366,6 @@ function createRealisticAgrasT70P_V2Fallback() {
         const lowerPodCap = new THREE.Mesh(createRoundedBox(0.064, 0.048, 0.105, 0.014, 4), matDarkFrame);
         lowerPodCap.position.set(0, -0.058, 0);
         motorMountGroup.add(lowerPodCap);
-
-        // Barra LED de alta visibilidad inferior en el brazo (Rojo en delanteros, Verde en traseros)
-        const underMotorLed = new THREE.Mesh(createRoundedBox(0.072, 0.014, 0.032, 0.004, 2), armNavMat);
-        underMotorLed.position.set(0, -0.076, 0);
-        motorMountGroup.add(underMotorLed);
-
-        // Cápsula LED de navegación lateral/exterior de alta visibilidad (Rojo frontal, Verde trasero)
-        const outerNavPod = new THREE.Mesh(createRoundedBox(0.044, 0.032, 0.054, 0.006, 3), matDarkFrame);
-        outerNavPod.position.set(spec.sx * 0.062, 0.012, spec.sz * 0.052);
-        outerNavPod.lookAt(new THREE.Vector3(spec.sx * 2, 0.012, spec.sz * 2));
-        motorMountGroup.add(outerNavPod);
-
-        const outerNavLens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16), armNavMat);
-        outerNavLens.rotation.x = Math.PI / 2;
-        outerNavLens.position.set(spec.sx * 0.062, 0.012, spec.sz * 0.052);
-        motorMountGroup.add(outerNavLens);
-
-        const outerNavHalo = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 16), armHaloMat);
-        outerNavHalo.position.set(spec.sx * 0.072, 0.012, spec.sz * 0.060);
-        outerNavHalo.visible = false;
-        armHalos.push(outerNavHalo);
-        motorMountGroup.add(outerNavHalo);
 
         const statorCore = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.088, 0.036, 36), matStatorRing);
         statorCore.position.set(0, 0.036, 0);
@@ -36896,8 +36753,8 @@ class AgriDrone2 {
         // 6. Materiales de lentes, difusores y balizas LED (apagados / oscuros de día, encendidos de noche)
         const navMats = this.navLedMaterials || uData.navLedMaterials;
         if (navMats) {
-            if (navMats.red) navMats.red.color.setHex(enabled ? 0xff0020 : 0x3a0808);
-            if (navMats.green) navMats.green.color.setHex(enabled ? 0x00ff33 : 0x0a2a12);
+            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0x4a0c12); }
+            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x0e3818); }
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
             if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xfffbe8 : 0xafa262);
             if (navMats.ledMatrix) navMats.ledMatrix.color.setHex(enabled ? 0xffea00 : 0x221a00);
@@ -38692,15 +38549,17 @@ class AgriTerrain {
                         dayCol = mix(dayCol, cloudCol, finalCloud);
                     }
 
-                    // Cielo nocturno / crepuscular profundo (estrellas y constelaciones en capa dedicada Points)
-                    vec3 nightHor = vec3(0.055, 0.075, 0.125);
-                    vec3 nightTop = vec3(0.015, 0.024, 0.058);
-                    vec3 nightCol = mix(nightHor, nightTop, smoothstep(0.0, 0.48, h));
-                    float duskBand = pow(sunCos, 4.0) * (1.0 - smoothstep(0.0, 0.32, h));
-                    nightCol += vec3(0.30, 0.13, 0.08) * duskBand * 0.58;
+                    // Cielo nocturno realista: azul-negro profundo en cenit con resplandor azul atmosférico (+8% azul) en horizonte
+                    vec3 nightHor = vec3(0.064, 0.104, 0.210);
+                    vec3 nightMid = vec3(0.030, 0.052, 0.120);
+                    vec3 nightTop = vec3(0.010, 0.018, 0.046);
+                    vec3 nightCol = mix(nightHor, nightMid, smoothstep(0.0, 0.28, h));
+                    nightCol = mix(nightCol, nightTop, smoothstep(0.22, 0.78, h));
+                    float moonRim = pow(sunCos, 5.5) * (1.0 - smoothstep(0.0, 0.30, h));
+                    nightCol += vec3(0.052, 0.095, 0.195) * moonRim * 0.62;
 
                     vec3 skyFinal = mix(dayCol, nightCol, uNightMix);
-                    vec3 fogBase = mix(vec3(0.76, 0.85, 0.93), vec3(0.035, 0.043, 0.086), uNightMix);
+                    vec3 fogBase = mix(vec3(0.76, 0.85, 0.93), vec3(0.055, 0.092, 0.185), uNightMix);
                     skyFinal = mix(fogBase, skyFinal, smoothstep(-0.04, 0.03, d.y));
                     gl_FragColor = vec4(skyFinal, 1.0);
                 }`
@@ -38971,7 +38830,7 @@ class AgriTerrain {
                     void main() {
                         vCol = color;
                         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-                        gl_PointSize = aSize;
+                        gl_PointSize = aSize * 0.84;
                         gl_Position = projectionMatrix * mvPosition;
                     }`,
                 fragmentShader: `
@@ -39028,18 +38887,24 @@ class AgriTerrain {
             mesh.castShadow = false;
             return mesh;
         };
-        this.distantHillsNear = createMountainRing(215, 14.0, 9.5, 96, 0x486e4d, 0.7);
-        this.distantHillsFar  = createMountainRing(295, 26.0, 17.5, 96, 0x6788a3, 2.3);
+        // 3 capas de siluetas montañosas 360° con contraste decreciente hacia el fondo (Guía §6.2)
+        this.distantHillsNear = createMountainRing(185, 11.5, 8.2, 96, 0x436647, 0.7);
+        this.distantHillsMid  = createMountainRing(255, 21.0, 14.2, 96, 0x57758a, 1.9);
+        this.distantHillsFar  = createMountainRing(340, 31.0, 19.5, 96, 0x7493ab, 3.4);
         this.scene.add(this.distantHillsNear);
+        this.scene.add(this.distantHillsMid);
         this.scene.add(this.distantHillsFar);
 
-        // Falda de valle exterior verde-tierra bajo los árboles perimetrales (evita rendija blanca en los 4 lados)
-        const outerApronGeo = new THREE.RingGeometry(55, 340, 48);
+        // Falda de valle exterior bajo los árboles perimetrales (cierra el horizonte en 360°)
+        const outerApronGeo = new THREE.RingGeometry(54, 360, 48);
         outerApronGeo.rotateX(-Math.PI / 2);
-        const outerApronMat = new THREE.MeshStandardMaterial({ color: 0x455e38, roughness: 0.96, metalness: 0.0 });
-        const outerApron = new THREE.Mesh(outerApronGeo, outerApronMat);
+        this.outerApronMat = new THREE.MeshStandardMaterial({ color: 0x3b5331, roughness: 0.96, metalness: 0.0 });
+        const outerApron = new THREE.Mesh(outerApronGeo, this.outerApronMat);
         outerApron.position.y = -0.22;
+        outerApron.receiveShadow = false;
         this.scene.add(outerApron);
+
+        // Sin partículas flotantes frente al haz del dron (aire limpio)
 
     }
 
@@ -39057,27 +38922,38 @@ class AgriTerrain {
 
         this.isNight = !!enabled;
 
+        const isMobNight = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         if (this.isNight) {
-            if (this.scene.background) this.scene.background.setHex(0x070914);
+            if (this.scene.background) this.scene.background.setHex(0x0a1326);
             if (this.scene.fog) {
-                this.scene.fog.color.setHex(0x090d1a);
-                this.scene.fog.density = 0.0036;
+                // Niebla exponencial azul nocturna (+8% más azul en horizonte)
+                this.scene.fog.color.setHex(0x0e1a33);
+                this.scene.fog.density = 0.0044;
             }
             if (this.dirLight) {
-                this.dirLight.color.setHex(0xff7a3c);
-                this.dirLight.intensity = 0.38;
-                this.dirLight.position.set(75, 14.0, -45);
+                // Luz lunar tenue azul-plateada para siluetas; sin sombra direccional para ceder el mapa de sombras al foco del dron
+                this.dirLight.color.setHex(0x708ec2);
+                this.dirLight.intensity = 0.24;
+                this.dirLight.position.set(62, 28.0, -48);
+                this.dirLight.castShadow = false;
             }
             if (this.hemiLight) {
-                this.hemiLight.color.setHex(0x354258);
-                this.hemiLight.groundColor.setHex(0x1e2430);
-                this.hemiLight.intensity = 0.42;
+                // Ambiente nocturno azul oscuro neutro: conserva siluetas sin aplanar el contraste (Guía §3.1)
+                this.hemiLight.color.setHex(0x233556);
+                this.hemiLight.groundColor.setHex(0x0d131e);
+                this.hemiLight.intensity = 0.25;
             }
             if (this.skyUniforms) {
                 this.skyUniforms.uNightMix.value = 1.0;
-                this.skyUniforms.uSunDir.value.set(75, 14.0, -45).normalize();
+                this.skyUniforms.uSunDir.value.set(62, 28.0, -48).normalize();
             }
             if (this.nightStarfield) this.nightStarfield.visible = true;
+            // Contraste decreciente por capas en montañas y valle lejano (Guía §6.2)
+            if (this.distantHillsNear && this.distantHillsNear.material) this.distantHillsNear.material.color.setHex(0x14243e);
+            if (this.distantHillsMid && this.distantHillsMid.material) this.distantHillsMid.material.color.setHex(0x101e38);
+            if (this.distantHillsFar && this.distantHillsFar.material) this.distantHillsFar.material.color.setHex(0x0d1931);
+            if (this.outerApronMat) this.outerApronMat.color.setHex(0x111a18);
+            if (this.distantTreeSilMat) this.distantTreeSilMat.color.setHex(0x121d1a);
         } else {
             if (this.scene.background) this.scene.background.setHex(0xc4d9ec);
             if (this.scene.fog) {
@@ -39086,19 +38962,26 @@ class AgriTerrain {
             }
             if (this.dirLight) {
                 this.dirLight.color.setHex(0xfff2dc);
-                this.dirLight.intensity = 1.42;
+                this.dirLight.intensity = 1.38;
                 this.dirLight.position.set(38, 46, 26);
+                this.dirLight.castShadow = !isMobNight;
             }
             if (this.hemiLight) {
                 this.hemiLight.color.setHex(0xcbe3ff);
                 this.hemiLight.groundColor.setHex(0x6b5139);
-                this.hemiLight.intensity = 0.68;
+                this.hemiLight.intensity = 0.64;
             }
             if (this.skyUniforms) {
                 this.skyUniforms.uNightMix.value = 0.0;
                 this.skyUniforms.uSunDir.value.set(38, 46, 26).normalize();
             }
             if (this.nightStarfield) this.nightStarfield.visible = false;
+            if (this.distantHillsNear && this.distantHillsNear.material) this.distantHillsNear.material.color.setHex(0x436647);
+            if (this.distantHillsMid && this.distantHillsMid.material) this.distantHillsMid.material.color.setHex(0x57758a);
+            if (this.distantHillsFar && this.distantHillsFar.material) this.distantHillsFar.material.color.setHex(0x7493ab);
+            if (this.outerApronMat) this.outerApronMat.color.setHex(0x3b5331);
+            if (this.distantTreeSilMat) this.distantTreeSilMat.color.setHex(0x2c472f);
+            if (this.ambientDustPoints) this.ambientDustPoints.visible = false;
         }
 
 
@@ -39201,6 +39084,7 @@ class AgriTerrain {
         }
 
         const soilTexture = new THREE.CanvasTexture(canvas);
+        soilTexture.encoding = THREE.sRGBEncoding;
         soilTexture.wrapS = THREE.RepeatWrapping;
         soilTexture.wrapT = THREE.RepeatWrapping;
         soilTexture.repeat.set(14, 28);
@@ -39488,9 +39372,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
         this.soilMat = new THREE.MeshStandardMaterial({
             map: soilTexture,
             bumpMap: soilBumpTex,
-            bumpScale: 0.055,
-            roughness: 0.95,
-            metalness: 0.01
+            bumpScale: 0.030,
+            roughness: 1.0,
+            metalness: 0.0,
+            envMapIntensity: 0.08
         });
 
         setupWetShader(this.soilMat, 0.42, 0.92);
@@ -39572,6 +39457,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             }
 
             const tex = new THREE.CanvasTexture(ac);
+        tex.encoding = THREE.sRGBEncoding;
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
             tex.repeat.set(24, 24);
@@ -39581,8 +39467,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const alfalfaTex = createAlfalfaTexture();
         this.alfalfaMat = new THREE.MeshStandardMaterial({
             map: alfalfaTex,
-            roughness: 0.72,
-            metalness: 0.04
+            roughness: 0.99,
+            metalness: 0.0,
+            envMapIntensity: 0.10
         });
         setupWetShader(this.alfalfaMat, 0.52, 0.85, true, 1.0, 'carpet');
 
@@ -39666,6 +39553,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             drawFlowerCluster(165, 30, 0.85);
 
             const pTex = new THREE.CanvasTexture(pc);
+        pTex.encoding = THREE.sRGBEncoding;
             return pTex;
         };
 
@@ -39879,6 +39767,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             rctx.restore();
         }
         const cropRowTex = new THREE.CanvasTexture(rowTexC);
+        cropRowTex.encoding = THREE.sRGBEncoding;
         cropRowTex.wrapS = THREE.RepeatWrapping;
         cropRowTex.wrapT = THREE.RepeatWrapping;
         cropRowTex.repeat.set(4, 34);
@@ -39887,9 +39776,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
         this.cropRowMat = new THREE.MeshStandardMaterial({
             map: cropRowTex,
             bumpMap: cropRowTex,
-            bumpScale: 0.08,
-            roughness: 0.88,
-            metalness: 0.01
+            bumpScale: 0.042,
+            roughness: 1.0,
+            metalness: 0.0,
+            envMapIntensity: 0.10
         });
         setupWetShader(this.cropRowMat, 0.52, 0.85, true, 1.05, 'row');
 
@@ -44299,6 +44189,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             rCtx.fillRect(px, py, 2 + rand() * 5, 1 + rand() * 2);
         }
         const roadTex = new THREE.CanvasTexture(roadCanvas);
+        roadTex.encoding = THREE.sRGBEncoding;
         roadTex.wrapS = THREE.RepeatWrapping;
         roadTex.wrapT = THREE.ClampToEdgeWrapping;
         roadTex.repeat.set(8, 1);
@@ -44415,6 +44306,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         mCtx.fillRect(90, 0, 3, 256);
         mCtx.fillRect(163, 0, 3, 256);
         const mulchTex = new THREE.CanvasTexture(mulchCanvas);
+        mulchTex.encoding = THREE.sRGBEncoding;
         mulchTex.wrapS = THREE.RepeatWrapping;
         mulchTex.wrapT = THREE.RepeatWrapping;
 
@@ -45262,6 +45154,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
         const padTexture = new THREE.CanvasTexture(canvas);
+        padTexture.encoding = THREE.sRGBEncoding;
 
         const circleGeo = new THREE.CircleGeometry(2.45, 48);
 
@@ -46246,6 +46139,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         bCtx.fillText('TOYOTA', 128, 32);
 
         const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+        badgeTex.encoding = THREE.sRGBEncoding;
 
         const badgeMeshGeo = new THREE.PlaneGeometry(0.65, 0.16);
 
@@ -46337,22 +46231,22 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
-        // SpotLights realistas con penumbra suave (sin bordes duros sobre el suelo)
-        this.spotLightL = new THREE.SpotLight(0xfff4df, 0, 56.0, Math.PI / 3.9, 0.85, 1.35);
+        // SpotLights del vehículo independientes con temperatura cálida halógena y alcance acotado (Guía §3.1-3.2)
+        this.spotLightL = new THREE.SpotLight(0xffe4b8, 0, 42.0, Math.PI / 4.2, 0.72, 1.65);
         this.spotLightL.position.set(-0.74, 1.04, 2.60);
         this.spotLightL.target = this.truckSpotTarget;
         this.spotLightL.castShadow = false;
         this.spotLightL.visible = false;
         this.truckPivot.add(this.spotLightL);
 
-        this.spotLightR = new THREE.SpotLight(0xfff4df, 0, 56.0, Math.PI / 3.9, 0.85, 1.35);
+        this.spotLightR = new THREE.SpotLight(0xffe4b8, 0, 42.0, Math.PI / 4.2, 0.72, 1.65);
         this.spotLightR.position.set(0.74, 1.04, 2.60);
         this.spotLightR.target = this.truckSpotTarget;
         this.spotLightR.castShadow = false;
         this.spotLightR.visible = false;
         this.truckPivot.add(this.spotLightR);
 
-        this.spotLightBar = new THREE.SpotLight(0xf0f6ff, 0, 48.0, Math.PI / 2.9, 0.90, 1.45);
+        this.spotLightBar = new THREE.SpotLight(0xe4f1ff, 0, 36.0, Math.PI / 3.2, 0.78, 1.70);
         this.spotLightBar.position.set(0, 0.62, 2.72);
         this.spotLightBar.target = this.truckSpotTarget;
         this.spotLightBar.visible = false;
@@ -46505,11 +46399,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
             // Luces encendidas apuntando directamente al dron (atenuadas un 40% según instrucción)
 
-            if (this.spotLightL) { this.spotLightL.intensity = 2.4; this.spotLightL.visible = true; } // Atenuado un 40% (4.0 * 0.60)
+            if (this.spotLightL) { this.spotLightL.intensity = 1.75; this.spotLightL.visible = true; }
 
-            if (this.spotLightR) { this.spotLightR.intensity = 2.4; this.spotLightR.visible = true; } // Atenuado un 40% (4.0 * 0.60)
+            if (this.spotLightR) { this.spotLightR.intensity = 1.75; this.spotLightR.visible = true; }
 
-            if (this.spotLightBar) { this.spotLightBar.intensity = 2.88; this.spotLightBar.visible = true; } // Atenuado un 40% (4.8 * 0.60)
+            if (this.spotLightBar) { this.spotLightBar.intensity = 2.05; this.spotLightBar.visible = true; }
 
 
 
@@ -46786,6 +46680,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
         const labelTex = new THREE.CanvasTexture(labelCanvas);
+        labelTex.encoding = THREE.sRGBEncoding;
 
         const labelMat = new THREE.MeshBasicMaterial({ map: labelTex });
 
@@ -47072,6 +46967,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
         const bannerTex = new THREE.CanvasTexture(bannerCanvas);
+        bannerTex.encoding = THREE.sRGBEncoding;
 
         const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
 
@@ -47371,76 +47267,112 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         this.windbreakGroup = new THREE.Group();
 
+        // PRNG determinista (Mulberry32) para que la distribución orgánica del bosque sea 100% estable (Guía §4.3)
+        let seed = 20261204;
+        const rand = () => {
+            seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+            let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
 
+        // 1. Texturas PBR de corteza (albedo sRGB + bump lineal separado, Guía §7)
+        const barkTex1 = this.createBarkTexture('#2b2016', '#140e09', '#3f3022');
+        barkTex1.encoding = THREE.sRGBEncoding;
+        const barkBump1 = new THREE.CanvasTexture(barkTex1.image);
+        barkBump1.wrapS = THREE.RepeatWrapping; barkBump1.wrapT = THREE.RepeatWrapping; barkBump1.repeat.set(2, 3);
 
-        // 1. Texturas combinadas de corteza de tronco y ramas con relieve PBR (bumpMap)
-
-        const barkTex1 = this.createBarkTexture('#2b2016', '#140e09', '#3f3022'); // Corteza de pino/ciprés fisurada
-
-        const barkTex2 = this.createBarkTexture('#34281d', '#1a130d', '#4a392a'); // Ramas leñosas rugosas
-
-
+        const barkTex2 = this.createBarkTexture('#34281d', '#1a130d', '#4a392a');
+        barkTex2.encoding = THREE.sRGBEncoding;
+        const barkBump2 = new THREE.CanvasTexture(barkTex2.image);
+        barkBump2.wrapS = THREE.RepeatWrapping; barkBump2.wrapT = THREE.RepeatWrapping; barkBump2.repeat.set(2, 3);
 
         const barkMat1 = new THREE.MeshStandardMaterial({
-
             map: barkTex1,
-            bumpMap: barkTex1,
+            bumpMap: barkBump1,
             bumpScale: 0.055,
-            roughness: 0.92,
-            metalness: 0.02
-
+            roughness: 0.93,
+            metalness: 0.01
         });
-
         const barkMat2 = new THREE.MeshStandardMaterial({
-
             map: barkTex2,
-            bumpMap: barkTex2,
+            bumpMap: barkBump2,
             bumpScale: 0.045,
-            roughness: 0.90,
-            metalness: 0.02
-
+            roughness: 0.92,
+            metalness: 0.01
         });
 
-
-
-        // 2. Texturas PBR de follaje perimetral con racimos de hojas, sombras profundas y luces solares
+        // 2. Texturas PBR de follaje con tonos naturales variados y roughness mate sin brillo plástico (Guía §4.4)
         const folTexA = this.createFoliageTexture('#233a1e', ['#2f4d26', '#3d612e', '#172814', '#4e7436', '#284221']);
+        folTexA.encoding = THREE.sRGBEncoding;
+        const folBumpA = new THREE.CanvasTexture(folTexA.image);
+        folBumpA.wrapS = THREE.RepeatWrapping; folBumpA.wrapT = THREE.RepeatWrapping; folBumpA.repeat.set(2, 2);
+
         const folTexB = this.createFoliageTexture('#284121', ['#36542a', '#486c34', '#1b2d17', '#5d7e3b', '#2e4a24']);
+        folTexB.encoding = THREE.sRGBEncoding;
+        const folBumpB = new THREE.CanvasTexture(folTexB.image);
+        folBumpB.wrapS = THREE.RepeatWrapping; folBumpB.wrapT = THREE.RepeatWrapping; folBumpB.repeat.set(2, 2);
+
         const folTexC = this.createFoliageTexture('#223926', ['#2e4c32', '#3c613f', '#16271a', '#4d7348', '#27422c']);
-
-
+        folTexC.encoding = THREE.sRGBEncoding;
+        const folBumpC = new THREE.CanvasTexture(folTexC.image);
+        folBumpC.wrapS = THREE.RepeatWrapping; folBumpC.wrapT = THREE.RepeatWrapping; folBumpC.repeat.set(2, 2);
 
         const folMatA = new THREE.MeshStandardMaterial({
-
-            map: folTexA,
-            bumpMap: folTexA,
-            bumpScale: 0.075,
-            roughness: 0.86,
-            metalness: 0.01,
-            shadowSide: THREE.DoubleSide
-
+            map: folTexA, bumpMap: folBumpA, bumpScale: 0.070,
+            roughness: 0.90, metalness: 0.01, shadowSide: THREE.DoubleSide
         });
-
         const folMatB = new THREE.MeshStandardMaterial({
-
-            map: folTexB,
-            bumpMap: folTexB,
-            bumpScale: 0.075,
-            roughness: 0.84,
-            metalness: 0.01,
-            shadowSide: THREE.DoubleSide
-
+            map: folTexB, bumpMap: folBumpB, bumpScale: 0.070,
+            roughness: 0.89, metalness: 0.01, shadowSide: THREE.DoubleSide
+        });
+        const folMatC = new THREE.MeshStandardMaterial({
+            map: folTexC, bumpMap: folBumpC, bumpScale: 0.070,
+            roughness: 0.91, metalness: 0.01, shadowSide: THREE.DoubleSide
         });
 
-        const folMatC = new THREE.MeshStandardMaterial({
-
-            map: folTexC,
-            bumpMap: folTexC,
-            bumpScale: 0.075,
-            roughness: 0.86,
-            metalness: 0.01,
-            shadowSide: THREE.DoubleSide
-
+        // 2B. Textura alfa limpia para tarjetas de detalle de hojas en copas cercanas (Guía §4.1 y §4.4)
+        const leafCardCanvas = document.createElement('canvas');
+        leafCardCanvas.width = 256;
+        leafCardCanvas.height = 256;
+        const lctx = leafCardCanvas.getContext('2d');
+        lctx.clearRect(0, 0, 256, 256);
+        const leafPalette = ['#26421f', '#315226', '#3d632f', '#1c3218', '#4a6f35', '#2b4728'];
+        // Ramitas finas internas
+        lctx.strokeStyle = '#2a2016';
+        lctx.lineWidth = 3;
+        lctx.beginPath();
+        lctx.moveTo(128, 226); lctx.lineTo(128, 60);
+        lctx.moveTo(128, 175); lctx.lineTo(66, 118);
+        lctx.moveTo(128, 165); lctx.lineTo(192, 112);
+        lctx.moveTo(128, 118); lctx.lineTo(84, 72);
+        lctx.moveTo(128, 112); lctx.lineTo(176, 68);
+        lctx.stroke();
+        // Racimos de hojas ovaladas con bordes nítidos alfa
+        for (let i = 0; i < 68; i++) {
+            const ang = rand() * Math.PI * 2;
+            const rad = Math.pow(rand(), 0.62) * 92;
+            const cx = 128 + Math.cos(ang) * rad;
+            const cy = 126 + Math.sin(ang) * rad * 0.94;
+            const lw = 14 + rand() * 14;
+            const lh = 7 + rand() * 7;
+            lctx.save();
+            lctx.translate(cx, cy);
+            lctx.rotate(ang + (rand() - 0.5) * 0.9);
+            lctx.fillStyle = leafPalette[Math.floor(rand() * leafPalette.length)];
+            lctx.beginPath();
+            lctx.ellipse(0, 0, lw, lh, 0, 0, Math.PI * 2);
+            lctx.fill();
+            lctx.restore();
+        }
+        const leafCardTex = new THREE.CanvasTexture(leafCardCanvas);
+        leafCardTex.encoding = THREE.sRGBEncoding;
+        const leafCardMat = new THREE.MeshStandardMaterial({
+            map: leafCardTex,
+            alphaTest: 0.46,
+            side: THREE.DoubleSide,
+            roughness: 0.90,
+            metalness: 0.0
         });
 
         if (typeof this.setupDownwashOnlyShader === 'function') {
@@ -47449,399 +47381,192 @@ shader.fragmentShader = shader.fragmentShader.replace(
             this.setupDownwashOnlyShader(folMatC, 0.55, 'canopy');
         }
 
-
-
-        // 3. Posiciones de los árboles en los 4 lados del perímetro del cuadrado (100x100 m)
-
-        const halfW = (this.fieldWidth / 2) - 1.0;  // 58.25 m (+3m respecto a 55.25m previos)
-
-        const halfL = (this.fieldLength / 2) - 1.0; // 115.75 m (+3m respecto a 112.75m previos)
-
-        const spacing = 2.15; // Separación entre árboles (~45 árboles por lado)
-
-
-
+        // 3. Franja perimetral irregular con grupos, separaciones variables y pequeños claros (Guía §4.2)
+        const halfW = (this.fieldWidth / 2) - 0.8;
+        const halfL = (this.fieldLength / 2) - 0.8;
         const treeCoords = [];
 
+        const populateSide = (startVal, endVal, isHorizontal, fixedCoord, outSign, sideName) => {
+            let cursor = startVal;
+            while (cursor <= endVal) {
+                // Probabilidad de pequeño claro natural (~13%) que rompe la pared uniforme
+                if (rand() < 0.13 && cursor > startVal + 6 && cursor < endVal - 6) {
+                    cursor += 4.6 + rand() * 3.8;
+                    continue;
+                }
+                // Desviación perpendicular dentro de una franja de ~4.4 m (evita línea recta perfecta)
+                const depthOff = (rand() - 0.30) * 3.6 * outSign;
+                const alongOff = (rand() - 0.5) * 0.85;
+                const x = isHorizontal ? (cursor + alongOff) : (fixedCoord + depthOff);
+                const z = isHorizontal ? (fixedCoord + depthOff) : (cursor + alongOff);
+                treeCoords.push({ x, z, side: sideName, isSecondary: false });
 
+                // En grupos densos (~28%), añadir un segundo árbol escalonado ligeramente más afuera
+                if (rand() < 0.28) {
+                    const secDepth = (2.6 + rand() * 3.2) * outSign;
+                    const secAlong = (rand() - 0.5) * 2.2;
+                    const sx = isHorizontal ? (cursor + secAlong) : (fixedCoord + secDepth);
+                    const sz = isHorizontal ? (fixedCoord + secDepth) : (cursor + secAlong);
+                    treeCoords.push({ x: sx, z: sz, side: sideName, isSecondary: true });
+                }
 
-        // Lado Norte (+Z = halfL)
+                // Paso variable natural (2.3 m a 4.6 m)
+                cursor += 2.35 + rand() * 2.25;
+            }
+        };
 
-        for (let x = -halfW; x <= halfW; x += spacing) {
+        populateSide(-halfW, halfW, true,  halfL,  1, 'north');
+        populateSide(-halfW, halfW, true, -halfL, -1, 'south');
+        populateSide(-halfL + 3.0, halfL - 3.0, false,  halfW,  1, 'east');
+        populateSide(-halfL + 3.0, halfL - 3.0, false, -halfW, -1, 'west');
 
-            treeCoords.push({ x: x, z: halfL, side: 'north' });
-
-        }
-
-        // Lado Sur (-Z = -halfL)
-
-        for (let x = -halfW; x <= halfW; x += spacing) {
-
-            treeCoords.push({ x: x, z: -halfL, side: 'south' });
-
-        }
-
-        // Lado Este (+X = halfW)
-
-        for (let z = -halfL + spacing; z <= halfL - spacing; z += spacing) {
-
-            treeCoords.push({ x: halfW, z: z, side: 'east' });
-
-        }
-
-        // Lado Oeste (-X = -halfW)
-
-        for (let z = -halfL + spacing; z <= halfL - spacing; z += spacing) {
-
-            treeCoords.push({ x: -halfW, z: z, side: 'west' });
-
-        }
-
-
-
-        const numTrees = treeCoords.length;
-
-
-
-        // 4. Precomputar especificaciones de cada árbol con alturas de 8m, 6m y 10m
-
-        // Ciclo distribuido de alturas solicitado por el usuario: [8, 6, 10]
-
-        const heightCycle = [8.0, 6.0, 10.0, 8.0, 10.0, 6.0];
-
+        // 4. 5 variantes botánicas distintas (alturas 5.2m - 13.6m, anchura, silueta y tono) (Guía §4.2)
+        // 0: Ciprés/Eucalipto alto esbelto, 1: Encino ancho tipo sombrilla, 2: Árbol rural asimétrico,
+        // 3: Sotobosque compacto bajo, 4: Copa abierta escalonada de doble piso
         const treeSpecs = [];
-
-
-
-        let totalTrunks = numTrees;
-
+        let totalTrunks = treeCoords.length;
         let totalBranches = 0;
-
         let totalFoliageA = 0;
-
         let totalFoliageB = 0;
-
         let totalFoliageC = 0;
-
-
+        let totalLeafCards = 0;
 
         treeCoords.forEach((coord, idx) => {
+            const vPick = rand();
+            let variant = 0;
+            if (vPick < 0.20) variant = 0;
+            else if (vPick < 0.44) variant = 1;
+            else if (vPick < 0.66) variant = 2;
+            else if (vPick < 0.82) variant = 3;
+            else variant = 4;
 
-            const baseH = heightCycle[idx % heightCycle.length];
-
-            const jitterH = Math.sin(idx * 3.7) * 0.18;
-
-            const totalHeight = baseH + jitterH; // exactamente ~8.0m, ~6.0m o ~10.0m
-
-
-
-            // Pequeño desplazamiento orgánico sobre la línea perimetral
-
-            const jitterX = (Math.sin(idx * 4.3)) * 0.25;
-
-            const jitterZ = (Math.cos(idx * 4.3)) * 0.25;
-
-            const posX = coord.x + jitterX;
-
-            const posZ = coord.z + jitterZ;
-
-
-
-            // Parámetros alométricos botánicos proporcionales a la altura
-
-            let numBranches = 5;
-
-            let trunkBaseR = 0.24;
-
-            let trunkTopR = 0.15;
-
-            let trunkClearH = 2.0; // Altura del tronco antes de ramas mayores
-
-            let maxBranchL = 2.0;
-
-
-
-            if (baseH >= 9.5) {
-
-                // Árboles altos de 10 metros
-
-                numBranches = 7;
-
-                trunkBaseR = 0.36;
-
-                trunkTopR = 0.22;
-
-                trunkClearH = 2.8;
-
-                maxBranchL = 3.1;
-
-            } else if (baseH >= 7.5) {
-
-                // Árboles medianos de 8 metros
-
-                numBranches = 6;
-
-                trunkBaseR = 0.29;
-
-                trunkTopR = 0.18;
-
-                trunkClearH = 2.4;
-
-                maxBranchL = 2.5;
-
+            let totalHeight = 8.5, widthMult = 1.0, numBranches = 5, trunkClearFrac = 0.28, crownGeoType = 0;
+            if (variant === 0) {
+                totalHeight = 10.2 + rand() * 3.4; widthMult = 0.78; numBranches = 6; trunkClearFrac = 0.26; crownGeoType = 0;
+            } else if (variant === 1) {
+                totalHeight = 8.0 + rand() * 3.2;  widthMult = 1.32; numBranches = 7; trunkClearFrac = 0.30; crownGeoType = 1;
+            } else if (variant === 2) {
+                totalHeight = 7.4 + rand() * 3.1;  widthMult = 1.08; numBranches = 6; trunkClearFrac = 0.28; crownGeoType = 2;
+            } else if (variant === 3) {
+                totalHeight = 5.2 + rand() * 2.2;  widthMult = 0.95; numBranches = 4; trunkClearFrac = 0.22; crownGeoType = 1;
             } else {
-
-                // Árboles de 6 metros
-
-                numBranches = 5;
-
-                trunkBaseR = 0.23;
-
-                trunkTopR = 0.14;
-
-                trunkClearH = 1.9;
-
-                maxBranchL = 1.9;
-
+                totalHeight = 9.5 + rand() * 3.3;  widthMult = 1.15; numBranches = 7; trunkClearFrac = 0.34; crownGeoType = 2;
             }
 
-
-
-            // Generar las ramas divergentes que sobresalen
+            const posX = coord.x;
+            const posZ = coord.z;
+            const trunkBaseR = Math.max(0.18, totalHeight * 0.032) * (0.9 + rand() * 0.25);
+            const trunkTopR = trunkBaseR * 0.58;
+            const trunkClearH = Math.max(1.4, totalHeight * trunkClearFrac);
+            const maxBranchL = Math.max(1.5, totalHeight * 0.26 * widthMult);
+            const leanX = (rand() - 0.5) * 0.075;
+            const leanZ = (rand() - 0.5) * 0.075;
 
             const branches = [];
-
-            const treeBaseYaw = (idx * 1.37) % (Math.PI * 2);
-
-
-
+            const treeBaseYaw = rand() * Math.PI * 2;
             for (let b = 0; b < numBranches; b++) {
-
                 const bProgress = b / Math.max(1, numBranches - 1);
-
-                // Altura de inicio de la rama en el tronco
-
-                const startY = trunkClearH + bProgress * (totalHeight * 0.65 - trunkClearH);
-
-                
-
-                // Distribución radial de la rama
-
-                const branchYaw = treeBaseYaw + b * (Math.PI * 2 / numBranches) + (Math.sin(idx + b) * 0.25);
-
-                // Inclinación hacia arriba (pitch: 35° a 60° desde la vertical)
-
-                const pitchRad = (35.0 + (1.0 - bProgress) * 20.0 + (Math.sin(b * 2.1) * 8.0)) * (Math.PI / 180.0);
-
-                
-
-                // Longitud de la rama (más largas en la base, más cortas cerca de la copa)
-
-                const branchLen = maxBranchL * (0.65 + 0.45 * (1.0 - bProgress * 0.6)) * (0.90 + Math.abs(Math.sin(idx * 2 + b)) * 0.20);
-
-                const branchR = (trunkTopR * 0.55) * (1.0 - bProgress * 0.45);
-
-
-
-                const dirH = Math.sin(pitchRad); // Proyección horizontal
-
-                const dirY = Math.cos(pitchRad); // Proyección vertical
-
+                const startY = trunkClearH + bProgress * (totalHeight * 0.64 - trunkClearH);
+                const branchYaw = treeBaseYaw + b * ((Math.PI * 2) / numBranches) + (rand() - 0.5) * 0.55;
+                const pitchDeg = (variant === 0 ? 28.0 : 38.0) + (1.0 - bProgress) * 22.0 + (rand() - 0.5) * 14.0;
+                const pitchRad = pitchDeg * (Math.PI / 180.0);
+                const branchLen = maxBranchL * (0.58 + 0.48 * (1.0 - bProgress * 0.55)) * (0.82 + rand() * 0.35);
+                const branchR = (trunkTopR * 0.56) * (1.0 - bProgress * 0.42);
+                const dirH = Math.sin(pitchRad);
+                const dirY = Math.cos(pitchRad);
                 const dirX = dirH * Math.sin(branchYaw);
-
                 const dirZ = dirH * Math.cos(branchYaw);
-
-
-
                 branches.push({
-
-                    startY,
-
-                    dirX,
-
-                    dirY,
-
-                    dirZ,
-
-                    length: branchLen,
-
-                    radius: branchR,
-
+                    startY, dirX, dirY, dirZ,
+                    length: branchLen, radius: branchR,
                     tipX: posX + dirX * branchLen,
-
                     tipY: startY + dirY * branchLen,
-
                     tipZ: posZ + dirZ * branchLen,
-
                     midX: posX + dirX * (branchLen * 0.5),
-
                     midY: startY + dirY * (branchLen * 0.5),
-
                     midZ: posZ + dirZ * (branchLen * 0.5)
-
                 });
-
             }
-
-
-
             totalBranches += numBranches;
 
+            // Contar volúmenes de copa por variante
+            const puffBudget = numBranches + 3 + (variant === 4 ? 2 : 0) + Math.min(3, numBranches);
+            if (crownGeoType === 0) totalFoliageA += puffBudget;
+            else if (crownGeoType === 1) totalFoliageB += puffBudget;
+            else totalFoliageC += puffBudget;
 
-
-            // Masas de follaje por árbol:
-
-            const foliageCountForTree = 2 + numBranches + Math.floor(numBranches * 0.5);
-
-            
-
-            // Asignar a grupos de materiales equitativamente
-
-            for (let f = 0; f < foliageCountForTree; f++) {
-
-                if (f % 3 === 0) totalFoliageA++;
-
-                else if (f % 3 === 1) totalFoliageB++;
-
-                else totalFoliageC++;
-
-            }
-
-
-
-            // Radio máximo alcanzado por ramas y hojas para el radar
+            // Tarjetas de hojas selectivas para árboles cercanos al borde interno del campo (Guía §4.1-4.3)
+            const hasLeafDetail = !coord.isSecondary;
+            if (hasLeafDetail) totalLeafCards += 5;
 
             let maxRadialReach = 0;
-
             branches.forEach(br => {
-
-                const distH = Math.hypot(br.tipX - posX, br.tipZ - posZ) + 1.25; // incluye espesor del follaje
-
+                const distH = Math.hypot(br.tipX - posX, br.tipZ - posZ) + 1.15;
                 if (distH > maxRadialReach) maxRadialReach = distH;
+            });
+            maxRadialReach = Math.max(1.7, maxRadialReach);
 
+            const hueShift = (rand() - 0.5) * 0.055;
+            const satShift = (rand() - 0.5) * 0.14;
+            const lumShift = (rand() - 0.5) * 0.20;
+
+            treeSpecs.push({
+                idx, posX, posZ, totalHeight, widthMult, variant, crownGeoType,
+                trunkBaseR, trunkTopR, trunkHeight: trunkClearH, maxBranchReach: maxRadialReach,
+                leanX, leanZ, branches, side: coord.side, hasLeafDetail,
+                hueShift, satShift, lumShift
             });
 
-            maxRadialReach = Math.max(1.8, maxRadialReach);
-
-
-
-            const spec = {
-
-                idx,
-
-                posX,
-
-                posZ,
-
-                totalHeight,
-
-                trunkBaseR,
-
-                trunkTopR,
-
-                trunkHeight: trunkClearH,
-
-                maxBranchReach: maxRadialReach,
-
-                branches,
-
-                side: coord.side
-
-            };
-
-            treeSpecs.push(spec);
-
-
-
-            // Registro en árbol de obstáculos para el Radar y Frenado Automático
-
             const obsData = {
-
-                x: posX,
-
-                z: posZ,
-
-                baseY: 0.0,
-
-                topY: totalHeight,
-
-                trunkHeight: trunkClearH,
-
-                crownRadius: maxRadialReach,
-
-                trunkRadius: trunkBaseR,
-
-                name: `Árbol Rompeviento #${idx + 1} (${totalHeight.toFixed(1)}m)`
-
+                x: posX, z: posZ, baseY: 0.0, topY: totalHeight,
+                trunkHeight: trunkClearH, crownRadius: maxRadialReach, trunkRadius: trunkBaseR,
+                name: `Árbol Perimetral #${idx + 1} (${totalHeight.toFixed(1)}m)`
             };
-
             this.windbreakObstaclesDefault.push(obsData);
-
             this.treeObstacles.push(obsData);
-
         });
 
-
-
-        // 5. Creación de InstancedMesh compartidos (5 draw calls para todo el bosque perimetral)
-
-        // Tronco principal
-
-        const trunkGeo = new THREE.CylinderGeometry(0.70, 1.0, 1.0, 9);
-
+        // 5. InstancedMesh compartidos + sombras selectivas (Guía §4.3 y §5.1)
+        const trunkGeo = new THREE.CylinderGeometry(0.62, 1.0, 1.0, 8);
         const trunkInstMesh = new THREE.InstancedMesh(trunkGeo, barkMat1, totalTrunks);
-
         trunkInstMesh.castShadow = true;
-
         trunkInstMesh.receiveShadow = true;
 
-
-
-        // Ramas
-
-        const branchGeo = new THREE.CylinderGeometry(0.55, 1.0, 1.0, 8);
-
-        const branchInstMesh = new THREE.InstancedMesh(branchGeo, barkMat2, totalBranches);
-
+        const branchGeo = new THREE.CylinderGeometry(0.48, 1.0, 1.0, 7);
+        const branchInstMesh = new THREE.InstancedMesh(branchGeo, barkMat2, Math.max(1, totalBranches));
         branchInstMesh.castShadow = false;
-
         branchInstMesh.receiveShadow = true;
 
-
-
-        // 3 arquetipos distintos de copas orgánicas (cónica alta, frondosa ancha y asimétrica natural) sin subir draw calls
         const makeTreeCrownGeo = (style) => {
-            const g = new THREE.SphereGeometry(1.0, 8, 6);
+            const g = new THREE.SphereGeometry(1.0, 9, 7);
             const fp = g.attributes.position;
             for (let vi = 0; vi < fp.count; vi++) {
                 let vx = fp.getX(vi), vy = fp.getY(vi), vz = fp.getZ(vi);
                 const lobe1 = Math.sin(vx * 3.9 + vy * 2.8 + style * 1.7) * Math.cos(vz * 3.7 - vy * 2.2);
                 const lobe2 = Math.sin(vz * 6.4 - vx * 5.3 + style * 2.3) * Math.cos(vy * 5.1);
-                const disp = 1.0 + 0.19 * lobe1 + 0.09 * lobe2;
+                const disp = 1.0 + 0.22 * lobe1 + 0.11 * lobe2;
                 if (style === 0) {
-                    // Tipo A: copa cónica/piramidal estilizada (ciprés / eucalipto joven)
-                    const taper = 1.15 - Math.max(0.0, vy + 0.35) * 0.42;
-                    vx *= taper * disp * 0.86;
-                    vz *= taper * disp * 0.86;
-                    vy *= disp * 1.32;
+                    const taper = 1.16 - Math.max(0.0, vy + 0.35) * 0.46;
+                    vx *= taper * disp * 0.84;
+                    vz *= taper * disp * 0.84;
+                    vy *= disp * 1.38;
                 } else if (style === 1) {
-                    // Tipo B: copa ancha tipo sombrilla / encino extendido
-                    const yFlat = (vy > 0.25) ? (0.82 + 0.18 * (1.0 - vy)) : ((vy < -0.20) ? 0.72 : 1.0);
-                    vx *= disp * 1.24;
-                    vz *= disp * 1.18;
-                    vy *= disp * 0.84 * yFlat;
+                    const yFlat = (vy > 0.22) ? (0.80 + 0.20 * (1.0 - vy)) : ((vy < -0.20) ? 0.70 : 1.0);
+                    vx *= disp * 1.28;
+                    vz *= disp * 1.20;
+                    vy *= disp * 0.82 * yFlat;
                 } else {
-                    // Tipo C: copa asimétrica natural esculpida por viento con doble lóbulo
-                    const skewX = vy * 0.22;
-                    vx = (vx + skewX) * disp * 1.05;
+                    const skewX = vy * 0.26;
+                    vx = (vx + skewX) * disp * 1.08;
                     vz *= disp * 0.96;
-                    vy *= disp * 1.08;
+                    vy *= disp * 1.12;
                 }
                 fp.setXYZ(vi, vx, vy, vz);
             }
             g.computeVertexNormals();
             return g;
         };
+
         const folGeoA = makeTreeCrownGeo(0);
         const folGeoB = makeTreeCrownGeo(1);
         const folGeoC = makeTreeCrownGeo(2);
@@ -47855,42 +47580,59 @@ shader.fragmentShader = shader.fragmentShader.replace(
         folInstMeshB.receiveShadow = true;
 
         const folInstMeshC = new THREE.InstancedMesh(folGeoC, folMatC, Math.max(1, totalFoliageC));
-
         folInstMeshC.castShadow = true;
-
         folInstMeshC.receiveShadow = true;
 
-
+        // Geometría cruzada de 2 planos para tarjetas de detalle de hojas (sin sombras dinámicas por hoja, Guía §4.4)
+        const cardP1 = new THREE.PlaneGeometry(2.15, 2.15);
+        const cardP2 = new THREE.PlaneGeometry(2.15, 2.15);
+        cardP2.rotateY(Math.PI * 0.5);
+        const mergedCardPos = new Float32Array(cardP1.attributes.position.array.length * 2);
+        mergedCardPos.set(cardP1.attributes.position.array, 0);
+        mergedCardPos.set(cardP2.attributes.position.array, cardP1.attributes.position.array.length);
+        const mergedCardNorm = new Float32Array(cardP1.attributes.normal.array.length * 2);
+        mergedCardNorm.set(cardP1.attributes.normal.array, 0);
+        mergedCardNorm.set(cardP2.attributes.normal.array, cardP1.attributes.normal.array.length);
+        const mergedCardUv = new Float32Array(cardP1.attributes.uv.array.length * 2);
+        mergedCardUv.set(cardP1.attributes.uv.array, 0);
+        mergedCardUv.set(cardP2.attributes.uv.array, cardP1.attributes.uv.array.length);
+        const idx1 = cardP1.index.array;
+        const idx2 = cardP2.index.array;
+        const mergedCardIdx = new Uint16Array(idx1.length + idx2.length);
+        mergedCardIdx.set(idx1, 0);
+        for (let k = 0; k < idx2.length; k++) mergedCardIdx[idx1.length + k] = idx2[k] + 4;
+        const leafCardGeo = new THREE.BufferGeometry();
+        leafCardGeo.setAttribute('position', new THREE.BufferAttribute(mergedCardPos, 3));
+        leafCardGeo.setAttribute('normal', new THREE.BufferAttribute(mergedCardNorm, 3));
+        leafCardGeo.setAttribute('uv', new THREE.BufferAttribute(mergedCardUv, 2));
+        leafCardGeo.setIndex(new THREE.BufferAttribute(mergedCardIdx, 1));
+        const leafCardInstMesh = new THREE.InstancedMesh(leafCardGeo, leafCardMat, Math.max(1, totalLeafCards));
+        leafCardInstMesh.castShadow = false;
+        leafCardInstMesh.receiveShadow = true;
 
         const dummy = new THREE.Object3D();
-
         const upVec = new THREE.Vector3(0, 1, 0);
-
         const branchDir = new THREE.Vector3();
-
-
+        const puffColor = new THREE.Color();
 
         let branchIdx = 0;
+        let folIdxA = 0, folIdxB = 0, folIdxC = 0;
+        let cardIdx = 0;
 
-        let folIdxA = 0;
-
-        let folIdxB = 0;
-
-        let folIdxC = 0;
-
-
-
-        const puffColor = new THREE.Color();
-        const addFoliagePuff = (px, py, pz, sx, sy, sz, rx, ry, rz, matGroup) => {
+        const addFoliagePuff = (px, py, pz, sx, sy, sz, rx, ry, rz, matGroup, spec) => {
             const hKey = Math.sin(px * 0.73 + pz * 0.41 + py * 1.19);
-            const vStretch = 0.80 + Math.abs(hKey) * 0.48;
-            const wStretch = 0.82 + Math.abs(Math.cos(px * 0.51 - pz * 0.67)) * 0.44;
+            const vStretch = 0.80 + Math.abs(hKey) * 0.44;
+            const wStretch = 0.84 + Math.abs(Math.cos(px * 0.51 - pz * 0.67)) * 0.42;
             dummy.position.set(px, py, pz);
-            dummy.scale.set(sx * wStretch, sy * vStretch, sz * (0.85 + Math.abs(Math.sin(pz * 0.91)) * 0.36));
+            dummy.scale.set(sx * wStretch, sy * vStretch, sz * (0.85 + Math.abs(Math.sin(pz * 0.91)) * 0.34));
             dummy.rotation.set(rx + hKey * 0.18, ry + hKey * 1.4, rz + Math.cos(px * 0.37) * 0.16);
             dummy.updateMatrix();
 
-            puffColor.setHSL(0.27 + hKey * 0.032, 0.16 + Math.abs(hKey) * 0.12, 0.84 + Math.cos(px * 0.29 + pz * 0.23) * 0.14);
+            // Variación controlada de tono por ejemplar y dentro de la copa (Guía §4.4)
+            const hue = 0.275 + (spec ? spec.hueShift : 0) + hKey * 0.025;
+            const sat = Math.max(0.08, Math.min(0.42, 0.22 + (spec ? spec.satShift : 0) + Math.abs(hKey) * 0.08));
+            const lum = Math.max(0.62, Math.min(1.00, 0.82 + (spec ? spec.lumShift : 0) + Math.cos(px * 0.29 + pz * 0.23) * 0.10));
+            puffColor.setHSL(hue, sat, lum);
 
             if (matGroup === 0 && folIdxA < totalFoliageA) {
                 folInstMeshA.setColorAt(folIdxA, puffColor);
@@ -47904,218 +47646,181 @@ shader.fragmentShader = shader.fragmentShader.replace(
             }
         };
 
-
-
         treeSpecs.forEach((spec, tIdx) => {
-
-            // A. Posicionar Tronco Principal (se extiende desde y=0 hasta ~72% de la altura total)
-
-            const mainStemH = spec.totalHeight * 0.72;
-
+            // A. Tronco principal con ligera inclinación orgánica
+            const mainStemH = spec.totalHeight * (spec.variant === 4 ? 0.78 : 0.70);
             dummy.position.set(spec.posX, mainStemH * 0.5, spec.posZ);
-
             dummy.scale.set(spec.trunkBaseR, mainStemH, spec.trunkBaseR);
-
-            dummy.rotation.set(0, (tIdx * 0.7), 0);
-
+            dummy.rotation.set(spec.leanX, (tIdx * 0.7), spec.leanZ);
             dummy.updateMatrix();
-
             trunkInstMesh.setMatrixAt(tIdx, dummy.matrix);
 
-
-
-            // B. Posicionar Ramas Divergentes que Sobresalen
-
+            // B. Ramas divergentes visibles (evitan sensación de esferas flotantes)
             spec.branches.forEach((br, bIdx) => {
-
                 branchDir.set(br.dirX, br.dirY, br.dirZ).normalize();
-
                 dummy.position.set(br.midX, br.midY, br.midZ);
-
                 dummy.quaternion.setFromUnitVectors(upVec, branchDir);
-
                 dummy.scale.set(br.radius, br.length, br.radius);
-
                 dummy.updateMatrix();
+                if (branchIdx < totalBranches) branchInstMesh.setMatrixAt(branchIdx++, dummy.matrix);
 
-                branchInstMesh.setMatrixAt(branchIdx++, dummy.matrix);
+                const puffSizeR = ((br.length * 0.42) + 0.36) * spec.widthMult;
+                const puffH = puffSizeR * (spec.variant === 0 ? 1.12 : (0.82 + (bIdx % 2) * 0.18));
+                addFoliagePuff(br.tipX, br.tipY, br.tipZ, puffSizeR, puffH, puffSizeR * 0.94, bIdx * 0.35, tIdx * 0.8, 0, spec.crownGeoType, spec);
 
-
-
-                // C. Cluster de follaje en la punta de cada rama (la amenaza visual que sobresale)
-
-                const puffSizeR = (br.length * 0.42) + 0.35;
-
-                const puffH = puffSizeR * (0.85 + (bIdx % 2) * 0.20);
-
-                const matGroup = (tIdx + bIdx) % 3;
-
-                addFoliagePuff(
-
-                    br.tipX,
-
-                    br.tipY,
-
-                    br.tipZ,
-
-                    puffSizeR,
-
-                    puffH,
-
-                    puffSizeR * 0.95,
-
-                    (bIdx * 0.4),
-
-                    (tIdx * 0.8),
-
-                    0,
-
-                    matGroup
-
-                );
-
-
-
-                // D. Cluster secundario en ramas largas inferiores para dar follaje denso
-
-                if (bIdx < 3 && br.length > 2.0) {
-
-                    const midPuffR = puffSizeR * 0.75;
-
+                if (bIdx < 3 && br.length > 1.8) {
+                    const midPuffR = puffSizeR * 0.72;
                     addFoliagePuff(
-
-                        br.midX + (br.dirZ * 0.35),
-
-                        br.midY + 0.15,
-
-                        br.midZ - (br.dirX * 0.35),
-
-                        midPuffR,
-
-                        midPuffR * 0.9,
-
-                        midPuffR,
-
-                        0.2,
-
-                        (bIdx * 1.1),
-
-                        0,
-
-                        (matGroup + 1) % 3
-
+                        br.midX + (br.dirZ * 0.32), br.midY + 0.15, br.midZ - (br.dirX * 0.32),
+                        midPuffR, midPuffR * 0.88, midPuffR, 0.2, bIdx * 1.1, 0, spec.crownGeoType, spec
                     );
-
                 }
-
             });
 
+            // C. Volumen central + cúspide quebrada irregular
+            const crownCenterY = spec.totalHeight * 0.73;
+            const crownRadius = (1.35 + spec.totalHeight * 0.085) * spec.widthMult;
+            addFoliagePuff(spec.posX, crownCenterY, spec.posZ, crownRadius, crownRadius * (spec.variant === 0 ? 1.48 : 1.18), crownRadius, 0, tIdx * 0.5, 0, spec.crownGeoType, spec);
 
+            const apexY = spec.totalHeight - 0.65;
+            const apexR = crownRadius * (spec.variant === 0 ? 0.56 : 0.68);
+            addFoliagePuff(spec.posX + Math.sin(tIdx * 1.9) * 0.28, apexY, spec.posZ + Math.cos(tIdx * 1.7) * 0.28, apexR, apexR * 1.22, apexR, 0.1, tIdx * 0.9, 0, spec.crownGeoType, spec);
 
-            // E. Copa Central Superior (da volumen y remate al árbol en 6m, 8m o 10m)
+            // Sub-copa desplazada para variante 4 (silueta superior abierta y quebrada contra el cielo)
+            if (spec.variant === 4) {
+                const offA = tIdx * 2.13;
+                addFoliagePuff(spec.posX + Math.cos(offA) * 1.45, spec.totalHeight * 0.86, spec.posZ + Math.sin(offA) * 1.45, apexR * 0.95, apexR * 1.05, apexR * 0.90, 0.15, offA, 0.1, spec.crownGeoType, spec);
+                addFoliagePuff(spec.posX - Math.cos(offA) * 1.15, spec.totalHeight * 0.64, spec.posZ - Math.sin(offA) * 1.15, apexR * 0.85, apexR * 0.85, apexR * 0.85, -0.1, offA + 1.2, 0, spec.crownGeoType, spec);
+            }
 
-            const crownCenterY = spec.totalHeight * 0.75;
-
-            const crownRadius = (spec.totalHeight >= 9.5) ? 2.1 : ((spec.totalHeight >= 7.5) ? 1.75 : 1.45);
-
-            addFoliagePuff(
-
-                spec.posX,
-
-                crownCenterY,
-
-                spec.posZ,
-
-                crownRadius,
-
-                crownRadius * 1.35,
-
-                crownRadius,
-
-                0,
-
-                (tIdx * 0.5),
-
-                0,
-
-                tIdx % 3
-
-            );
-
-
-
-            // F. Remate de la copa en la cúspide (ápice a la altura exacta de 6m, 8m o 10m)
-
-            const apexY = spec.totalHeight - 0.75;
-
-            const apexR = crownRadius * 0.65;
-
-            addFoliagePuff(
-
-                spec.posX + (Math.sin(tIdx) * 0.12),
-
-                apexY,
-
-                spec.posZ + (Math.cos(tIdx) * 0.12),
-
-                apexR,
-
-                apexR * 1.25,
-
-                apexR,
-
-                0.1,
-
-                (tIdx * 0.9),
-
-                0,
-
-                (tIdx + 1) % 3
-
-            );
-
+            // D. Tarjetas de hojas en la periferia de la copa para árboles cercanos (rompen bordes geométricos)
+            if (spec.hasLeafDetail) {
+                for (let c = 0; c < 5; c++) {
+                    if (cardIdx >= totalLeafCards) break;
+                    const ca = (c / 5.0) * Math.PI * 2 + tIdx * 0.7;
+                    const cr = crownRadius * (0.72 + (c % 2) * 0.34);
+                    const cy = spec.totalHeight * (0.52 + (c / 5.0) * 0.42);
+                    const cs = 0.82 + (spec.totalHeight / 12.0) * 0.65;
+                    dummy.position.set(spec.posX + Math.cos(ca) * cr, cy, spec.posZ + Math.sin(ca) * cr);
+                    dummy.rotation.set((rand() - 0.5) * 0.35, ca + rand() * 1.2, (rand() - 0.5) * 0.35);
+                    dummy.scale.set(cs, cs * (0.85 + rand() * 0.32), cs);
+                    dummy.updateMatrix();
+                    puffColor.setHSL(0.28 + spec.hueShift, 0.20, 0.78 + spec.lumShift * 0.6);
+                    leafCardInstMesh.setColorAt(cardIdx, puffColor);
+                    leafCardInstMesh.setMatrixAt(cardIdx++, dummy.matrix);
+                }
+            }
         });
 
+        // 6. Cinturón exterior lejano LOD de siluetas de bajo costo detrás del perímetro (Guía §4.2-4.3 y §6.2)
+        const distantCoords = [];
+        const addDistantLine = (startVal, endVal, isHoriz, basePos, outSign) => {
+            let cur = startVal;
+            while (cur <= endVal) {
+                const depth = (9.5 + rand() * 13.5) * outSign;
+                const x = isHoriz ? cur : (basePos + depth);
+                const z = isHoriz ? (basePos + depth) : cur;
+                distantCoords.push({ x, z, h: 7.5 + rand() * 9.5, w: 2.2 + rand() * 2.4 });
+                cur += 4.2 + rand() * 3.8;
+            }
+        };
+        addDistantLine(-halfW - 18, halfW + 18, true,  halfL,  1);
+        addDistantLine(-halfW - 18, halfW + 18, true, -halfL, -1);
+        addDistantLine(-halfL - 12, halfL + 12, false,  halfW,  1);
+        addDistantLine(-halfL - 12, halfL + 12, false, -halfW, -1);
 
+        const distSilGeo = makeTreeCrownGeo(1);
+        distSilGeo.scale(0.85, 0.55, 0.85);
+        distSilGeo.translate(0, 0.52, 0);
+        this.distantTreeSilMat = new THREE.MeshStandardMaterial({
+            color: 0x2c472f,
+            roughness: 0.96,
+            metalness: 0.0,
+            flatShading: true
+        });
+        const distantTreeInstMesh = new THREE.InstancedMesh(distSilGeo, this.distantTreeSilMat, distantCoords.length);
+        distantTreeInstMesh.castShadow = false;
+        distantTreeInstMesh.receiveShadow = false;
+        distantCoords.forEach((dc, di) => {
+            dummy.position.set(dc.x, -0.3, dc.z);
+            dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+            dummy.scale.set(dc.w, dc.h, dc.w * (0.85 + rand() * 0.3));
+            dummy.updateMatrix();
+            distantTreeInstMesh.setMatrixAt(di, dummy.matrix);
+        });
+        distantTreeInstMesh.instanceMatrix.needsUpdate = true;
+
+        trunkInstMesh.count = totalTrunks;
+        branchInstMesh.count = branchIdx;
+        folInstMeshA.count = folIdxA;
+        folInstMeshB.count = folIdxB;
+        folInstMeshC.count = folIdxC;
+        leafCardInstMesh.count = cardIdx;
 
         trunkInstMesh.instanceMatrix.needsUpdate = true;
-
         branchInstMesh.instanceMatrix.needsUpdate = true;
-
         folInstMeshA.instanceMatrix.needsUpdate = true;
-
         folInstMeshB.instanceMatrix.needsUpdate = true;
-
         folInstMeshC.instanceMatrix.needsUpdate = true;
+        leafCardInstMesh.instanceMatrix.needsUpdate = true;
         if (folInstMeshA.instanceColor) folInstMeshA.instanceColor.needsUpdate = true;
         if (folInstMeshB.instanceColor) folInstMeshB.instanceColor.needsUpdate = true;
         if (folInstMeshC.instanceColor) folInstMeshC.instanceColor.needsUpdate = true;
-
-
+        if (leafCardInstMesh.instanceColor) leafCardInstMesh.instanceColor.needsUpdate = true;
 
         this.windbreakGroup.add(trunkInstMesh);
-
         this.windbreakGroup.add(branchInstMesh);
-
         this.windbreakGroup.add(folInstMeshA);
-
         this.windbreakGroup.add(folInstMeshB);
-
         this.windbreakGroup.add(folInstMeshC);
-
-
+        this.windbreakGroup.add(leafCardInstMesh);
+        this.windbreakGroup.add(distantTreeInstMesh);
 
         this.scene.add(this.windbreakGroup);
-
     }
 
-
-
     /**
-
-     * Genera una textura procedural de corteza leñosa con surcos longitudinales
-
+     * Partículas ambientales muy escasas dentro del área iluminada por el foco del dron (Guía §6.3)
      */
+    _initAmbientLightDust() {
+        const count = 48;
+        const pos = new Float32Array(count * 3);
+        const phase = new Float32Array(count);
+        for (let i = 0; i < count; i++) {
+            pos[i * 3 + 0] = (Math.random() - 0.5) * 4.4;
+            pos[i * 3 + 1] = -Math.random() * 2.4;
+            pos[i * 3 + 2] = 0.5 + Math.random() * 5.2;
+            phase[i] = Math.random() * Math.PI * 2;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 32;
+        const ctx = c.getContext('2d');
+        const gr = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gr.addColorStop(0.0, 'rgba(255, 248, 228, 0.9)');
+        gr.addColorStop(0.45, 'rgba(255, 244, 215, 0.35)');
+        gr.addColorStop(1.0, 'rgba(255, 240, 200, 0.0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(0, 0, 32, 32);
+        const tex = new THREE.CanvasTexture(c);
+        const m = new THREE.PointsMaterial({
+            map: tex,
+            size: 0.085,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            sizeAttenuation: true
+        });
+        this.ambientDustPoints = new THREE.Points(g, m);
+        this.ambientDustPoints.name = 'Night_Ambient_Dust_Motes';
+        this.ambientDustPoints.frustumCulled = false;
+        this.ambientDustPoints.visible = false;
+        this._ambientDustPhases = phase;
+        this._ambientDustBasePos = new Float32Array(pos);
+        this.scene.add(this.ambientDustPoints);
+    }
 
     createBarkTexture(baseColor, darkColor, lightColor) {
         const canvas = document.createElement('canvas');
@@ -48325,7 +48030,42 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     update(dt) {
+        // Actualizar polvo ambiental escaso en el haz nocturno y LOD por distancia de volúmenes (Guía §3.4 y §6.3)
+        const appRef = (typeof window !== 'undefined' && window.app) ? window.app : null;
+        if (appRef && appRef.drone && appRef.camera) {
+            const dObj = appRef.drone;
+            const camDist = appRef.camera.position.distanceTo(dObj.position);
+            const litOn = !!dObj.headlightEnabled;
+            // Simplificar / ocultar conos volumétricos cuando la cámara está lejos (> 44 m)
+            if (dObj.group) {
+                const showVol = litOn && (camDist < 44.0);
+                dObj.group.traverse(o => {
+                    if (o.name === 'DJI_Night_LED_LitFX') o.visible = showVol;
+                });
+            }
+            // Partículas ambientales escasas solo dentro del área iluminada y a corta/media distancia
+            if (this.ambientDustPoints) {
+                const showDust = false;
+                this.ambientDustPoints.visible = showDust;
+                if (showDust) {
+                    this.ambientDustPoints.position.copy(dObj.position);
+                    this.ambientDustPoints.quaternion.copy(dObj.quaternion);
+                    const pa = this.ambientDustPoints.geometry.attributes.position.array;
+                    const base = this._ambientDustBasePos;
+                    const ph = this._ambientDustPhases;
+                    const tNow = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.0007;
+                    for (let i = 0; i < ph.length; i++) {
+                        const i3 = i * 3;
+                        pa[i3 + 0] = base[i3 + 0] + Math.sin(tNow + ph[i]) * 0.16;
+                        pa[i3 + 1] = base[i3 + 1] + Math.cos(tNow * 0.8 + ph[i] * 1.3) * 0.12;
+                        pa[i3 + 2] = base[i3 + 2] + Math.sin(tNow * 0.6 + ph[i] * 0.7) * 0.14;
+                    }
+                    this.ambientDustPoints.geometry.attributes.position.needsUpdate = true;
+                }
+            }
+        }
         // 1. Manga de viento dinámica y vector de viento para vegetación flexible (caña)
+
         const windDirDeg = (CONFIG.wind && CONFIG.wind.randomizeSpeed && CONFIG.wind.currentDirection !== undefined)
             ? CONFIG.wind.currentDirection
             : ((CONFIG.wind && CONFIG.wind.direction) || 45.0);
@@ -54216,6 +53956,7 @@ class CargoSystem {
         lctx.fillText('CABO 12 M', 128, 95);
 
         const labelTex = new THREE.CanvasTexture(labelCanvas);
+        labelTex.encoding = THREE.sRGBEncoding;
         const labelMat = new THREE.MeshBasicMaterial({ map: labelTex });
         const labelPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), labelMat);
         labelPlate.position.set(0, 0, depth / 2 + 0.005);
@@ -58188,8 +57929,9 @@ class AgriSimulatorApp3 {
             this.renderer.shadowMap.enabled = false;
         }
         try {
+            this.renderer.outputEncoding = THREE.sRGBEncoding;
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            this.renderer.toneMappingExposure = 1.05;
+            this.renderer.toneMappingExposure = 1.00;
         } catch (e) {}
         // Iluminación Basada en Imagen (IBL procedural CubeTexture 6 caras compatible 100% con Three.js r128):
         // Reflejos realistas del cielo, sol y rebote cálido de tierra en carbono, aluminio, lentes y tanques (~0 FPS)
@@ -58229,11 +57971,12 @@ class AgriSimulatorApp3 {
                     makeFace('side'), makeFace('side')
                 ];
                 const cubeTex = new THREE.CubeTexture(faces);
+                cubeTex.encoding = THREE.sRGBEncoding;
                 cubeTex.needsUpdate = true;
                 return cubeTex;
             };
-            this.dayEnvRT = { texture: buildCubeEnv('#2a6ec0', '#6daee2', '#dbeaf7', '#6c543c', 'rgba(255,244,214,0.85)') };
-            this.nightEnvRT = { texture: buildCubeEnv('#080f22', '#131f3a', '#262332', '#12151e', 'rgba(255,130,70,0.35)') };
+            this.dayEnvRT = { texture: buildCubeEnv('#2a6ec0', '#6daee2', '#dbeaf7', '#6c543c', 'rgba(255,244,214,0.82)') };
+            this.nightEnvRT = { texture: buildCubeEnv('#040814', '#0a1224', '#131c30', '#07090f', 'rgba(115,150,215,0.14)') };
             this.scene.environment = this.dayEnvRT.texture;
         } catch (e) {
             console.warn('[FlyMomo PBR] CubeEnv IBL omitido:', e);
@@ -63892,6 +63635,33 @@ class AgriSimulatorApp3 {
 
      */
 
+    getRenderStats() {
+        const r = this.renderer;
+        let visibleLights = 0, shadowLights = 0;
+        if (this.scene) {
+            this.scene.traverse(o => {
+                if (o.isLight && o.visible && o.intensity > 0) {
+                    visibleLights++;
+                    if (o.castShadow) shadowLights++;
+                }
+            });
+        }
+        return {
+            calls: r && r.info ? r.info.render.calls : 0,
+            triangles: r && r.info ? r.info.render.triangles : 0,
+            geometries: r && r.info ? r.info.memory.geometries : 0,
+            textures: r && r.info ? r.info.memory.textures : 0,
+            visibleLights,
+            shadowLights,
+            isNight: !!this.isNightMode,
+            fogDensity: (this.scene && this.scene.fog && this.scene.fog.density !== undefined) ? this.scene.fog.density : 0,
+            pixelRatio: r ? r.getPixelRatio() : 1,
+            outputEncoding: r ? r.outputEncoding : null,
+            toneMapping: r ? r.toneMapping : null,
+            toneMappingExposure: r ? r.toneMappingExposure : null
+        };
+    }
+
     setNightMode(enabled) {
 
         this.isNightMode = !!enabled;
@@ -63920,9 +63690,10 @@ class AgriSimulatorApp3 {
 
             const ud = this.drone.group.userData;
 
-            if (ud.frontSpotLight) { ud.frontSpotLight.intensity = this.isNightMode ? 3.0 : 0; ud.frontSpotLight.visible = this.isNightMode; }
+            if (this.renderer) this.renderer.toneMappingExposure = this.isNightMode ? 0.98 : 1.00;
+            if (ud.frontSpotLight) { ud.frontSpotLight.intensity = this.isNightMode ? 2.45 : 0; ud.frontSpotLight.visible = this.isNightMode; }
 
-            if (ud.bottomSpotLight) { ud.bottomSpotLight.intensity = this.isNightMode ? 2.2 : 0; ud.bottomSpotLight.visible = this.isNightMode; }
+            if (ud.bottomSpotLight) { ud.bottomSpotLight.intensity = this.isNightMode ? 1.55 : 0; ud.bottomSpotLight.visible = this.isNightMode; }
 
             if (ud.ledMatrixMaterial) { ud.ledMatrixMaterial.toneMapped = !this.isNightMode; ud.ledMatrixMaterial.color.setHex(this.isNightMode ? 0xffffff : 0xbda64e); }
 
@@ -63940,7 +63711,7 @@ class AgriSimulatorApp3 {
 
                 ud.armLights.forEach(al => {
 
-                    al.intensity = this.isNightMode ? 1.1 : 0;
+                    al.intensity = this.isNightMode ? 1.55 : 0;
                     al.visible = this.isNightMode;
 
                 });
@@ -63959,15 +63730,15 @@ class AgriSimulatorApp3 {
 
             if (ud.navLedMaterials) {
 
-                if (ud.navLedMaterials.red) ud.navLedMaterials.red.color.setHex(this.isNightMode ? 0xff0020 : 0x3a0808);
+                if (ud.navLedMaterials.red) { ud.navLedMaterials.red.toneMapped = !this.isNightMode; ud.navLedMaterials.red.color.setHex(this.isNightMode ? 0xff2238 : 0x4a0c12); }
 
-                if (ud.navLedMaterials.green) ud.navLedMaterials.green.color.setHex(this.isNightMode ? 0x00ff33 : 0x0a2a12);
+                if (ud.navLedMaterials.green) { ud.navLedMaterials.green.toneMapped = !this.isNightMode; ud.navLedMaterials.green.color.setHex(this.isNightMode ? 0x16ff66 : 0x0e3818); }
 
                 if (ud.navLedMaterials.headlight) ud.navLedMaterials.headlight.color.setHex(this.isNightMode ? 0xfffaea : 0x282c34);
 
-                if (ud.navLedMaterials.downlight) ud.navLedMaterials.downlight.color.setHex(this.isNightMode ? 0xf0f8ff : 0x20242b);
+                if (ud.navLedMaterials.downlight) { ud.navLedMaterials.downlight.toneMapped = !this.isNightMode; ud.navLedMaterials.downlight.color.setHex(this.isNightMode ? 0xffffff : 0xafa262); }
 
-                if (ud.navLedMaterials.ledMatrix) ud.navLedMaterials.ledMatrix.color.setHex(this.isNightMode ? 0xffea00 : 0x221a00);
+                if (ud.navLedMaterials.ledMatrix) { ud.navLedMaterials.ledMatrix.toneMapped = !this.isNightMode; ud.navLedMaterials.ledMatrix.color.setHex(this.isNightMode ? 0xffffff : 0xbda64e); }
 
             }
 
