@@ -43405,7 +43405,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         // Tronco basal leñoso / suberoso
 
                 const trunkMat = new THREE.MeshStandardMaterial({
-            color: 0x554c38,
+            color: new THREE.Color(0x4e4430).convertSRGBToLinear(),
             roughness: 0.88,
             metalness: 0.08
         });
@@ -43415,7 +43415,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         // Pencas / Cladodios carnosos verdes (con flexión y oscilación unificada por downwash)
         const padMat = new THREE.MeshStandardMaterial({
-            color: 0x33681e,
+            color: new THREE.Color(0x2b5e19).convertSRGBToLinear(),
             roughness: 0.65,
             metalness: 0.08
         });
@@ -43426,7 +43426,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         // 4 materiales de floración / tunas según variedad (sincronizados exactamente con tronco y pencas)
         const flowerMats = VARIETIES.map(v => {
             const mat = new THREE.MeshStandardMaterial({
-                color: v.flowerColor,
+                color: new THREE.Color(v.flowerColor).convertSRGBToLinear(),
                 emissive: v.emissiveColor,
                 emissiveIntensity: 0.30,
                 roughness: 0.55,
@@ -43446,7 +43446,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const moundMat = new THREE.MeshStandardMaterial({
 
-            color: 0x33251a,
+            color: new THREE.Color(0x33251a).convertSRGBToLinear(),
 
             roughness: 0.88,
 
@@ -43900,7 +43900,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const cornFoliageMat = new THREE.MeshStandardMaterial({
 
-            color: 0x367220,
+            color: new THREE.Color(0x2e681b).convertSRGBToLinear(),
 
             roughness: 0.68,
 
@@ -43920,7 +43920,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const cornTasselMat = new THREE.MeshStandardMaterial({
 
-            color: 0xdba738,
+            color: new THREE.Color(0xc9962e).convertSRGBToLinear(),
 
             roughness: 0.72,
 
@@ -43940,7 +43940,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const cornMoundMat = new THREE.MeshStandardMaterial({
 
-            color: 0x33251a,
+            color: new THREE.Color(0x33251a).convertSRGBToLinear(),
 
             roughness: 0.88,
 
@@ -44619,30 +44619,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
             };
         }
 
-        // Zona Sur de Banano (Z: -108.5 a -4.5) elevada +0.28 m sobre suelo base para lucir 3 canales de riego reflejantes
+        // Zona Sur de Banano (Z: -108.5 a -4.5) terreno continuo limpio sin canaletas de agua
         if (z <= -4.5 && z >= -108.5 && Math.abs(x) <= 50.5) {
             const rampT = (z > -6.5) ? Math.max(0.0, Math.min(1.0, (-4.5 - z) / 2.0)) : 1.0;
             const landBaseY = 0.28 * (0.5 - 0.5 * Math.cos(rampT * Math.PI));
-            const canalCenters = [-32.0, 0.0, 32.0];
-            let minCanalDist = 999.0;
-            for (let c = 0; c < canalCenters.length; c++) {
-                const dc = Math.abs(x - canalCenters[c]);
-                if (dc < minCanalDist) minCanalDist = dc;
-            }
-            if (minCanalDist < 1.35 && z <= -6.8 && z >= -106.5) {
-                const bankT = Math.max(0.0, Math.min(1.0, (1.35 - minCanalDist) / 0.55));
-                const bedY = landBaseY - 0.26 * (0.5 - 0.5 * Math.cos(bankT * Math.PI));
-                return {
-                    inRiceZone: false,
-                    inBananaZone: true,
-                    inCanal: minCanalDist < 1.12,
-                    tierIndex: 0,
-                    tierElev: 0.0,
-                    waterY: 0.20,
-                    groundY: bedY,
-                    isBund: false
-                };
-            }
             return {
                 inRiceZone: false,
                 inBananaZone: true,
@@ -45299,7 +45279,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const basinGeo = new THREE.CylinderGeometry(0.75, 0.85, 0.04, 16);
 
-        const basinMat = new THREE.MeshStandardMaterial({ color: 0x22160d, roughness: 0.95 });
+        const basinMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x22160d).convertSRGBToLinear(), roughness: 0.95 });
 
         if (typeof this.setupWetShader === 'function') {
 
@@ -45316,6 +45296,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         // Tronco leñoso principal (altura 1.25 m)
 
         const barkTexN = this.createBarkTexture('#3a2c1e', '#23180f', '#544230');
+        barkTexN.encoding = THREE.sRGBEncoding;
 
         const trunkMatN = new THREE.MeshStandardMaterial({ map: barkTexN, roughness: 0.88, metalness: 0.05 });
 
@@ -45347,7 +45328,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         // Follaje perenne denso de cítrico (Citrus sinensis)
 
-        const folTexN = this.createFoliageTexture('#254d20', ['#31662a', '#418237', '#1b3817', '#4da143']);
+        const folTexN = this.createFoliageTexture('#1e4419', ['#295922', '#356f2c', '#163112', '#3e8434']);
+        folTexN.encoding = THREE.sRGBEncoding;
 
         const foliageMatN = new THREE.MeshStandardMaterial({
 
@@ -45401,7 +45383,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const orangeFruitMat = new THREE.MeshStandardMaterial({
 
-            color: 0xff7a00,
+            color: new THREE.Color(0xff7a00).convertSRGBToLinear(),
 
             roughness: 0.38,
 
@@ -45871,7 +45853,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const groundGeo = createPotreroPastureGeo(0.12);
 
         this.potreroTerrainMat = new THREE.MeshStandardMaterial({
-            color: 0x4a6b2f,
+            color: new THREE.Color(0x3f6426).convertSRGBToLinear(),
             roughness: 0.9,
             metalness: 0.05,
             flatShading: false,
@@ -45911,8 +45893,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const colors = [];
             const indices = [];
 
-            const colBase = new THREE.Color(0x456629);
-            const colTip = new THREE.Color(0x6b973e);
+            const colBase = new THREE.Color(0x35581e).convertSRGBToLinear();
+            const colTip = new THREE.Color(0x55852e).convertSRGBToLinear();
             const bladeCount = 7;
 
             for (let b = 0; b < bladeCount; b++) {
@@ -46020,8 +46002,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
         this.potreroGroup.add(this.potreroGrassInstMesh);
 
         // 2. Generador procedural de árboles de potrero (sólo para la Parcela Sur)
-        const trunkMatShared = new THREE.MeshStandardMaterial({ color: 0x4a3219, roughness: 0.9 });
-        const crownMatShared = new THREE.MeshStandardMaterial({ color: 0x2d531a, roughness: 0.92, metalness: 0.0, flatShading: false });
+        const trunkMatShared = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x4a3219).convertSRGBToLinear(), roughness: 0.9 });
+        const crownMatShared = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x285017).convertSRGBToLinear(), roughness: 0.92, metalness: 0.0, flatShading: false });
         if (typeof this.setupDownwashOnlyShader === 'function') {
             this.setupDownwashOnlyShader(crownMatShared, 0.72, 'canopy');
         }
@@ -46391,18 +46373,18 @@ shader.fragmentShader = shader.fragmentShader.replace(
         cabinGroup.name = "Cabana_Madera_Rustica";
         cabinGroup.position.set(28.0, 0.0, 38.0);
 
-        const matStone = new THREE.MeshStandardMaterial({ color: 0x443f38, roughness: 0.95 });
-        const matLog = new THREE.MeshStandardMaterial({ color: 0x543720, roughness: 0.85 });
-        const matLogCorner = new THREE.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.88 });
-        const matPorchDeck = new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.78 });
-        const matRoof = new THREE.MeshStandardMaterial({ color: 0x241d19, roughness: 0.88 });
+        const matStone = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x443f38).convertSRGBToLinear(), roughness: 0.95 });
+        const matLog = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x543720).convertSRGBToLinear(), roughness: 0.85 });
+        const matLogCorner = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x3d2716).convertSRGBToLinear(), roughness: 0.88 });
+        const matPorchDeck = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6e4a2e).convertSRGBToLinear(), roughness: 0.78 });
+        const matRoof = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x241d19).convertSRGBToLinear(), roughness: 0.88 });
         const matWindowGlow = new THREE.MeshStandardMaterial({
-            color: 0xfff0c2,
+            color: new THREE.Color(0xfff0c2).convertSRGBToLinear(),
             emissive: 0xffaa33,
             emissiveIntensity: 0.45,
             roughness: 0.3
         });
-        const matDoor = new THREE.MeshStandardMaterial({ color: 0x382214, roughness: 0.8 });
+        const matDoor = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x382214).convertSRGBToLinear(), roughness: 0.8 });
 
         const cabW = 9.2;
         const cabL = 7.6;
@@ -46586,8 +46568,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
         coopGroup.name = "Gallinero_Zona_No_Aplicacion";
         coopGroup.position.set(35.0, 0.0, 54.0);
 
-        const matCoopRed = new THREE.MeshStandardMaterial({ color: 0x822922, roughness: 0.82 });
-        const matCoopRoof = new THREE.MeshStandardMaterial({ color: 0x34373a, roughness: 0.65, metalness: 0.25 });
+        const matCoopRed = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x822922).convertSRGBToLinear(), roughness: 0.82 });
+        const matCoopRoof = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x34373a).convertSRGBToLinear(), roughness: 0.65, metalness: 0.25 });
         const matWireMesh = new THREE.MeshStandardMaterial({
             color: 0xa6aeb5,
             roughness: 0.5,
@@ -46658,9 +46640,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         windmillGroup.name = "Molino_Viento_Tradicional";
         windmillGroup.position.set(35.0, 0.0, 20.0);
 
-        const matBrick = new THREE.MeshStandardMaterial({ color: 0x8b3f27, roughness: 0.92 });
+        const matBrick = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x8b3f27).convertSRGBToLinear(), roughness: 0.92 });
         const matWaterTank = new THREE.MeshStandardMaterial({
-            color: 0x1b5e90,
+            color: new THREE.Color(0x1b5e90).convertSRGBToLinear(),
             roughness: 0.12,
             metalness: 0.25
         });
@@ -46952,11 +46934,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const colors = [];
             const indices = [];
 
-            const colMud = new THREE.Color(0x3a3423);
-            const colBundEarth = new THREE.Color(0x4d3c28);
-            const colBundGrass = new THREE.Color(0x4b7c2b);
-            const colBananaSoil = new THREE.Color(0x4a3b26);
-            const colCanalMud = new THREE.Color(0x332b1c);
+            const colMud = new THREE.Color(0x322c1e).convertSRGBToLinear();
+            const colBundEarth = new THREE.Color(0x443422).convertSRGBToLinear();
+            const colBundGrass = new THREE.Color(0x3b6821).convertSRGBToLinear();
+            const colBananaSoil = new THREE.Color(0x3f3220).convertSRGBToLinear();
+            const colCanalMud = new THREE.Color(0x332b1c).convertSRGBToLinear();
             const tmpCol = new THREE.Color();
 
             const addParcelGrid = (xMin, xMax, zMin, zMax, segX, segZ, isNorth) => {
@@ -47152,44 +47134,42 @@ shader.fragmentShader = shader.fragmentShader.replace(
         });
         this.bananoArrozWaterMats.push(riceWaterMat);
 
-        // Construir 6 mallas de espejo de agua planas (una por terraza curveada a cota exacta tierElev + 0.09)
-        const xWMin = -50.2, xWMax = 50.2, zWMin = 4.5, zWMax = 108.0;
-        const wSegX = 110, wSegZ = 110;
+        // Construir 6 láminas de agua continuas que siguen exactamente la curva de cada terraza (sin cuadros escalonados)
+        const xWMin = -48.6, xWMax = 48.6, zWMin = 6.5, zWMax = 106.7;
+        const ribCols = 180, ribRows = 12;
         for (let tierIdx = 0; tierIdx < 6; tierIdx++) {
             const wPos = [];
             const wIdx = [];
             const wY = tierIdx * 0.50 + 0.09;
-            const rawGrid = new Float32Array((wSegX + 1) * (wSegZ + 1));
+            const zLoArr = new Float32Array(ribCols + 1);
+            const zHiArr = new Float32Array(ribCols + 1);
 
-            for (let iz = 0; iz <= wSegZ; iz++) {
-                const z = zWMin + (iz / wSegZ) * (zWMax - zWMin);
-                for (let ix = 0; ix <= wSegX; ix++) {
-                    const x = xWMin + (ix / wSegX) * (xWMax - xWMin);
-                    const curveOffset = 10.5 * Math.sin(x * 0.055 + 0.4) + 5.2 * Math.cos(x * 0.095 - 0.8);
-                    const rawTier = ((z - 4.5) + curveOffset) / 15.5;
-                    rawGrid[iz * (wSegX + 1) + ix] = rawTier;
+            for (let ix = 0; ix <= ribCols; ix++) {
+                const x = xWMin + (ix / ribCols) * (xWMax - xWMin);
+                const curveOffset = 10.5 * Math.sin(x * 0.055 + 0.4) + 5.2 * Math.cos(x * 0.095 - 0.8);
+                const zLoRaw = (tierIdx === 0) ? zWMin : (4.5 + tierIdx * 15.5 - curveOffset - 0.45);
+                const zHiRaw = (tierIdx === 5) ? zWMax : (4.5 + (tierIdx + 1) * 15.5 - curveOffset + 0.45);
+                const zLo = Math.max(zWMin, Math.min(zWMax, zLoRaw));
+                const zHi = Math.max(zLo, Math.min(zWMax, zHiRaw));
+                zLoArr[ix] = zLo;
+                zHiArr[ix] = zHi;
+                for (let iz = 0; iz <= ribRows; iz++) {
+                    const z = zLo + (iz / ribRows) * (zHi - zLo);
                     wPos.push(x, wY, z);
                 }
             }
-            const wStride = wSegX + 1;
-            const minBand = (tierIdx === 0) ? -2.0 : (tierIdx - 0.10);
-            const maxBand = (tierIdx === 5) ? 9.0 : (tierIdx + 1.10);
-            for (let iz = 0; iz < wSegZ; iz++) {
-                for (let ix = 0; ix < wSegX; ix++) {
-                    const i00 = iz * wStride + ix;
-                    const i10 = iz * wStride + (ix + 1);
-                    const i01 = (iz + 1) * wStride + ix;
-                    const i11 = (iz + 1) * wStride + (ix + 1);
-
-                    const rMax = Math.max(rawGrid[i00], rawGrid[i10], rawGrid[i01], rawGrid[i11]);
-                    const rMin = Math.min(rawGrid[i00], rawGrid[i10], rawGrid[i01], rawGrid[i11]);
-                    if (rMax >= minBand && rMin <= maxBand) {
-                        wIdx.push(i00, i01, i10);
-                        wIdx.push(i10, i01, i11);
-                    }
+            const rowStride = ribRows + 1;
+            for (let ix = 0; ix < ribCols; ix++) {
+                if (Math.max(zHiArr[ix] - zLoArr[ix], zHiArr[ix + 1] - zLoArr[ix + 1]) <= 0.05) continue;
+                for (let iz = 0; iz < ribRows; iz++) {
+                    const i00 = ix * rowStride + iz;
+                    const i10 = (ix + 1) * rowStride + iz;
+                    const i01 = ix * rowStride + (iz + 1);
+                    const i11 = (ix + 1) * rowStride + (iz + 1);
+                    wIdx.push(i00, i01, i10);
+                    wIdx.push(i10, i01, i11);
                 }
             }
-
             if (wIdx.length > 0) {
                 const tierWaterGeo = new THREE.BufferGeometry();
                 tierWaterGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
@@ -47200,16 +47180,6 @@ shader.fragmentShader = shader.fragmentShader.replace(
             }
         }
 
-        // 3 canales de agua reflejantes en la plantación de Banano (Sur, elevados sobre soilMeshDefault)
-        const canalGeo = new THREE.PlaneGeometry(2.15, 99.6, 8, 48);
-        canalGeo.rotateX(-Math.PI / 2);
-        [-32.0, 0.0, 32.0].forEach((cx, idx) => {
-            const canalMesh = new THREE.Mesh(canalGeo, riceWaterMat);
-            canalMesh.position.set(cx, 0.20, -56.6);
-            canalMesh.name = `BananaCanalWater_${idx}`;
-            this.bananoArrozGroup.add(canalMesh);
-        });
-
         // 3. Plantas de Arroz Verde (80 cm de alto sobre la lámina de agua, InstancedMesh reactivo al aire)
         const createGreenRiceClumpGeo = () => {
             const geo = new THREE.BufferGeometry();
@@ -47217,9 +47187,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const col = [];
             const idx = [];
 
-            const colWaterline = new THREE.Color(0x1b5722);
-            const colMidGreen  = new THREE.Color(0x3f9e2f);
-            const colTipGreen  = new THREE.Color(0x6fd145);
+            const colWaterline = new THREE.Color(0x174d1d).convertSRGBToLinear();
+            const colMidGreen  = new THREE.Color(0x338626).convertSRGBToLinear();
+            const colTipGreen  = new THREE.Color(0x5ab536).convertSRGBToLinear();
             const tmpC = new THREE.Color();
 
             const bladeCount = 11;
@@ -47289,9 +47259,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const riceTransforms = [];
         const riceColors = [];
         const riceDummy = new THREE.Object3D();
-        const rToneA = new THREE.Color(0xe6f7da);
+        const rToneA = new THREE.Color(0xe6f7da).convertSRGBToLinear();
         const rToneB = new THREE.Color(0xffffff);
-        const rToneC = new THREE.Color(0xd2f0c8);
+        const rToneC = new THREE.Color(0xd2f0c8).convertSRGBToLinear();
 
         for (let z = 6.8; z <= 106.0; z += 1.05) {
             for (let x = -48.0; x <= 48.0; x += 0.92) {
@@ -47340,9 +47310,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const idx = [];
             const segL = 7;
 
-            const colPetiole = new THREE.Color(0x6d9934);
-            const colBlade = new THREE.Color(0x2e7d26);
-            const colEdge = new THREE.Color(0x4ba332);
+            const colPetiole = new THREE.Color(0x4f7823).convertSRGBToLinear();
+            const colBlade = new THREE.Color(0x22631b).convertSRGBToLinear();
+            const colEdge = new THREE.Color(0x378024).convertSRGBToLinear();
             const tmpC = new THREE.Color();
 
             for (let i = 0; i <= segL; i++) {
@@ -47405,7 +47375,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         bananaBellGeo.rotateX(Math.PI);
 
         const bananaStemMat = new THREE.MeshStandardMaterial({
-            color: 0x5c7a36,
+            color: new THREE.Color(0x4a6629).convertSRGBToLinear(),
             roughness: 0.86,
             metalness: 0.02
         });
@@ -47437,19 +47407,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const bDummy = new THREE.Object3D();
         const lDummy = new THREE.Object3D();
-        const leafTintA = new THREE.Color(0xf0fae6);
+        const leafTintA = new THREE.Color(0xf0fae6).convertSRGBToLinear();
         const leafTintB = new THREE.Color(0xffffff);
-        const leafTintC = new THREE.Color(0xdcf2cd);
+        const leafTintC = new THREE.Color(0xdcf2cd).convertSRGBToLinear();
 
         for (let z = -105.0; z <= -7.5; z += 4.35) {
             for (let x = -47.5; x <= 47.5; x += 4.35) {
                 const px = x + (rand() - 0.5) * 0.45;
                 const pz = z + (rand() - 0.5) * 0.45;
-
-                // Respetar los 3 canales de riego longitudinales (-32, 0, +32)
-                if (Math.abs(px - (-32.0)) < 2.35 || Math.abs(px) < 2.35 || Math.abs(px - 32.0) < 2.35) {
-                    continue;
-                }
 
                 const hScale = 0.96 + rand() * 0.08; // ~4.0 m altura total con penacho
                 const yawB = rand() * Math.PI * 2;
@@ -47487,21 +47452,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     leafColors.push(lp < 0.34 ? leafTintA : (lp < 0.68 ? leafTintB : leafTintC));
                 }
 
-                // Racimo de banano + bellota colgante en el ~85% de las plantas
-                if (rand() < 0.85) {
-                    const bx = px + Math.sin(yawB) * 0.28;
-                    const bz = pz + Math.cos(yawB) * 0.28;
-                    bDummy.position.set(bx, bBaseY + 2.32 * hScale, bz);
-                    bDummy.rotation.set(0.10, yawB, 0);
-                    bDummy.scale.set(1.0, 1.0, 1.0);
-                    bDummy.updateMatrix();
-                    bunchMats.push(bDummy.matrix.clone());
-
-                    bDummy.position.set(bx, bBaseY + 1.86 * hScale, bz);
-                    bDummy.rotation.set(0, yawB, 0);
-                    bDummy.updateMatrix();
-                    bellMats.push(bDummy.matrix.clone());
-                }
+                // Sin racimos ni bellotas colgantes en banano (planta limpia)
             }
         }
 
@@ -47525,17 +47476,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
         this.bananoArrozGroup.add(leafInst);
 
-        const bunchInst = new THREE.InstancedMesh(bananaBunchGeo, bananaBunchMat, Math.max(1, bunchMats.length));
-        bunchInst.name = 'Banana_Bunches';
-        for (let i = 0; i < bunchMats.length; i++) bunchInst.setMatrixAt(i, bunchMats[i]);
-        bunchInst.instanceMatrix.needsUpdate = true;
-        this.bananoArrozGroup.add(bunchInst);
-
-        const bellInst = new THREE.InstancedMesh(bananaBellGeo, bananaBellMat, Math.max(1, bellMats.length));
-        bellInst.name = 'Banana_Blossoms';
-        for (let i = 0; i < bellMats.length; i++) bellInst.setMatrixAt(i, bellMats[i]);
-        bellInst.instanceMatrix.needsUpdate = true;
-        this.bananoArrozGroup.add(bellInst);
+        // Racimos y bellotas removidos del cultivo de banano
 
         this.bananoArrozGroup.visible = (this.cropType === 'banano_arroz');
         this.scene.add(this.bananoArrozGroup);
@@ -47653,7 +47594,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         // 1. Suelo Agrícola Norte (Piña) y Sur (Caña) + 4 Caminos de Tierra Roja Compactada de 4.0 m
         const groundFloorMat = new THREE.MeshStandardMaterial({
-            color: 0x4b3826,
+            color: new THREE.Color(0x4b3826).convertSRGBToLinear(),
             roughness: 0.94,
             metalness: 0.02,
             polygonOffset: true,
@@ -47863,9 +47804,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const pos = [];
             const col = [];
             const idx = [];
-            const colOuter = new THREE.Color(0x1f5c2d); // verde-azulado característico de hoja madura de piña
-            const colMid   = new THREE.Color(0x3a8436);
-            const colTip   = new THREE.Color(0x63ab3e);
+            const colOuter = new THREE.Color(0x133e1c).convertSRGBToLinear(); // verde oscuro maduro de piña
+            const colMid   = new THREE.Color(0x215b22).convertSRGBToLinear();
+            const colTip   = new THREE.Color(0x367727).convertSRGBToLinear();
             const tmpC = new THREE.Color();
 
             const pushDiamondLeaf = (cx, cy, cz, yaw, bendOut, bendH, tipOut, tipH, halfW, shade) => {
@@ -47957,9 +47898,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         pinaPlantsInst.receiveShadow = true;
 
         const fruitMats = [];
-        const pToneA = new THREE.Color(0xf2faea);
+        const pToneA = new THREE.Color(0xeef7e4).convertSRGBToLinear();
         const pToneB = new THREE.Color(0xffffff);
-        const pToneC = new THREE.Color(0xdcf0d4);
+        const pToneC = new THREE.Color(0xd5ebd0).convertSRGBToLinear();
 
         let modIdx = 0;
         blockCentersZ.forEach(bz => {
@@ -47997,7 +47938,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const pinaFruitGeo = new THREE.CylinderGeometry(0.068, 0.062, 0.17, 6);
             pinaFruitGeo.scale(1.0, 1.0, 1.0);
             const pinaFruitMat = new THREE.MeshStandardMaterial({
-                color: 0xd99b1e,
+                color: new THREE.Color(0xd99b1e).convertSRGBToLinear(),
                 roughness: 0.55,
                 metalness: 0.05
             });
@@ -48013,9 +47954,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const pos = [];
             const col = [];
             const idx = [];
-            const cBase = new THREE.Color(0x7c743e); // caña basal seca-verdosa
-            const cMid  = new THREE.Color(0x6d9c33); // nudos caña verde-amarillenta
-            const cTop  = new THREE.Color(0x4a8f28); // cogollo verde fresco
+            const cBase = new THREE.Color(0x4b4c22).convertSRGBToLinear(); // caña basal más oscura
+            const cMid  = new THREE.Color(0x39631c).convertSRGBToLinear(); // nudos caña verde oscuro
+            const cTop  = new THREE.Color(0x235815).convertSRGBToLinear(); // cogollo verde profundo
 
             const stalks = 4;
             let seed = 4242;
@@ -48067,9 +48008,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const pos = [];
             const col = [];
             const idx = [];
-            const cSheath = new THREE.Color(0x529c2a);
-            const cBlade  = new THREE.Color(0x2f8c26);
-            const cSunTip = new THREE.Color(0x88cf3e);
+            const cSheath = new THREE.Color(0x275e17).convertSRGBToLinear();
+            const cBlade  = new THREE.Color(0x164f14).convertSRGBToLinear();
+            const cSunTip = new THREE.Color(0x3a7920).convertSRGBToLinear();
             const tmpC = new THREE.Color();
 
             const leafCount = 14; // penacho denso desde y=2.1m subiendo y arqueándose hasta ~4.0m
@@ -48148,9 +48089,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const caneMatrices = [];
         const caneColors = [];
-        const cToneA = new THREE.Color(0xeef9dc);
+        const cToneA = new THREE.Color(0xeaf5d8).convertSRGBToLinear();
         const cToneB = new THREE.Color(0xffffff);
-        const cToneC = new THREE.Color(0xd7f0c2);
+        const cToneC = new THREE.Color(0xd2eabd).convertSRGBToLinear();
 
         for (let cz = -106.2; cz <= -8.6; cz += 1.52) {
             for (let cx = -49.0; cx <= 49.0; cx += 1.72) {
