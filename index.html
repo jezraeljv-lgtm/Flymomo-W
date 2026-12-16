@@ -41721,6 +41721,8 @@ class AgriTerrain {
 
         this.createStagingEquipment();
 
+        this.createPowerLines();
+
         this.createPerimeterFences();
 
         this.createWindbreakTrees();
@@ -44680,6 +44682,17 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     if (res.obstacleTopY < dock.y) res.obstacleTopY = dock.y;
                     res.obstacleName = 'Estacion de Reabastecimiento TFFFF';
                     return res;
+                }
+            }
+            if (this.powerLineObstacles && this.powerLineObstacles.poles) {
+                const plPoles = this.powerLineObstacles.poles;
+                for (let pi = 0; pi < plPoles.length; pi++) {
+                    const p = plPoles[pi];
+                    if (Math.hypot(x - p.x, z - p.z) <= 0.45 && p.topY > res.obstacleTopY) {
+                        res.obstacleTopY = p.topY;
+                        res.isOverCanopy = true;
+                        res.obstacleName = p.name || 'Poste Electrico';
+                    }
                 }
             }
             const treeList = (this.treeObstacles && this.treeObstacles.length > 0) ? this.treeObstacles : this.windbreakObstaclesDefault;
@@ -50757,6 +50770,202 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
     /**
+     * Linea de postes electricos de concreto con cables aereos a escala real
+     * Ubicada en z = +7.45 m (entre el camino central y el inicio de la Parcela Norte en z = +8.75 m)
+     */
+    createPowerLines() {
+        this.powerLineGroup = new THREE.Group();
+        this.powerLineGroup.name = 'Linea_Electrica_Parcela_Norte';
+
+        const lineZ = 7.45; // Entre el camino central (-8.75..+8.75) y el borde sur de la Parcela Norte (+8.75)
+        const poleXs = [-50.0, -30.0, -10.0, 10.0, 30.0, 50.0];
+        const wireMinX = -58.0;
+        const wireMaxX = 58.0;
+        const poleH = 9.80;      // Altura libre sobre el terreno (9.80 m reales tipo poste rural PC-12)
+        const embedH = 0.60;
+        const rBot = 0.190;      // 38 cm diametro base
+        const rTop = 0.115;      // 23 cm diametro punta
+        const crossarmY = 9.34;
+        const crossarmLen = 2.40;
+        const phaseOffsets = [-1.08, 0.0, 1.08]; // 3 fases: 2 extremos + 1 central sobre la cruceta
+        const insWireY = 9.62;
+        const wireSag = 0.68;
+
+        // Textura procedural de concreto envejecido
+        const cCanvas = document.createElement('canvas');
+        cCanvas.width = 256;
+        cCanvas.height = 256;
+        const cCtx = cCanvas.getContext('2d');
+        cCtx.fillStyle = '#7e7d78';
+        cCtx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 4200; i++) {
+            const rx = Math.random() * 256;
+            const ry = Math.random() * 256;
+            const v = 95 + Math.floor(Math.random() * 52);
+            cCtx.fillStyle = `rgb(${v},${v - 1},${v - 5})`;
+            cCtx.fillRect(rx, ry, 2 + Math.random() * 3, 2 + Math.random() * 4);
+        }
+        const concreteTex = new THREE.CanvasTexture(cCanvas);
+        concreteTex.wrapS = THREE.RepeatWrapping;
+        concreteTex.wrapT = THREE.RepeatWrapping;
+        concreteTex.repeat.set(1, 5);
+        concreteTex.encoding = THREE.sRGBEncoding;
+
+        const poleMat = new THREE.MeshStandardMaterial({
+            map: concreteTex,
+            color: 0x8f8c84,
+            roughness: 0.90,
+            metalness: 0.04
+        });
+        const steelMat = new THREE.MeshStandardMaterial({
+            color: 0x2a2f36,
+            roughness: 0.58,
+            metalness: 0.68
+        });
+        const insulatorMat = new THREE.MeshStandardMaterial({
+            color: 0x3b2218,
+            roughness: 0.28,
+            metalness: 0.12
+        });
+        const wireMat = new THREE.MeshStandardMaterial({
+            color: 0x16191e,
+            roughness: 0.52,
+            metalness: 0.45
+        });
+
+        const totalPoleH = poleH + embedH;
+        const poleGeo = new THREE.CylinderGeometry(rTop, rBot, totalPoleH, 12);
+        const capGeo = new THREE.CylinderGeometry(rTop * 1.18, rTop * 1.16, 0.36, 12);
+        const crossarmGeo = new THREE.BoxGeometry(0.11, 0.11, crossarmLen);
+        const clampGeo = new THREE.BoxGeometry(0.26, 0.15, 0.18);
+        const insPinGeo = new THREE.CylinderGeometry(0.016, 0.020, 0.14, 10);
+        const shedGeo1 = new THREE.CylinderGeometry(0.048, 0.072, 0.036, 14);
+        const shedGeo2 = new THREE.CylinderGeometry(0.038, 0.062, 0.034, 14);
+        const shedGeo3 = new THREE.CylinderGeometry(0.028, 0.046, 0.034, 14);
+
+        const buildBrace = (sideSign) => {
+            const p0 = new THREE.Vector3(0, 8.48, sideSign * 0.12);
+            const p1 = new THREE.Vector3(0, crossarmY - 0.05, sideSign * 0.78);
+            const dir = new THREE.Vector3().subVectors(p1, p0);
+            const len = dir.length();
+            const g = new THREE.CylinderGeometry(0.016, 0.016, len, 8);
+            g.rotateX(Math.PI / 2);
+            const m = new THREE.Mesh(g, steelMat);
+            m.position.copy(p0).addScaledVector(dir, 0.5);
+            m.lookAt(p1);
+            m.castShadow = true;
+            return m;
+        };
+
+        const polesObs = [];
+        poleXs.forEach((px, idx) => {
+            const pGrp = new THREE.Group();
+            pGrp.name = `Poste_Electrico_${idx + 1}`;
+            pGrp.position.set(px, 0.0, lineZ);
+
+            // Fuste principal de concreto
+            const shaft = new THREE.Mesh(poleGeo, poleMat);
+            shaft.position.y = (poleH - embedH) * 0.5;
+            shaft.castShadow = true;
+            shaft.receiveShadow = true;
+            pGrp.add(shaft);
+
+            // Collar superior oscuro del poste
+            const topCollar = new THREE.Mesh(capGeo, steelMat);
+            topCollar.position.y = crossarmY - 0.14;
+            topCollar.castShadow = true;
+            pGrp.add(topCollar);
+
+            // Cruceta horizontal perpendicular al eje de la linea (a lo largo de Z)
+            const crossarm = new THREE.Mesh(crossarmGeo, steelMat);
+            crossarm.position.set(0, crossarmY, 0);
+            crossarm.castShadow = true;
+            pGrp.add(crossarm);
+
+            const centerClamp = new THREE.Mesh(clampGeo, steelMat);
+            centerClamp.position.set(0, crossarmY, 0);
+            pGrp.add(centerClamp);
+
+            // Tirantes diagonales en V debajo de la cruceta (identico a imagen de referencia)
+            pGrp.add(buildBrace(-1));
+            pGrp.add(buildBrace(1));
+
+            // 3 aisladores ceramicos superiores (izquierda, centro, derecha)
+            phaseOffsets.forEach((zOff) => {
+                const pin = new THREE.Mesh(insPinGeo, steelMat);
+                pin.position.set(0, crossarmY + 0.11, zOff);
+                pGrp.add(pin);
+
+                const s1 = new THREE.Mesh(shedGeo1, insulatorMat);
+                s1.position.set(0, crossarmY + 0.16, zOff);
+                const s2 = new THREE.Mesh(shedGeo2, insulatorMat);
+                s2.position.set(0, crossarmY + 0.20, zOff);
+                const s3 = new THREE.Mesh(shedGeo3, insulatorMat);
+                s3.position.set(0, crossarmY + 0.24, zOff);
+                pGrp.add(s1, s2, s3);
+            });
+
+            this.powerLineGroup.add(pGrp);
+            polesObs.push({
+                name: 'Poste Electrico',
+                x: px,
+                z: lineZ,
+                baseY: 0.0,
+                topY: poleH,
+                rBottom: rBot,
+                rTop: rTop,
+                crossarmY: crossarmY,
+                crossarmHalfX: 0.12,
+                crossarmHalfZ: crossarmLen * 0.5 + 0.05
+            });
+        });
+
+        // Tramos de 3 cables aereos con catenaria realista (incluyendo continuacion a orillas +-58m)
+        const spanNodesX = [wireMinX, ...poleXs, wireMaxX];
+        const spansObs = [];
+        const addWireSpan = (x0, x1, zPos, sagAmt) => {
+            const pts = [];
+            const numSegs = 22;
+            const xMid = 0.5 * (x0 + x1);
+            const halfL = Math.max(0.1, 0.5 * (x1 - x0));
+            for (let i = 0; i <= numSegs; i++) {
+                const t = i / numSegs;
+                const x = x0 + (x1 - x0) * t;
+                const u = (x - xMid) / halfL;
+                const y = insWireY - sagAmt * (1.0 - u * u);
+                pts.push(new THREE.Vector3(x, y, zPos));
+            }
+            const curve = new THREE.CatmullRomCurve3(pts);
+            const wireGeo = new THREE.TubeGeometry(curve, 20, 0.018, 6, false);
+            const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+            wireMesh.castShadow = false;
+            this.powerLineGroup.add(wireMesh);
+            spansObs.push({
+                name: 'Cable Electrico',
+                x0: Math.min(x0, x1),
+                x1: Math.max(x0, x1),
+                z: zPos,
+                topY: insWireY,
+                sag: sagAmt,
+                radius: 0.045
+            });
+        };
+
+        for (let i = 0; i < spanNodesX.length - 1; i++) {
+            const xa = spanNodesX[i];
+            const xb = spanNodesX[i + 1];
+            const isEndExt = (i === 0 || i === spanNodesX.length - 2);
+            const sag = isEndExt ? 0.22 : wireSag;
+            phaseOffsets.forEach((zOff) => {
+                addWireSpan(xa, xb, lineZ + zOff, sag);
+            });
+        }
+
+        this.powerLineObstacles = { poles: polesObs, spans: spansObs };
+        this.scene.add(this.powerLineGroup);
+    }
+
+    /**
 
      * Postes perimetrales con banderolas de delimitación de parcela
 
@@ -52663,6 +52872,76 @@ class OmnidirectionalRadar {
         }
 
         // -------------------------------------------------------------
+        // 1.7. POSTES Y CABLES ELECTRICOS (Parcela Norte · z = +7.45m)
+        // -------------------------------------------------------------
+        if (this.terrain && this.terrain.powerLineObstacles) {
+            const plPoles = this.terrain.powerLineObstacles.poles || [];
+            for (let pi = 0; pi < plPoles.length; pi++) {
+                const p = plPoles[pi];
+                const clampY = Math.max(p.baseY, Math.min(p.topY, radarPos.y));
+                const tH = Math.max(0.0, Math.min(1.0, (clampY - p.baseY) / Math.max(0.1, p.topY - p.baseY)));
+                const effR = (p.rBottom + (p.rTop - p.rBottom) * tH) + 0.04;
+
+                const dxP = p.x - radarPos.x;
+                const dzP = p.z - radarPos.z;
+                const dHorizP = Math.hypot(dxP, dzP);
+                let ptPole;
+                if (dHorizP <= effR) {
+                    ptPole = new THREE.Vector3(radarPos.x, clampY, radarPos.z);
+                } else {
+                    const inv = 1.0 / dHorizP;
+                    ptPole = new THREE.Vector3(p.x - dxP * inv * effR, clampY, p.z - dzP * inv * effR);
+                }
+                const vPole = ptPole.clone().sub(radarPos);
+                const dPole = vPole.length();
+                if (dPole <= this.maxDistance && !shouldIgnoreDownward(vPole, dPole)) {
+                    recordObstacle(ptPole, vPole, dPole, p.name || 'Poste Electrico', 'Poste');
+                }
+
+                // Cruceta + aisladores en cima (9.15 m a 9.68 m)
+                const cxMin = p.x - p.crossarmHalfX;
+                const cxMax = p.x + p.crossarmHalfX;
+                const cyMin = p.crossarmY - 0.20;
+                const cyMax = p.topY - 0.10;
+                const czMin = p.z - p.crossarmHalfZ;
+                const czMax = p.z + p.crossarmHalfZ;
+                const ptArm = new THREE.Vector3(
+                    Math.max(cxMin, Math.min(cxMax, radarPos.x)),
+                    Math.max(cyMin, Math.min(cyMax, radarPos.y)),
+                    Math.max(czMin, Math.min(czMax, radarPos.z))
+                );
+                const vArm = ptArm.clone().sub(radarPos);
+                const dArm = vArm.length();
+                if (dArm <= this.maxDistance && !shouldIgnoreDownward(vArm, dArm)) {
+                    recordObstacle(ptArm, vArm, dArm, 'Poste Electrico (Cruceta)', 'Poste');
+                }
+            }
+
+            const plSpans = this.terrain.powerLineObstacles.spans || [];
+            for (let si = 0; si < plSpans.length; si++) {
+                const sp = plSpans[si];
+                const halfL = Math.max(0.1, 0.5 * (sp.x1 - sp.x0));
+                const xMid = 0.5 * (sp.x0 + sp.x1);
+                const wx = Math.max(sp.x0, Math.min(sp.x1, radarPos.x));
+                const u = (wx - xMid) / halfL;
+                const wy = sp.topY - sp.sag * (1.0 - u * u);
+                const wz = sp.z;
+
+                const ptWire = new THREE.Vector3(wx, wy, wz);
+                const vRaw = ptWire.clone().sub(radarPos);
+                const rawDist = vRaw.length();
+                const netDist = Math.max(0.0, rawDist - (sp.radius || 0.045));
+                if (rawDist > 0.0001) {
+                    ptWire.copy(radarPos).addScaledVector(vRaw, netDist / rawDist);
+                }
+                const vWire = ptWire.clone().sub(radarPos);
+                if (netDist <= this.maxDistance && !shouldIgnoreDownward(vWire, netDist)) {
+                    recordObstacle(ptWire, vWire, netDist, sp.name || 'Cable Electrico', 'Cable');
+                }
+            }
+        }
+
+        // -------------------------------------------------------------
         // 1.8. CULTIVO DE NOPAL TUNERO (Opuntia ficus-indica - 2,000 plantas)
         // Activo cuando el escenario de cultivo seleccionado es 'nopal'
         // Las plantas alcanzan 2.00 m de altura. Cuando el dron vuela a baja altitud
@@ -53270,6 +53549,7 @@ class OmnidirectionalRadar {
             if (this.terrain.truckGroup) arr.push(this.terrain.truckGroup);
             if (this.terrain.stagingGroup) arr.push(this.terrain.stagingGroup);
             if (this.terrain.windSockGroup) arr.push(this.terrain.windSockGroup);
+            if (this.terrain.powerLineGroup) arr.push(this.terrain.powerLineGroup);
             if (this.terrain.windbreakTrees && Array.isArray(this.terrain.windbreakTrees)) {
                 for (let i = 0; i < this.terrain.windbreakTrees.length; i++) {
                     const t = this.terrain.windbreakTrees[i];
