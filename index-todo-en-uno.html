@@ -9279,6 +9279,81 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
             </div>
         </div>
 
+<!-- Aviso de primer inicio apuntando a bateria y tanque en barra superior -->
+<style>
+#first-run-service-hint {
+    position: fixed;
+    top: 56px;
+    right: 118px;
+    z-index: 9500;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: 390px;
+    padding: 9px 12px 9px 14px;
+    border-radius: 10px;
+    background: rgba(11, 20, 34, 0.94);
+    border: 1.5px solid #38bdf8;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    color: #f1f5f9;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    pointer-events: auto;
+    backdrop-filter: blur(8px);
+    animation: flymomoHintFade 0.35s ease-out;
+}
+#first-run-service-hint::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    right: 92px;
+    width: 12px;
+    height: 12px;
+    background: rgba(11, 20, 34, 0.94);
+    border-left: 1.5px solid #38bdf8;
+    border-top: 1.5px solid #38bdf8;
+    transform: rotate(45deg);
+}
+#first-run-service-hint .hint-accent {
+    color: #38bdf8;
+}
+#first-run-service-hint .hint-close {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+#first-run-service-hint .hint-close:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+}
+@keyframes flymomoHintFade {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 720px) {
+    #first-run-service-hint {
+        top: 50px;
+        right: 10px;
+        max-width: calc(100vw - 24px);
+        font-size: 11.5px;
+    }
+    #first-run-service-hint::before {
+        right: 68px;
+    }
+}
+</style>
+<div id="first-run-service-hint" role="status" aria-live="polite">
+    <span>Toca el icono de <span class="hint-accent">bateria</span> / <span class="hint-accent">tanque</span> para realizar el cambio o llenado</span>
+    <button type="button" id="btn-close-service-hint" class="hint-close" aria-label="Cerrar aviso">x</button>
+</div>
         <!-- FILA 2: Recuadros Superiores Integrados con el Aspecto Oscuro DJI Agras + Iconos de Herramientas Superiores -->
         <div class="dji-top-subrow">
             <!-- Recuadros de Telemetria Integrados (Mismo estilo oscuro translucido de las fotos) -->
@@ -22563,12 +22638,18 @@ function createRealisticAgrasT70P() {
 
 
 
+    const t70FillHole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.006, 20), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.9 }));
+    t70FillHole.position.set(0, 0.012, 0);
+    capGroup.add(t70FillHole);
+    const tankFillPortAnchorT70 = new THREE.Object3D();
+    tankFillPortAnchorT70.position.set(0, 0.016, 0);
+    capGroup.add(tankFillPortAnchorT70);
+    const orangeCapPivotT70 = new THREE.Group();
+    orangeCapPivotT70.position.set(-0.036, 0.015, 0);
     const orangeVent = new THREE.Mesh(createRoundedBox(0.066, 0.016, 0.046, 0.008, 4), matSafetyOrange);
-
-    orangeVent.position.set(0, 0.015, 0);
-
-    capGroup.add(orangeVent);
-
+    orangeVent.position.set(0.036, 0, 0);
+    orangeCapPivotT70.add(orangeVent);
+    capGroup.add(orangeCapPivotT70);
     tankGroup.add(capGroup);
 
 
@@ -23828,7 +23909,8 @@ function createRealisticAgrasT70P() {
         rotors: rotors,
 
         liquidMesh: liquidMesh,
-
+        tankOrangeCapPivot: orangeCapPivotT70,
+        tankFillPortAnchor: tankFillPortAnchorT70,
         nozzleOrigins: nozzleOrigins,
 
         rotorOrigins: rotorOrigins,
@@ -24868,12 +24950,18 @@ function createRealisticAgrasT100() {
 
 
 
+    const t100FillHole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.006, 20), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.9 }));
+    t100FillHole.position.set(0, 0.012, 0);
+    capGroup.add(t100FillHole);
+    const tankFillPortAnchorT100 = new THREE.Object3D();
+    tankFillPortAnchorT100.position.set(0, 0.016, 0);
+    capGroup.add(tankFillPortAnchorT100);
+    const orangeCapPivotT100 = new THREE.Group();
+    orangeCapPivotT100.position.set(-0.034, 0.015, 0);
     const orangeLatch = new THREE.Mesh(createRoundedBox(0.046, 0.020, 0.054, 0.006, 3), matSafetyOrange);
-
-    orangeLatch.position.set(0, 0.015, 0);
-
-    capGroup.add(orangeLatch);
-
+    orangeLatch.position.set(0.034, 0, 0);
+    orangeCapPivotT100.add(orangeLatch);
+    capGroup.add(orangeCapPivotT100);
     tankGroup.add(capGroup);
 
 
@@ -25985,6 +26073,8 @@ function createRealisticAgrasT100() {
         model: 'T100',
         rotors: rotors,
         liquidMesh: liquidMesh,
+        tankOrangeCapPivot: orangeCapPivotT100,
+        tankFillPortAnchor: tankFillPortAnchorT100,
         nozzleOrigins: nozzleOrigins,
         rotorOrigins: rotorOrigins,
         frontSpotLight: frontSpotLight,
@@ -26688,11 +26778,21 @@ function createRealisticAgrasT25P() {
 
     // Válvula de alivio de presión naranja
 
-    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 16), matSafetyOrange);
-
-    valve.position.set(capX, 0.138, capZ);
-
-    tankGroup.add(valve);
+    const t25FillHole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.005, 18), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.9 }));
+    t25FillHole.position.set(capX, 0.136, capZ);
+    tankGroup.add(t25FillHole);
+    const tankFillPortAnchorT25 = new THREE.Object3D();
+    tankFillPortAnchorT25.position.set(capX, 0.139, capZ);
+    tankGroup.add(tankFillPortAnchorT25);
+    const orangeCapPivotT25 = new THREE.Group();
+    orangeCapPivotT25.position.set(capX - 0.026, 0.138, capZ);
+    const valveStrapT25 = new THREE.Mesh(createRoundedBox(0.026, 0.004, 0.009, 0.001, 2), matSafetyOrange);
+    valveStrapT25.position.set(0.013, 0, 0);
+    orangeCapPivotT25.add(valveStrapT25);
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.010, 16), matSafetyOrange);
+    valve.position.set(0.026, 0.002, 0);
+    orangeCapPivotT25.add(valve);
+    tankGroup.add(orangeCapPivotT25);
 
 
 
@@ -27647,7 +27747,8 @@ function createRealisticAgrasT25P() {
         rotors: rotors,
 
         liquidMesh: liquidMesh,
-
+        tankOrangeCapPivot: orangeCapPivotT25,
+        tankFillPortAnchor: tankFillPortAnchorT25,
         nozzleOrigins: nozzleOrigins,
 
         rotorOrigins: rotorOrigins,
@@ -28763,13 +28864,21 @@ function createRealisticAgrasT55() {
     tankLid.castShadow = true;
     lidAssembly.add(tankLid);
 
-    const lidRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.040, 0.005, 32), matFrameDark);
+    const lidRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.038, 0.007, 32), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.92 }));
     lidRecess.position.set(0, 0.0155, -0.004);
     lidAssembly.add(lidRecess);
 
+    const tankFillPortAnchorT55 = new THREE.Object3D();
+    tankFillPortAnchorT55.position.set(0, 0.019, -0.004);
+    lidAssembly.add(tankFillPortAnchorT55);
+
+    const orangeCapPivotT55 = new THREE.Group();
+    orangeCapPivotT55.position.set(-0.044, 0.019, -0.004);
+    lidAssembly.add(orangeCapPivotT55);
+
     const latchGroup = new THREE.Group();
-    latchGroup.position.set(0, 0.018, 0);
-    lidAssembly.add(latchGroup);
+    latchGroup.position.set(0.044, -0.001, 0.004);
+    orangeCapPivotT55.add(latchGroup);
 
     const teardropShape = new THREE.Shape();
     teardropShape.moveTo(0, 0.056);
@@ -29860,6 +29969,8 @@ function createRealisticAgrasT55() {
         model: 'T55',
         rotors: rotors,
         liquidMesh: liquidMesh,
+        tankOrangeCapPivot: orangeCapPivotT55,
+        tankFillPortAnchor: tankFillPortAnchorT55,
         nozzleOrigins: nozzleOrigins,
         rotorOrigins: rotorOrigins,
         frontSpotLight: frontSpotLight,
@@ -30481,13 +30592,21 @@ function createRealisticAgrasTFFF() {
     tankLid.castShadow = true;
     lidAssembly.add(tankLid);
 
-    const lidRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.044, 0.005, 32), matFrameDark);
+    const lidRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.042, 0.007, 32), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.92 }));
     lidRecess.position.set(0, 0.017, -0.004);
     lidAssembly.add(lidRecess);
 
+    const tankFillPortAnchorTFFF = new THREE.Object3D();
+    tankFillPortAnchorTFFF.position.set(0, 0.021, -0.004);
+    lidAssembly.add(tankFillPortAnchorTFFF);
+
+    const orangeCapPivotTFFF = new THREE.Group();
+    orangeCapPivotTFFF.position.set(-0.048, 0.021, -0.004);
+    lidAssembly.add(orangeCapPivotTFFF);
+
     const latchGroup = new THREE.Group();
-    latchGroup.position.set(0, 0.020, 0);
-    lidAssembly.add(latchGroup);
+    latchGroup.position.set(0.048, -0.001, 0.004);
+    orangeCapPivotTFFF.add(latchGroup);
 
     const teardropShape = new THREE.Shape();
     teardropShape.moveTo(0, 0.062);
@@ -31208,6 +31327,8 @@ function createRealisticAgrasTFFF() {
         rotors: rotors,
         flappingHubs: flappingHubs,
         liquidMesh: liquidMesh,
+        tankOrangeCapPivot: orangeCapPivotTFFF,
+        tankFillPortAnchor: tankFillPortAnchorTFFF,
         nozzleOrigins: nozzleOrigins,
         rotorOrigins: rotorOrigins,
         frontSpotLight: frontSpotLight,
@@ -33868,6 +33989,9 @@ class AgriDrone3 {
 
         this.liquidMesh = mesh.userData.liquidMesh;
         if (this.liquidMesh) this.liquidMesh.visible = false;
+        this.tankOrangeCapPivot = mesh.userData.tankOrangeCapPivot || null;
+        this.tankFillPortAnchor = mesh.userData.tankFillPortAnchor || null;
+        if (this.tankOrangeCapPivot) this.tankOrangeCapPivot.rotation.z = 0;
 
         this.waterMesh = mesh.userData.liquidMesh;
 
@@ -34499,6 +34623,22 @@ class AgriDrone3 {
     }
 
 
+
+    setTankCapOpen(openFraction) {
+        if (!this.tankOrangeCapPivot) return;
+        const f = Math.max(0.0, Math.min(1.0, openFraction || 0));
+        this.tankOrangeCapPivot.rotation.z = f * 2.15;
+    }
+
+    getTankFillPortWorldPos() {
+        if (this.tankFillPortAnchor && this.group) {
+            this.group.updateMatrixWorld(true);
+            const wp = new THREE.Vector3();
+            this.tankFillPortAnchor.getWorldPosition(wp);
+            return wp;
+        }
+        return new THREE.Vector3(this.position.x, this.position.y + 0.34, this.position.z);
+    }
 
     refillTank() {
 
@@ -51508,41 +51648,73 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const leftArmPivot = buildArm(1, true);
         const briefcaseGroup = leftArmPivot.userData.briefcaseGroup || null;
 
-        // Ancla en el pecho/manos para cargar la bateria DJI durante la rotacion
-        const carriedBatteryAnchor = new THREE.Group();
-        carriedBatteryAnchor.position.set(0.0, 0.24, 0.34);
-        bodyGroup.add(carriedBatteryAnchor);
+        // Anclas en AMBAS MANOS para cambio de bateria de 1 sola vuelta:
+        //   - Mano izquierda (+X): transporta la bateria LLENA (100%) hacia el dron
+        //   - Mano derecha  (-X): extrae y regresa la bateria AGOTADA al cargador
+        const leftHandBatteryAnchor = new THREE.Group();
+        leftHandBatteryAnchor.position.set(0.085, -0.44, 0.14);
+        leftArmPivot.add(leftHandBatteryAnchor);
 
-        // Boquilla / pistola de llenado en mano derecha del Dron-Bot + chorro de liquido
-        const fillNozzleGroup = new THREE.Group();
-        fillNozzleGroup.position.set(-0.058, -0.43, 0.08);
-        fillNozzleGroup.visible = false;
-        const nozzleBody = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.022, 0.026, 0.22, 10),
-            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.4 })
+        const rightHandBatteryAnchor = new THREE.Group();
+        rightHandBatteryAnchor.position.set(-0.085, -0.44, 0.14);
+        rightArmPivot.add(rightHandBatteryAnchor);
+
+        // Ancla exacta en la palma derecha para sujetar la pistola de llenado en espacio mundial
+        const rightHandAnchor = new THREE.Object3D();
+        rightHandAnchor.position.set(-0.058, -0.42, 0.055);
+        rightArmPivot.add(rightHandAnchor);
+
+        // Pistola de llenado en espacio mundial (evita chorros chuecos; la boquilla entra dentro de la tapa naranja)
+        const fillGunWorldGroup = new THREE.Group();
+        fillGunWorldGroup.name = 'SBP_Pistola_Llenado_Activa';
+        fillGunWorldGroup.visible = false;
+        const gunMatDark = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1f2937).convertSRGBToLinear(),
+            roughness: 0.42,
+            metalness: 0.35
+        });
+        const gunMatMetal = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xd1d5db).convertSRGBToLinear(),
+            roughness: 0.22,
+            metalness: 0.85
+        });
+        const gunMatOrange = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xf97316).convertSRGBToLinear(),
+            roughness: 0.36,
+            metalness: 0.16
+        });
+        const gunGripMesh = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.13, 0.052), gunMatDark);
+        gunGripMesh.position.set(0, -0.025, 0.0);
+        gunGripMesh.rotation.x = 0.28;
+        fillGunWorldGroup.add(gunGripMesh);
+
+        const gunBarrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, 0.15, 12), gunMatDark);
+        gunBarrelMesh.rotation.x = Math.PI / 2;
+        gunBarrelMesh.position.set(0, 0.036, 0.055);
+        fillGunWorldGroup.add(gunBarrelMesh);
+
+        const gunGuardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.045, 0.070), gunMatOrange);
+        gunGuardMesh.position.set(0, -0.005, 0.048);
+        fillGunWorldGroup.add(gunGuardMesh);
+
+        const gunHoseInletWorld = new THREE.Object3D();
+        gunHoseInletWorld.position.set(0, -0.095, -0.02);
+        fillGunWorldGroup.add(gunHoseInletWorld);
+
+        const gunNozzleBaseWorld = new THREE.Object3D();
+        gunNozzleBaseWorld.position.set(0, 0.036, 0.13);
+        fillGunWorldGroup.add(gunNozzleBaseWorld);
+
+        this.scene.add(fillGunWorldGroup);
+
+        // Superficie liquida circular sutil dentro de la boca del tanque (sin chorro flotando al aire)
+        const portFillRingMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.028, 0.028, 0.008, 18),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
         );
-        nozzleBody.rotation.x = Math.PI / 2;
-        nozzleBody.position.z = 0.08;
-        fillNozzleGroup.add(nozzleBody);
-        const nozzleSpout = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.012, 0.018, 0.18, 10),
-            new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.85 })
-        );
-        nozzleSpout.rotation.x = Math.PI * 0.62;
-        nozzleSpout.position.set(0, -0.04, 0.23);
-        fillNozzleGroup.add(nozzleSpout);
-        const hoseAttachPoint = new THREE.Object3D();
-        hoseAttachPoint.position.set(0, 0, -0.04);
-        fillNozzleGroup.add(hoseAttachPoint);
-        const liquidStreamMesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.010, 0.018, 0.46, 10),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
-        );
-        liquidStreamMesh.position.set(0, -0.27, 0.29);
-        liquidStreamMesh.rotation.x = 0.16;
-        liquidStreamMesh.visible = false;
-        fillNozzleGroup.add(liquidStreamMesh);
-        rightArmPivot.add(fillNozzleGroup);
+        portFillRingMesh.name = 'SBP_Nivel_Boca_Tanque';
+        portFillRingMesh.visible = false;
+        this.scene.add(portFillRingMesh);
 
         // --- PIERNAS ARTICULADAS ---
         const buildLeg = (sx) => {
@@ -51686,10 +51858,16 @@ shader.fragmentShader = shader.fragmentShader.replace(
             leftLegPivot,
             rightLegPivot,
             briefcaseGroup,
-            carriedBatteryAnchor,
-            fillNozzleGroup,
-            hoseAttachPoint,
-            liquidStreamMesh,
+            leftHandBatteryAnchor,
+            rightHandBatteryAnchor,
+            rightHandAnchor,
+            fillGunWorldGroup,
+            gunHoseInletWorld,
+            gunNozzleBaseWorld,
+            gunMatMetal,
+            portFillRingMesh,
+            fillSpoutMesh: null,
+            lastSpoutTipWorldPos: null,
             dynamicFillHoseMesh: null,
             speechSprite,
             serviceCanvas,
@@ -51750,7 +51928,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
             sb.root.position.set(sx, sy, sz);
         }
 
-        this._updateDynamicFillHose(false);
+        if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') sb.serviceJob.drone.setTankCapOpen(0);
+        this._updateDynamicFillHose(false, null, null);
         if (sb.serviceSprite) sb.serviceSprite.visible = false;
         if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
         sb.serviceJob = null;
@@ -51817,13 +51996,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     /**
-     * Inicia la secuencia de pit-stop en tierra del Dron-Bot:
-     *   1) Si falta bateria (o se pidio cambio), cambia la bateria con rotacion de las 3 baterias
-     *      (Dron -> Cargador con cable D14000iE -> Reposo -> Dron)
-     *   2) Solo despues de colocar la bateria nueva, llena el tanque moviendo el brazo con la manguera
-     *      del mezclador SBP a la velocidad oficial (71 / 115 / 162 L/min).
+     * Inicia el servicio solicitado por el piloto de forma estrictamente independiente:
+     *   - mode === 'water': llena SOLO el tanque (abre la tapa naranja, inserta la pistola dentro del orificio
+     *     y llena a 71 / 115 / 162 L/min desde el mezclador SBP, SIN cambiar la bateria).
+     *   - mode === 'battery': cambia SOLO la bateria en UNA SOLA VUELTA con ambas manos:
+     *     recoge la llena en mano izquierda -> va al dron -> retira la agotada con mano derecha e inserta la llena ->
+     *     regresa al cargador y conecta la agotada mientras pasa la otra cargada a reposo.
      */
-    startDroneBotPitStop(drone, mode = 'auto') {
+    startDroneBotPitStop(drone, mode = 'water') {
         if (!this.serviceBot || !drone) return false;
         const sb = this.serviceBot;
         const appRef = (typeof window !== 'undefined' && window.app) ? window.app : null;
@@ -51831,54 +52011,73 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const isM3M = (modelId === 'M3M');
         const spec = this.setMixerForDroneModel(modelId) || this.getSBPMixerSpecForModel(modelId);
 
-        const needsBattery = (mode === 'battery') || (drone.batteryPct < 99.5);
-        const needsWater = (!isM3M) && (drone.payloadType !== 'cargo') && ((drone.waterRemaining || 0) < (drone.tankCapacity || 50) - 0.05);
+        const isWaterMode = (mode === 'water');
+        const isBatteryMode = (mode === 'battery');
 
         if (this.isServiceBotBusy()) {
-            if (needsWater && sb.serviceJob) sb.serviceJob.doTankFill = true;
             if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert('Servicio en curso: el robot asistente esta reabasteciendo el dron...', 2400, '');
+                appRef.showHUDAlert('Servicio en curso: espera a que el robot termine la maniobra actual.', 2400, '');
             }
             return true;
         }
 
-        if (!needsBattery && !needsWater) {
-            if (appRef && typeof appRef.showHUDAlert === 'function') {
-                const msg = isM3M
-                    ? 'Bateria al 100%. Pulsa [B] si deseas rotar a la bateria de reposo.'
-                    : 'Bateria y tanque ya se encuentran al 100%.';
-                appRef.showHUDAlert(msg, 2400, '');
+        if (isWaterMode) {
+            if (isM3M || drone.payloadType === 'cargo') {
+                if (appRef && typeof appRef.showHUDAlert === 'function') {
+                    appRef.showHUDAlert('Este modelo o modo no utiliza tanque de liquido.', 2600, '');
+                }
+                return false;
             }
-            return false;
+            if ((drone.waterRemaining || 0) >= (drone.tankCapacity || 50) - 0.05) {
+                if (appRef && typeof appRef.showHUDAlert === 'function') {
+                    appRef.showHUDAlert('El tanque ya se encuentra al 100%.', 2200, '');
+                }
+                return false;
+            }
         }
+
+        // Posicion mundial exacta de la boca del tanque bajo la tapa naranja
+        const portPos = (typeof drone.getTankFillPortWorldPos === 'function')
+            ? drone.getTankFillPortWorldPos()
+            : new THREE.Vector3(drone.position.x, drone.position.y + 0.34, drone.position.z);
+
+        // Posicionar al robot al costado de la boca del tanque (orientado hacia el mezclador SBP)
+        const mixerOut = this.getSBPMixerHoseOutletWorldPos();
+        let sideDx = mixerOut.x - portPos.x;
+        let sideDz = mixerOut.z - portPos.z;
+        let sideLen = Math.hypot(sideDx, sideDz);
+        if (sideLen < 0.2) { sideDx = -1; sideDz = 0; sideLen = 1; }
+        sideDx /= sideLen; sideDz /= sideLen;
+        const fillStandX = portPos.x + sideDx * 0.78;
+        const fillStandZ = portPos.z + sideDz * 0.78;
+        const fillStandY = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(fillStandX, fillStandZ).groundY
+            : 0.0;
 
         const dx = drone.position.x;
         const dz = drone.position.z;
         const yaw = drone.yawAngle || 0;
-        // Punto junto a la bahia de bateria (lateral-trasero del dron)
-        const batStandX = dx - Math.sin(yaw) * 1.35 - Math.cos(yaw) * 0.55;
-        const batStandZ = dz - Math.cos(yaw) * 1.35 + Math.sin(yaw) * 0.55;
-        const batStandY = (typeof this.getSurfaceElevationBelow === 'function') ? this.getSurfaceElevationBelow(batStandX, batStandZ).groundY : 0.0;
+        const batStandX = dx - Math.sin(yaw) * 1.28 - Math.cos(yaw) * 0.42;
+        const batStandZ = dz - Math.cos(yaw) * 1.28 + Math.sin(yaw) * 0.42;
+        const batStandY = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(batStandX, batStandZ).groundY
+            : 0.0;
 
-        // Punto junto a la boca del tanque para llenar con la manguera SBP
-        const fillStandX = dx - Math.cos(yaw) * 1.25 - Math.sin(yaw) * 0.25;
-        const fillStandZ = dz + Math.sin(yaw) * 1.25 - Math.cos(yaw) * 0.25;
-        const fillStandY = (typeof this.getSurfaceElevationBelow === 'function') ? this.getSurfaceElevationBelow(fillStandX, fillStandZ).groundY : 0.0;
-
-        // Punto frente a la estacion de 2 baterias del generador
         const dockPos = (this.batteryStation && this.batteryStation.dockWorldPos)
             ? this.batteryStation.dockWorldPos
             : new THREE.Vector3(-20.25, 0.0, 1.98);
-        const dockStandX = dockPos.x + 0.10;
-        const dockStandZ = dockPos.z - 0.92;
-        const dockStandY = (typeof this.getSurfaceElevationBelow === 'function') ? this.getSurfaceElevationBelow(dockStandX, dockStandZ).groundY : 0.0;
+        const dockStandX = dockPos.x + 0.08;
+        const dockStandZ = dockPos.z - 0.90;
+        const dockStandY = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(dockStandX, dockStandZ).groundY
+            : 0.0;
 
         sb.serviceJob = {
             drone,
             spec,
-            doBatterySwap: needsBattery,
-            doTankFill: needsWater,
+            mode: isBatteryMode ? 'battery' : 'water',
             dronePos: drone.position.clone(),
+            portPos: portPos.clone(),
             batStandPos: new THREE.Vector3(batStandX, batStandY, batStandZ),
             fillStandPos: new THREE.Vector3(fillStandX, fillStandY, fillStandZ),
             dockStandPos: new THREE.Vector3(dockStandX, dockStandY, dockStandZ),
@@ -51891,28 +52090,29 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
         sb.speechSprite.visible = false;
+        this._updateDynamicFillHose(false, null, null);
 
-        if (needsBattery) {
-            sb.state = 'service_walk_to_drone_remove';
-            sb.targetPos.copy(sb.serviceJob.batStandPos);
+        if (isBatteryMode) {
+            sb.state = 'service_walk_to_dock_pickup';
+            sb.targetPos.copy(sb.serviceJob.dockStandPos);
             this.setServiceBotStatusText(
-                'PIT-STOP AUTOMATIZADO',
-                'Acercandose a retirar bateria',
-                'Paso 1/2: Rotacion de 3 baterias'
+                'CAMBIO DE BATERIA (1 VUELTA)',
+                'Recogiendo bateria llena (100%)',
+                'Mano izq: llena  |  Mano der: agotada'
             );
             if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert('Robot en camino: primero cambiara la bateria (rotacion de 3 baterias) y luego llenara el tanque.', 3200, '');
+                appRef.showHUDAlert('Robot recogiendo bateria llena para cambio en una sola vuelta (ambas manos).', 2800, '');
             }
         } else {
             sb.state = 'service_walk_to_fill';
             sb.targetPos.copy(sb.serviceJob.fillStandPos);
             this.setServiceBotStatusText(
                 `MEZCLADOR ${sb.serviceJob.mixerCode} (${sb.serviceJob.mixerLiters} L)`,
-                'Acercandose con manguera de llenado',
-                `Caudal bomba: ${sb.serviceJob.fillFlowLMin} L/min`
+                'Acercandose a la tapa naranja',
+                `Llenado directo: ${sb.serviceJob.fillFlowLMin} L/min`
             );
             if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert(`Robot acercandose para llenar el tanque desde ${sb.serviceJob.mixerCode} (${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
+                appRef.showHUDAlert(`Robot acercandose para abrir tapa naranja y llenar tanque (${sb.serviceJob.mixerCode} · ${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
             }
         }
         sb.serviceSprite.visible = true;
@@ -51920,38 +52120,94 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     /**
-     * Actualiza la manguera amarilla 3D entre el mezclador SBP y la boquilla en la mano derecha del robot
+     * Actualiza pistola de llenado en mano derecha, boquilla metalica curva insertada DIRECTAMENTE
+     * dentro del orificio bajo la tapa naranja y manguera amarilla desde el mezclador SBP.
      */
-    _updateDynamicFillHose(active) {
+    _updateDynamicFillHose(active, drone, portPosOverride) {
         const sb = this.serviceBot;
         if (!sb) return;
-        if (!active) {
+        if (!active || !drone) {
             if (sb.dynamicFillHoseMesh) sb.dynamicFillHoseMesh.visible = false;
-            if (sb.fillNozzleGroup) sb.fillNozzleGroup.visible = false;
-            if (sb.liquidStreamMesh) sb.liquidStreamMesh.visible = false;
+            if (sb.fillGunWorldGroup) sb.fillGunWorldGroup.visible = false;
+            if (sb.fillSpoutMesh) sb.fillSpoutMesh.visible = false;
+            if (sb.portFillRingMesh) sb.portFillRingMesh.visible = false;
             return;
         }
-        if (sb.fillNozzleGroup) sb.fillNozzleGroup.visible = true;
-        if (sb.liquidStreamMesh) sb.liquidStreamMesh.visible = true;
 
-        const pStart = this.getSBPMixerHoseOutletWorldPos();
+        const portPos = portPosOverride
+            ? portPosOverride.clone()
+            : ((typeof drone.getTankFillPortWorldPos === 'function')
+                ? drone.getTankFillPortWorldPos()
+                : new THREE.Vector3(drone.position.x, drone.position.y + 0.34, drone.position.z));
+
         sb.root.updateMatrixWorld(true);
-        const pEnd = new THREE.Vector3();
-        if (sb.hoseAttachPoint) {
-            sb.hoseAttachPoint.getWorldPosition(pEnd);
+        const handPos = new THREE.Vector3();
+        if (sb.rightHandAnchor) {
+            sb.rightHandAnchor.getWorldPosition(handPos);
         } else {
-            pEnd.copy(sb.root.position).add(new THREE.Vector3(0, 0.95, 0));
+            handPos.copy(sb.root.position).add(new THREE.Vector3(0, 0.90, 0));
         }
 
+        // Ubicar y orientar pistola de llenado exactamente en la mano derecha mirando hacia la boca del tanque
+        if (sb.fillGunWorldGroup) {
+            sb.fillGunWorldGroup.visible = true;
+            sb.fillGunWorldGroup.position.copy(handPos);
+            const lookTarget = new THREE.Vector3(portPos.x, handPos.y - 0.02, portPos.z);
+            sb.fillGunWorldGroup.lookAt(lookTarget);
+            sb.fillGunWorldGroup.updateMatrixWorld(true);
+        }
+
+        // Boquilla metalica curva desde la punta de la pistola hasta 2.5 cm DENTRO del orificio abierto del tanque
+        const spoutStart = new THREE.Vector3();
+        if (sb.gunNozzleBaseWorld) {
+            sb.gunNozzleBaseWorld.getWorldPosition(spoutStart);
+        } else {
+            spoutStart.copy(handPos);
+        }
+        const spoutTip = new THREE.Vector3(portPos.x, portPos.y - 0.025, portPos.z);
+        const spoutAbove = new THREE.Vector3(portPos.x, portPos.y + 0.14, portPos.z);
+        const spoutMid = spoutStart.clone().lerp(spoutAbove, 0.55);
+        spoutMid.y = Math.max(spoutMid.y, portPos.y + 0.12);
+
+        const spoutCurve = new THREE.CatmullRomCurve3([spoutStart, spoutMid, spoutAbove, spoutTip]);
+        const newSpoutGeo = new THREE.TubeGeometry(spoutCurve, 18, 0.0115, 8, false);
+        if (!sb.fillSpoutMesh) {
+            sb.fillSpoutMesh = new THREE.Mesh(newSpoutGeo, sb.gunMatMetal || new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.85 }));
+            sb.fillSpoutMesh.name = 'SBP_Boquilla_Insertada_Tanque';
+            sb.fillSpoutMesh.castShadow = true;
+            this.scene.add(sb.fillSpoutMesh);
+        } else {
+            sb.fillSpoutMesh.geometry.dispose();
+            sb.fillSpoutMesh.geometry = newSpoutGeo;
+            sb.fillSpoutMesh.visible = true;
+        }
+        sb.lastSpoutTipWorldPos = spoutTip.clone();
+
+        // Pequeño anillo cian de liquido turbulento justo dentro del orificio abierto
+        if (sb.portFillRingMesh) {
+            sb.portFillRingMesh.visible = true;
+            sb.portFillRingMesh.position.set(portPos.x, portPos.y - 0.004, portPos.z);
+            const rPulse = 0.88 + 0.16 * Math.sin(sb.idlePhase * 22.0);
+            sb.portFillRingMesh.scale.set(rPulse, 1.0, rPulse);
+        }
+
+        // Manguera amarilla continua sobre el suelo desde el mezclador SBP hasta la base del mango de la pistola
+        const pStart = this.getSBPMixerHoseOutletWorldPos();
+        const pEnd = new THREE.Vector3();
+        if (sb.gunHoseInletWorld) {
+            sb.gunHoseInletWorld.getWorldPosition(pEnd);
+        } else {
+            pEnd.copy(handPos).add(new THREE.Vector3(0, -0.09, 0));
+        }
         const pMid1 = pStart.clone().lerp(pEnd, 0.30);
-        pMid1.y = 0.14;
+        pMid1.y = 0.12;
         const pMid2 = pStart.clone().lerp(pEnd, 0.72);
-        pMid2.y = 0.12;
-        const pPreEnd = pEnd.clone().lerp(pMid2, 0.18);
-        pPreEnd.y = Math.max(0.24, pEnd.y - 0.28);
+        pMid2.y = 0.10;
+        const pPreEnd = pEnd.clone().lerp(pMid2, 0.22);
+        pPreEnd.y = Math.max(0.22, pEnd.y - 0.26);
 
         const curve = new THREE.CatmullRomCurve3([pStart, pMid1, pMid2, pPreEnd, pEnd]);
-        const newGeo = new THREE.TubeGeometry(curve, 28, 0.019, 8, false);
+        const newGeo = new THREE.TubeGeometry(curve, 28, 0.018, 8, false);
         const hPos = newGeo.attributes.position;
         for (let vi = 0; vi < hPos.count; vi++) {
             if (hPos.getY(vi) < 0.032) hPos.setY(vi, 0.032);
@@ -51976,11 +52232,40 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     /**
-     * Regresa al Dron-Bot a su estacion base junto a la camioneta
+     * Regresa al Dron-Bot a su estacion base y devuelve cualquier bateria pendiente a su bahia
      */
     resetServiceBot() {
         if (!this.serviceBot) return;
         const sb = this.serviceBot;
+        if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') {
+            sb.serviceJob.drone.setTankCapOpen(0);
+        }
+        // Seguridad: devolver cualquier bateria en manos de vuelta al dock si se reinicio a mitad
+        if (this.batteryStation) {
+            const bs = this.batteryStation;
+            if (bs.carriedLeft) {
+                bs.dockGroup.add(bs.carriedLeft.mesh);
+                bs.carriedLeft.mesh.position.copy(bs.restBayLocal);
+                bs.carriedLeft.mesh.rotation.set(0, 0, 0);
+                bs.carriedLeft.mesh.visible = true;
+                bs.carriedLeft.role = 'resting';
+                bs.resting = bs.carriedLeft;
+                bs.carriedLeft = null;
+            }
+            if (bs.carriedRight) {
+                bs.dockGroup.add(bs.carriedRight.mesh);
+                bs.carriedRight.mesh.visible = false;
+                bs.carriedRight.role = 'drone';
+                bs.inDrone = bs.carriedRight;
+                bs.carriedRight = null;
+            }
+            bs.carried = null;
+            this.updateBatteryStationBoard(true);
+        }
+        this._updateDynamicFillHose(false, null, null);
+        if (sb.serviceSprite) sb.serviceSprite.visible = false;
+        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
+        sb.serviceJob = null;
         const hy = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(sb.homePos.x, sb.homePos.z).groundY
             : 0.0;
@@ -51999,7 +52284,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     /**
-     * Actualiza animacion de caminata, saludo y globo 3D del Dron-Bot Asistente
+     * Actualiza animacion de caminata, servicio pit-stop (tanque independiente o bateria 1 sola vuelta con 2 manos)
+     * y respuesta ante choque del Dron-Bot.
      */
     updateServiceDroneBot(dt) {
         if (!this.serviceBot) return;
@@ -52016,7 +52302,6 @@ shader.fragmentShader = shader.fragmentShader.replace(
             if (bs.charging && bs.charging.pct < 100.0) {
                 bs.charging.pct = Math.min(100.0, bs.charging.pct + 4.5 * safeDt);
             }
-            // Actualizar los 4 LEDs de las baterias visibles en tierra
             const blinkOn = (Math.sin(sb.idlePhase * 7.0) > 0);
             [bs.charging, bs.resting].forEach(bat => {
                 if (!bat || !bat.mesh || !bat.mesh.userData.leds) return;
@@ -52044,8 +52329,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             this.updateBatteryStationBoard(false);
         }
 
-        // Helper para caminar hacia target
-        const walkToward = (target, speed, carryingBattery) => {
+        const walkToward = (target, speed, holdLeft, holdRight) => {
             const dx = target.x - sb.root.position.x;
             const dz = target.z - sb.root.position.z;
             const dist = Math.hypot(dx, dz);
@@ -52071,12 +52355,15 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const swing = Math.sin(sb.walkPhase);
             sb.leftLegPivot.rotation.x = swing * 0.58;
             sb.rightLegPivot.rotation.x = -swing * 0.58;
-            if (carryingBattery) {
-                sb.leftArmPivot.rotation.set(-0.92, 0, -0.18);
-                sb.rightArmPivot.rotation.set(-0.92, 0, 0.18);
+            if (holdLeft) {
+                sb.leftArmPivot.rotation.set(-0.92, 0, 0.22);
+            } else {
+                sb.leftArmPivot.rotation.set(-swing * 0.44, 0, -0.06);
+            }
+            if (holdRight) {
+                sb.rightArmPivot.rotation.set(-0.92, 0, -0.22);
             } else {
                 sb.rightArmPivot.rotation.set(swing * 0.44, 0, 0.06);
-                sb.leftArmPivot.rotation.set(-swing * 0.44, 0, -0.06);
             }
             sb.bodyGroup.position.y = 0.56 + Math.abs(Math.cos(sb.walkPhase)) * 0.048;
             sb.headGroup.rotation.y = Math.sin(sb.walkPhase * 0.5) * 0.06;
@@ -52092,7 +52379,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         };
 
         // =============================================================
-        // MAQUINA DE ESTADOS DE SERVICIO PIT-STOP (BATERIAS + TANQUE SBP)
+        // MAQUINA DE ESTADOS DE SERVICIO PIT-STOP V2
         // =============================================================
         if (sb.state && sb.state.indexOf('service_') === 0 && sb.serviceJob) {
             const job = sb.serviceJob;
@@ -52104,138 +52391,98 @@ shader.fragmentShader = shader.fragmentShader.replace(
             sb.serviceSprite.scale.set(2.75, 0.86, 1);
             sb.serviceSprite.position.y = 2.18 + Math.sin(sb.idlePhase * 2.5) * 0.025;
 
-            if (sb.state === 'service_walk_to_drone_remove') {
-                this._updateDynamicFillHose(false);
-                if (walkToward(job.batStandPos, 6.8, false)) {
-                    sb.state = 'service_remove_battery';
+            // --- FLUJO A: CAMBIO DE BATERIA EN 1 SOLA VUELTA CON AMBAS MANOS ---
+            if (sb.state === 'service_walk_to_dock_pickup') {
+                if (walkToward(job.dockStandPos, 6.8, false, false)) {
+                    sb.state = 'service_dock_pickup_fresh';
                     job.phaseTimer = 0;
+                    job._pickedFresh = false;
                 }
-            } else if (sb.state === 'service_remove_battery') {
-                facePoint(job.dronePos.x, job.dronePos.z);
-                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
-                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
-                job.phaseTimer += safeDt;
-                const reach = Math.sin(Math.min(1.0, job.phaseTimer / 0.85) * Math.PI);
-                sb.leftArmPivot.rotation.set(-0.95 - reach * 0.35, 0, -0.15);
-                sb.rightArmPivot.rotation.set(-0.95 - reach * 0.35, 0, 0.15);
-
-                if (job.phaseTimer >= 0.42 && bs && bs.inDrone && !bs.carried) {
-                    // Extraer bateria fisica del dron hacia las manos del robot
-                    const oldBat = bs.inDrone;
-                    oldBat.pct = job.removedPct;
-                    oldBat.role = 'carried';
-                    bs.inDrone = null;
-                    bs.carried = oldBat;
-                    sb.carriedBatteryAnchor.add(oldBat.mesh);
-                    oldBat.mesh.position.set(0, -0.14, 0);
-                    oldBat.mesh.rotation.set(0, 0, 0);
-                    oldBat.mesh.visible = true;
-
-                    // Reflejar inmediatamente en la barra de estado: dron sin bateria (0%)
-                    drone.batteryPct = 0.0;
-                    drone.batteryRemainingSeconds = 0.0;
-                    this.updateBatteryStationBoard(true);
-                    this.setServiceBotStatusText(
-                        'CAMBIO DE BATERIA',
-                        `Retirada ${oldBat.id} (${Math.round(job.removedPct)}%)`,
-                        'Llevando al cargador D14000iE...'
-                    );
-                }
-                if (job.phaseTimer >= 0.85) {
-                    sb.state = 'service_walk_to_dock';
-                    sb.targetPos.copy(job.dockStandPos);
-                }
-            } else if (sb.state === 'service_walk_to_dock') {
-                if (walkToward(job.dockStandPos, 6.8, true)) {
-                    sb.state = 'service_rotate_batteries';
-                    job.phaseTimer = 0;
-                    job._rotatedDone = false;
-                }
-            } else if (sb.state === 'service_rotate_batteries') {
+            } else if (sb.state === 'service_dock_pickup_fresh') {
                 if (bs) facePoint(bs.dockWorldPos.x, bs.dockWorldPos.z);
                 sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
                 sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
                 job.phaseTimer += safeDt;
-                const dip = Math.sin(Math.min(1.0, job.phaseTimer / 1.05) * Math.PI);
-                sb.leftArmPivot.rotation.set(-0.75 - dip * 0.45, 0, -0.16);
-                sb.rightArmPivot.rotation.set(-0.75 - dip * 0.45, 0, 0.16);
+                const reachL = Math.sin(Math.min(1.0, job.phaseTimer / 0.65) * Math.PI);
+                sb.leftArmPivot.rotation.set(-0.75 - reachL * 0.45, 0, 0.20);
+                sb.rightArmPivot.rotation.set(0.05, 0, -0.06);
 
-                if (job.phaseTimer >= 0.50 && !job._rotatedDone && bs) {
-                    job._rotatedDone = true;
-                    // ROTACION EXACTA DE LAS 3 BATERIAS:
-                    // 1) Bateria que estaba en CARGADOR (cargada al 100%) -> pasa a REPOSO
-                    // 2) Bateria que venia del DRON -> se conecta al CARGADOR (cable del D14000iE)
-                    // 3) Bateria que estaba en REPOSO (100% lista) -> la toma el robot para el DRON
-                    const fromDrone = bs.carried;
-                    const wasCharging = bs.charging;
-                    const wasResting = bs.resting;
-
-                    if (wasCharging) {
-                        wasCharging.pct = 100.0;
-                        wasCharging.role = 'resting';
-                        bs.dockGroup.add(wasCharging.mesh);
-                        wasCharging.mesh.position.copy(bs.restBayLocal);
-                        wasCharging.mesh.rotation.set(0, 0, 0);
-                        wasCharging.mesh.visible = true;
-                        bs.resting = wasCharging;
-                    }
-                    if (fromDrone) {
-                        fromDrone.pct = Math.min(95.0, job.removedPct);
-                        fromDrone.role = 'charging';
-                        bs.dockGroup.add(fromDrone.mesh);
-                        fromDrone.mesh.position.copy(bs.chargeBayLocal);
-                        fromDrone.mesh.rotation.set(0, 0, 0);
-                        fromDrone.mesh.visible = true;
-                        bs.charging = fromDrone;
-                    }
-                    if (wasResting) {
-                        wasResting.pct = 100.0;
-                        wasResting.role = 'carried';
-                        sb.carriedBatteryAnchor.add(wasResting.mesh);
-                        wasResting.mesh.position.set(0, -0.14, 0);
-                        wasResting.mesh.rotation.set(0, 0, 0);
-                        wasResting.mesh.visible = true;
-                        bs.carried = wasResting;
-                    }
-                    bs.rotationCount++;
+                if (job.phaseTimer >= 0.30 && !job._pickedFresh && bs && bs.resting) {
+                    job._pickedFresh = true;
+                    const fresh = bs.resting;
+                    fresh.pct = 100.0;
+                    fresh.role = 'carried_left';
+                    bs.resting = null;
+                    bs.carriedLeft = fresh;
+                    bs.carried = fresh;
+                    sb.leftHandBatteryAnchor.add(fresh.mesh);
+                    fresh.mesh.position.set(0, -0.14, 0);
+                    fresh.mesh.rotation.set(0, 0, 0);
+                    fresh.mesh.visible = true;
                     this.updateBatteryStationBoard(true);
                     this.setServiceBotStatusText(
-                        'ROTACION DE 3 BATERIAS',
-                        `${fromDrone ? fromDrone.id : ''} en carga  |  ${bs.resting ? bs.resting.id : ''} en reposo`,
-                        `Instalando ${bs.carried ? bs.carried.id : ''} (100%) en dron...`
+                        'CAMBIO DE BATERIA (1 VUELTA)',
+                        `Mano izq: ${fresh.id} (100%)`,
+                        'Llevando al dron...'
                     );
                 }
-                if (job.phaseTimer >= 1.05) {
-                    sb.state = 'service_walk_to_drone_install';
+                if (job.phaseTimer >= 0.65) {
+                    sb.state = 'service_walk_to_drone_swap';
                     sb.targetPos.copy(job.batStandPos);
                 }
-            } else if (sb.state === 'service_walk_to_drone_install') {
-                if (walkToward(job.batStandPos, 6.8, true)) {
-                    sb.state = 'service_install_battery';
+            } else if (sb.state === 'service_walk_to_drone_swap') {
+                if (walkToward(job.batStandPos, 6.8, true, false)) {
+                    sb.state = 'service_swap_at_drone';
                     job.phaseTimer = 0;
+                    job._removedDone = false;
                     job._installedDone = false;
                 }
-            } else if (sb.state === 'service_install_battery') {
+            } else if (sb.state === 'service_swap_at_drone') {
                 facePoint(job.dronePos.x, job.dronePos.z);
                 sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
                 sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
                 job.phaseTimer += safeDt;
-                const push = Math.sin(Math.min(1.0, job.phaseTimer / 0.85) * Math.PI);
-                sb.leftArmPivot.rotation.set(-0.95 - push * 0.32, 0, -0.15);
-                sb.rightArmPivot.rotation.set(-0.95 - push * 0.32, 0, 0.15);
 
-                if (job.phaseTimer >= 0.45 && !job._installedDone) {
+                // Mano derecha extrae agotada (0..0.75s), Mano izquierda inserta llena (0.55..1.35s)
+                const pullR = Math.sin(Math.min(1.0, job.phaseTimer / 0.75) * Math.PI);
+                const pushL = job.phaseTimer > 0.45 ? Math.sin(Math.min(1.0, (job.phaseTimer - 0.45) / 0.85) * Math.PI) : 0;
+                sb.rightArmPivot.rotation.set(-0.92 - pullR * 0.35, 0, -0.26);
+                sb.leftArmPivot.rotation.set(-0.92 - pushL * 0.38, 0, 0.26);
+
+                if (job.phaseTimer >= 0.40 && !job._removedDone && bs && bs.inDrone) {
+                    job._removedDone = true;
+                    const oldBat = bs.inDrone;
+                    oldBat.pct = job.removedPct;
+                    oldBat.role = 'carried_right';
+                    bs.inDrone = null;
+                    bs.carriedRight = oldBat;
+                    sb.rightHandBatteryAnchor.add(oldBat.mesh);
+                    oldBat.mesh.position.set(0, -0.14, 0);
+                    oldBat.mesh.rotation.set(0, 0, 0);
+                    oldBat.mesh.visible = true;
+
+                    // Breve 0% mientras ambas manos sostienen las dos baterias simultaneamente
+                    drone.batteryPct = 0.0;
+                    drone.batteryRemainingSeconds = 0.0;
+                    this.updateBatteryStationBoard(true);
+                    this.setServiceBotStatusText(
+                        'INTERCAMBIO CON AMBAS MANOS',
+                        `Izq: ${bs.carriedLeft ? bs.carriedLeft.id : ''} (100%)  |  Der: ${oldBat.id} (${Math.round(job.removedPct)}%)`,
+                        'Instalando bateria nueva...'
+                    );
+                }
+
+                if (job.phaseTimer >= 0.90 && !job._installedDone && bs && bs.carriedLeft) {
                     job._installedDone = true;
-                    if (bs && bs.carried) {
-                        const freshBat = bs.carried;
-                        freshBat.pct = 100.0;
-                        freshBat.role = 'drone';
-                        bs.dockGroup.add(freshBat.mesh);
-                        freshBat.mesh.visible = false; // Ahora montada dentro del dron
-                        bs.inDrone = freshBat;
-                        bs.carried = null;
-                    }
-                    // Aplicar bateria nueva al 100% en el dron -> reflejo inmediato en barra superior
+                    const freshBat = bs.carriedLeft;
+                    freshBat.pct = 100.0;
+                    freshBat.role = 'drone';
+                    bs.dockGroup.add(freshBat.mesh);
+                    freshBat.mesh.visible = false;
+                    bs.inDrone = freshBat;
+                    bs.carriedLeft = null;
+                    bs.carried = bs.carriedRight;
+
                     if (typeof drone.rechargeBattery === 'function') {
                         drone.rechargeBattery();
                     } else {
@@ -52245,48 +52492,128 @@ shader.fragmentShader = shader.fragmentShader.replace(
                         window.soundManager.playBatteryRecharge();
                     }
                     this.updateBatteryStationBoard(true);
+                    this.setServiceBotStatusText(
+                        'BATERIA 100% INSTALADA',
+                        `En dron: ${freshBat.id} (100%)`,
+                        `Regresando ${bs.carriedRight ? bs.carriedRight.id : ''} al cargador`
+                    );
                     if (appRef && typeof appRef.showHUDAlert === 'function') {
-                        const bId = (bs && bs.inDrone) ? bs.inDrone.id : 'Nueva';
-                        appRef.showHUDAlert(`Bateria ${bId} (100%) instalada. ${job.doTankFill ? 'Iniciando llenado de tanque...' : 'Listo para volar.'}`, 2600, '');
+                        appRef.showHUDAlert(`Bateria ${freshBat.id} (100%) colocada. Regresando agotada al cargador D14000iE.`, 2600, '');
                     }
+                }
+
+                if (job.phaseTimer >= 1.35) {
+                    sb.state = 'service_walk_to_dock_dropoff';
+                    sb.targetPos.copy(job.dockStandPos);
+                }
+            } else if (sb.state === 'service_walk_to_dock_dropoff') {
+                if (walkToward(job.dockStandPos, 6.8, false, true)) {
+                    sb.state = 'service_dock_place_depleted';
+                    job.phaseTimer = 0;
+                    job._placedDone = false;
+                }
+            } else if (sb.state === 'service_dock_place_depleted') {
+                if (bs) facePoint(bs.dockWorldPos.x, bs.dockWorldPos.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const dipR = Math.sin(Math.min(1.0, job.phaseTimer / 0.85) * Math.PI);
+                sb.rightArmPivot.rotation.set(-0.78 - dipR * 0.42, 0, -0.18);
+                sb.leftArmPivot.rotation.set(0.05, 0, 0.06);
+
+                if (job.phaseTimer >= 0.42 && !job._placedDone && bs) {
+                    job._placedDone = true;
+                    const wasCharging = bs.charging;
+                    const depleted = bs.carriedRight;
+                    if (wasCharging) {
+                        wasCharging.pct = 100.0;
+                        wasCharging.role = 'resting';
+                        bs.dockGroup.add(wasCharging.mesh);
+                        wasCharging.mesh.position.copy(bs.restBayLocal);
+                        wasCharging.mesh.rotation.set(0, 0, 0);
+                        wasCharging.mesh.visible = true;
+                        bs.resting = wasCharging;
+                    }
+                    if (depleted) {
+                        depleted.pct = Math.min(95.0, job.removedPct);
+                        depleted.role = 'charging';
+                        bs.dockGroup.add(depleted.mesh);
+                        depleted.mesh.position.copy(bs.chargeBayLocal);
+                        depleted.mesh.rotation.set(0, 0, 0);
+                        depleted.mesh.visible = true;
+                        bs.charging = depleted;
+                        bs.carriedRight = null;
+                        bs.carried = null;
+                    }
+                    bs.rotationCount++;
+                    this.updateBatteryStationBoard(true);
+                    this.setServiceBotStatusText(
+                        'ROTACION COMPLETADA',
+                        `${bs.charging ? bs.charging.id : ''} cargando  |  ${bs.resting ? bs.resting.id : ''} reposo`,
+                        `En dron: ${bs.inDrone ? bs.inDrone.id : ''} (100%)`
+                    );
                 }
                 if (job.phaseTimer >= 0.85) {
-                    // SOLO AQUI (despues de instalar la bateria nueva) inicia el llenado del tanque
-                    if (job.doTankFill && drone.waterRemaining < drone.tankCapacity - 0.05) {
-                        sb.state = 'service_walk_to_fill';
-                        sb.targetPos.copy(job.fillStandPos);
-                    } else {
-                        sb.state = 'service_return_home';
-                        sb.targetPos.copy(sb.homePos);
-                        sb.serviceSprite.visible = false;
+                    sb.state = 'service_return_home';
+                    sb.targetPos.copy(sb.homePos);
+                    sb.serviceSprite.visible = false;
+                }
+
+            // --- FLUJO B: LLENADO DIRECTO DE TANQUE (SIN TOCAR BATERIA, TAPA NARANJA ABIERTA) ---
+            } else if (sb.state === 'service_walk_to_fill') {
+                if (walkToward(job.fillStandPos, 6.8, false, false)) {
+                    sb.state = 'service_open_cap';
+                    job.phaseTimer = 0;
+                    // Actualizar posicion exacta de la boca del tanque al llegar
+                    if (typeof drone.getTankFillPortWorldPos === 'function') {
+                        job.portPos = drone.getTankFillPortWorldPos();
                     }
                 }
-            } else if (sb.state === 'service_walk_to_fill') {
-                if (walkToward(job.fillStandPos, 6.2, false)) {
+            } else if (sb.state === 'service_open_cap') {
+                facePoint(job.portPos.x, job.portPos.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const openFrac = Math.min(1.0, job.phaseTimer / 0.45);
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(openFrac);
+                }
+                sb.rightArmPivot.rotation.set(-1.12 - openFrac * 0.28, 0, -0.10);
+                sb.leftArmPivot.rotation.set(-0.22, 0, 0.08);
+                this.setServiceBotStatusText(
+                    `MEZCLADOR ${job.mixerCode} (${job.mixerLiters} L)`,
+                    'Abriendo tapa naranja del tanque...',
+                    `Caudal bomba: ${job.fillFlowLMin} L/min`
+                );
+                if (job.phaseTimer >= 0.45) {
                     sb.state = 'service_fill_tank';
                     job.phaseTimer = 0;
                 }
             } else if (sb.state === 'service_fill_tank') {
-                facePoint(job.dronePos.x, job.dronePos.z);
+                if (typeof drone.getTankFillPortWorldPos === 'function') {
+                    job.portPos = drone.getTankFillPortWorldPos();
+                }
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(1.0);
+                }
+                facePoint(job.portPos.x, job.portPos.z);
                 sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
                 sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
                 job.phaseTimer += safeDt;
 
-                // Brazo derecho moviendose suavemente guiando la boquilla de la manguera SBP sobre el tanque del dron
-                const pourWave = Math.sin(job.phaseTimer * 3.8);
-                const pourSweep = Math.cos(job.phaseTimer * 2.1);
-                sb.rightArmPivot.rotation.set(-1.38 + pourWave * 0.14, pourSweep * 0.12, -0.18 + pourWave * 0.06);
-                sb.leftArmPivot.rotation.set(-0.45 + pourSweep * 0.08, 0, -0.12);
-                sb.bodyGroup.position.y = 0.56 + Math.sin(job.phaseTimer * 3.8) * 0.014;
-                sb.headGroup.rotation.x = 0.12;
-                sb.headGroup.rotation.y = pourSweep * 0.08;
+                // Brazo derecho apunta limpiamente hacia la boca abierta con leve oscilacion natural de la mano
+                const shY = sb.root.position.y + 0.99;
+                const hDistPort = Math.hypot(job.portPos.x - sb.root.position.x, job.portPos.z - sb.root.position.z);
+                const tgtHandY = job.portPos.y + 0.16;
+                const armAngle = Math.atan2(Math.max(0.18, hDistPort - 0.22), shY - tgtHandY);
+                const microMove = Math.sin(job.phaseTimer * 3.4) * 0.035;
+                sb.rightArmPivot.rotation.set(-armAngle - 0.14 + microMove, 0, -0.08 + microMove * 0.6);
+                sb.leftArmPivot.rotation.set(-0.28, 0, 0.10);
+                sb.bodyGroup.position.y = 0.56 + Math.sin(job.phaseTimer * 3.2) * 0.009;
+                sb.headGroup.rotation.x = 0.22;
 
-                // Actualizar manguera 3D desde el mezclador SBP hasta la mano derecha y chorro de liquido
-                this._updateDynamicFillHose(true);
-                if (sb.liquidStreamMesh) {
-                    const pulseS = 0.85 + 0.25 * Math.sin(job.phaseTimer * 26.0);
-                    sb.liquidStreamMesh.scale.set(pulseS, 1.0, pulseS);
-                }
+                // Pistola de llenado en mano derecha + boquilla metalica curva insertada dentro del orificio
+                this._updateDynamicFillHose(true, drone, job.portPos);
 
                 // Llenado real segun caudal de la bomba SBP (71 / 115 / 162 L/min)
                 const rateLPS = Math.max(0.5, job.fillFlowLMin / 60.0);
@@ -52313,21 +52640,39 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 if (drone.waterRemaining >= drone.tankCapacity - 0.005) {
                     drone.waterRemaining = drone.tankCapacity;
                     if (lMesh) lMesh.scale.set(1.0, 1.0, 1.0);
-                    this._updateDynamicFillHose(false);
+                    this._updateDynamicFillHose(false, null, null);
+                    sb.state = 'service_close_cap';
+                    job.phaseTimer = 0;
+                }
+            } else if (sb.state === 'service_close_cap') {
+                facePoint(job.portPos.x, job.portPos.z);
+                job.phaseTimer += safeDt;
+                const closeFrac = Math.max(0.0, 1.0 - job.phaseTimer / 0.45);
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(closeFrac);
+                }
+                sb.rightArmPivot.rotation.set(-1.12 - closeFrac * 0.25, 0, -0.10);
+                this.setServiceBotStatusText(
+                    `TANQUE LLENO (${Math.round(drone.tankCapacity)} L)`,
+                    'Cerrando tapa naranja...',
+                    'Listo para despegar'
+                );
+                if (job.phaseTimer >= 0.45) {
+                    if (typeof drone.setTankCapOpen === 'function') drone.setTankCapOpen(0);
                     if (window.soundManager && typeof window.soundManager.playTankRefill === 'function') {
                         window.soundManager.playTankRefill();
                     }
                     if (appRef && typeof appRef.showHUDAlert === 'function') {
-                        appRef.showHUDAlert(`Reabastecimiento listo: Bateria 100% y Tanque ${Math.round(drone.tankCapacity)} L (${job.mixerCode} · ${job.fillFlowLMin} L/min)`, 3200, '');
+                        appRef.showHUDAlert(`Tanque llenado a ${Math.round(drone.tankCapacity)} L (${job.mixerCode} · ${job.fillFlowLMin} L/min). Tapa cerrada.`, 3000, '');
                     }
                     sb.state = 'service_return_home';
                     sb.targetPos.copy(sb.homePos);
                     sb.serviceSprite.visible = false;
                 }
             } else if (sb.state === 'service_return_home') {
-                this._updateDynamicFillHose(false);
+                this._updateDynamicFillHose(false, null, null);
                 sb.serviceSprite.visible = false;
-                if (walkToward(sb.homePos, 6.5, false)) {
+                if (walkToward(sb.homePos, 6.5, false, false)) {
                     sb.state = 'idle';
                     sb.root.rotation.y = sb.homeYaw;
                     sb.leftLegPivot.rotation.x = 0;
@@ -63736,6 +64081,9 @@ class AgriSimulatorApp3 {
         if (typeof this.terrain.setMixerForDroneModel === 'function') {
             this.terrain.setMixerForDroneModel(this.drone.currentModel);
         }
+        if (typeof this.initFirstRunServiceHint === 'function') {
+            setTimeout(() => this.initFirstRunServiceHint(), 650);
+        }
 
         this.downwash = new DownwashSystem(this.scene, this.drone);
 
@@ -71274,10 +71622,37 @@ updateCamera(dt = 0.016) {
      * Solicita el servicio en tierra del robot Dron-Bot (cambio de bateria con rotacion de 3 baterias
      * y posterior llenado desde el mezclador SBP a 71 / 115 / 162 L/min).
      */
-    requestGroundService(mode = 'auto') {
+    initFirstRunServiceHint() {
+        const el = document.getElementById('first-run-service-hint');
+        if (!el) return;
+        let seen = false;
+        try { seen = (localStorage.getItem('flymomo_service_hint_seen_v1') === '1'); } catch (e) {}
+        if (seen) return;
+        el.style.display = 'flex';
+        const btn = document.getElementById('btn-close-service-hint');
+        if (btn && !btn._boundHint) {
+            btn._boundHint = true;
+            btn.addEventListener('click', (e) => {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                this.dismissFirstRunServiceHint();
+            });
+        }
+        clearTimeout(this._serviceHintTimer);
+        this._serviceHintTimer = setTimeout(() => this.dismissFirstRunServiceHint(), 12000);
+    }
+
+    dismissFirstRunServiceHint() {
+        const el = document.getElementById('first-run-service-hint');
+        if (el) el.style.display = 'none';
+        clearTimeout(this._serviceHintTimer);
+        try { localStorage.setItem('flymomo_service_hint_seen_v1', '1'); } catch (e) {}
+    }
+
+    requestGroundService(mode = 'water') {
         const nowMs = (typeof performance !== 'undefined') ? performance.now() : Date.now();
         if (this._lastGroundServiceReqMs && (nowMs - this._lastGroundServiceReqMs) < 280) return;
         this._lastGroundServiceReqMs = nowMs;
+        if (typeof this.dismissFirstRunServiceHint === 'function') this.dismissFirstRunServiceHint();
 
         if (!this.drone) return;
         if (this.drone.isCrashed) {
