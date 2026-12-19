@@ -51886,6 +51886,189 @@ shader.fragmentShader = shader.fragmentShader.replace(
     }
 
     /**
+     * Rectangulo de exclusion 2D en XZ que envuelve camioneta + mezclador SBP + generador + estacion
+     * de baterias con holgura para el cuerpo del robot.
+     */
+    getServiceBotIslandRect() {
+        const isTFFFF = !!(this.resupplyStationGroup && this.resupplyStationGroup.visible);
+        if (isTFFFF) {
+            return { minX: -24.15, maxX: -15.85, minZ: -1.95, maxZ: 3.55 };
+        }
+        return { minX: -23.35, maxX: -16.10, minZ: -1.65, maxZ: 2.75 };
+    }
+
+    /**
+     * Rectangulo estricto de la carroceria de la camioneta (con radio del robot)
+     */
+    getServiceBotTruckRect() {
+        const trk = this.truckObstacle || this._defaultTruckObstacle || {
+            minX: -22.705, maxX: -17.295, minZ: -0.99, maxZ: 0.99
+        };
+        const pad = 0.38;
+        return {
+            minX: trk.minX - pad,
+            maxX: trk.maxX + pad,
+            minZ: trk.minZ - pad,
+            maxZ: trk.maxZ + pad
+        };
+    }
+
+    _clampPointOutsideRect(pt, rect, margin = 0.25) {
+        if (!pt || !rect) return pt;
+        if (pt.x > rect.minX && pt.x < rect.maxX && pt.z > rect.minZ && pt.z < rect.maxZ) {
+            const dLeft = pt.x - rect.minX;
+            const dRight = rect.maxX - pt.x;
+            const dSouth = pt.z - rect.minZ;
+            const dNorth = rect.maxZ - pt.z;
+            const m = Math.min(dLeft, dRight, dSouth, dNorth);
+            const out = pt.clone();
+            if (m === dNorth) out.z = rect.maxZ + margin;
+            else if (m === dSouth) out.z = rect.minZ - margin;
+            else if (m === dRight) out.x = rect.maxX + margin;
+            else out.x = rect.minX - margin;
+            if (typeof this.getSurfaceElevationBelow === 'function') {
+                out.y = this.getSurfaceElevationBelow(out.x, out.z).groundY;
+            }
+            return out;
+        }
+        return pt.clone();
+    }
+
+    _segmentHitsRectXZ(ax, az, bx, bz, rect) {
+        const eps = 1e-3;
+        const minX = rect.minX + eps;
+        const maxX = rect.maxX - eps;
+        const minZ = rect.minZ + eps;
+        const maxZ = rect.maxZ - eps;
+        let t0 = 0.0;
+        let t1 = 1.0;
+        const dx = bx - ax;
+        const dz = bz - az;
+        const checks = [
+            [-dx, ax - minX],
+            [ dx, maxX - ax],
+            [-dz, az - minZ],
+            [ dz, maxZ - az]
+        ];
+        for (let i = 0; i < 4; i++) {
+            const p = checks[i][0];
+            const q = checks[i][1];
+            if (Math.abs(p) < 1e-8) {
+                if (q < 0) return false;
+            } else {
+                const r = q / p;
+                if (p < 0) {
+                    if (r > t1) return false;
+                    if (r > t0) t0 = r;
+                } else {
+                    if (r < t0) return false;
+                    if (r < t1) t1 = r;
+                }
+            }
+        }
+        return t0 <= t1;
+    }
+
+    /**
+     * Calcula ruta mas corta libre de colision alrededor del conjunto camioneta/estacion (grafo de 6 nodos)
+     */
+    computeSafeBotWaypoints(startPos, endPos) {
+        const rect = this.getServiceBotIslandRect();
+        const safeStart = this._clampPointOutsideRect(startPos, rect, 0.28);
+        const safeEnd = this._clampPointOutsideRect(endPos, rect, 0.28);
+
+        if (!this._segmentHitsRectXZ(safeStart.x, safeStart.z, safeEnd.x, safeEnd.z, rect)) {
+            return [safeEnd];
+        }
+
+        const cPad = 0.35;
+        const getY = (x, z) => (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(x, z).groundY
+            : 0.0;
+        const corners = [
+            new THREE.Vector3(rect.maxX + cPad, getY(rect.maxX + cPad, rect.maxZ + cPad), rect.maxZ + cPad), // NE
+            new THREE.Vector3(rect.maxX + cPad, getY(rect.maxX + cPad, rect.minZ - cPad), rect.minZ - cPad), // SE
+            new THREE.Vector3(rect.minX - cPad, getY(rect.minX - cPad, rect.maxZ + cPad), rect.maxZ + cPad), // NW
+            new THREE.Vector3(rect.minX - cPad, getY(rect.minX - cPad, rect.minZ - cPad), rect.minZ - cPad)  // SW
+        ];
+
+        const nodes = [safeStart, ...corners, safeEnd];
+        const n = nodes.length;
+        const distArr = new Array(n).fill(Infinity);
+        const prev = new Array(n).fill(-1);
+        const visited = new Array(n).fill(false);
+        distArr[0] = 0;
+
+        for (let iter = 0; iter < n; iter++) {
+            let u = -1;
+            let best = Infinity;
+            for (let i = 0; i < n; i++) {
+                if (!visited[i] && distArr[i] < best) {
+                    best = distArr[i];
+                    u = i;
+                }
+            }
+            if (u === -1 || u === n - 1) break;
+            visited[u] = true;
+            for (let v = 0; v < n; v++) {
+                if (visited[v] || u === v) continue;
+                const a = nodes[u], b = nodes[v];
+                if (!this._segmentHitsRectXZ(a.x, a.z, b.x, b.z, rect)) {
+                    const w = Math.hypot(b.x - a.x, b.z - a.z);
+                    if (distArr[u] + w < distArr[v]) {
+                        distArr[v] = distArr[u] + w;
+                        prev[v] = u;
+                    }
+                }
+            }
+        }
+
+        if (prev[n - 1] === -1) {
+            return [safeEnd];
+        }
+        const path = [];
+        let cur = n - 1;
+        while (cur !== 0 && cur !== -1) {
+            path.push(nodes[cur].clone());
+            cur = prev[cur];
+        }
+        path.reverse();
+        return path;
+    }
+
+    /**
+     * Asigna ruta segura libre de colision al Dron-Bot hacia destPos
+     */
+    setServiceBotRoute(destPos) {
+        if (!this.serviceBot || !destPos) return;
+        const sb = this.serviceBot;
+        const rect = this.getServiceBotIslandRect();
+        const safeDest = this._clampPointOutsideRect(destPos, rect, 0.28);
+        sb.targetPos.copy(safeDest);
+        sb.waypoints = this.computeSafeBotWaypoints(sb.root.position, safeDest);
+    }
+
+    /**
+     * Garantia dura anti-penetracion: impide que el robot quede dentro del volumen de la camioneta
+     */
+    _enforceBotOutsideTruck() {
+        if (!this.serviceBot) return;
+        const p = this.serviceBot.root.position;
+        const trkRect = this.getServiceBotTruckRect();
+        if (p.x > trkRect.minX && p.x < trkRect.maxX && p.z > trkRect.minZ && p.z < trkRect.maxZ) {
+            const dLeft = p.x - trkRect.minX;
+            const dRight = trkRect.maxX - p.x;
+            const dSouth = p.z - trkRect.minZ;
+            const dNorth = trkRect.maxZ - p.z;
+            const m = Math.min(dLeft, dRight, dSouth, dNorth);
+            if (m === dNorth) p.z = trkRect.maxZ + 0.04;
+            else if (m === dSouth) p.z = trkRect.minZ - 0.04;
+            else if (m === dRight) p.x = trkRect.maxX + 0.04;
+            else p.x = trkRect.minX - 0.04;
+        }
+    }
+
+    /**
      * Activa al Dron-Bot para que camine hasta el dron accidentado y muestre su recomendacion
      */
     triggerServiceBotToCrash(dronePos, camPos) {
@@ -51908,24 +52091,24 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const sideX = nx * cosA - nz * sinA;
         const sideZ = nx * sinA + nz * cosA;
 
-        const tx = dronePos.x + sideX * 2.15;
-        const tz = dronePos.z + sideZ * 2.15;
-        const ty = (typeof this.getSurfaceElevationBelow === 'function')
-            ? this.getSurfaceElevationBelow(tx, tz).groundY
+        const islandRect = this.getServiceBotIslandRect();
+        const rawTx = dronePos.x + sideX * 2.15;
+        const rawTz = dronePos.z + sideZ * 2.15;
+        const rawTy = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(rawTx, rawTz).groundY
             : 0.0;
+        const safeCrashTarget = this._clampPointOutsideRect(new THREE.Vector3(rawTx, rawTy, rawTz), islandRect, 0.30);
+        sb.lookAtPos.set(dronePos.x, safeCrashTarget.y, dronePos.z);
 
-        sb.targetPos.set(tx, ty, tz);
-        sb.lookAtPos.set(dronePos.x, ty, dronePos.z);
-
-        // Si el choque ocurrio muy lejos (> 14 m), acercar el punto de salida a 9.5 m para que llegue caminando en ~2.8 s
-        const distFromNow = Math.hypot(tx - sb.root.position.x, tz - sb.root.position.z);
+        const distFromNow = Math.hypot(safeCrashTarget.x - sb.root.position.x, safeCrashTarget.z - sb.root.position.z);
         if (distFromNow > 14.0) {
-            const sx = tx + sideX * 8.5;
-            const sz = tz + sideZ * 8.5;
+            const sx = safeCrashTarget.x + sideX * 8.5;
+            const sz = safeCrashTarget.z + sideZ * 8.5;
             const sy = (typeof this.getSurfaceElevationBelow === 'function')
                 ? this.getSurfaceElevationBelow(sx, sz).groundY
                 : 0.0;
-            sb.root.position.set(sx, sy, sz);
+            const safeSpawn = this._clampPointOutsideRect(new THREE.Vector3(sx, sy, sz), islandRect, 0.30);
+            sb.root.position.copy(safeSpawn);
         }
 
         if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') sb.serviceJob.drone.setTankCapOpen(0);
@@ -51934,10 +52117,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
         sb.serviceJob = null;
         sb.state = 'walking';
-        this._updateDynamicFillHose(false);
-        if (sb.serviceSprite) sb.serviceSprite.visible = false;
-        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
-        sb.serviceJob = null;
+        this.setServiceBotRoute(safeCrashTarget);
         sb.bubbleScale = 0;
         sb.speechSprite.visible = false;
         sb.speechSprite.scale.set(0.01, 0.01, 1);
@@ -52048,11 +52228,13 @@ shader.fragmentShader = shader.fragmentShader.replace(
         let sideLen = Math.hypot(sideDx, sideDz);
         if (sideLen < 0.2) { sideDx = -1; sideDz = 0; sideLen = 1; }
         sideDx /= sideLen; sideDz /= sideLen;
+        const islandRect = this.getServiceBotIslandRect();
         const fillStandX = portPos.x + sideDx * 0.78;
         const fillStandZ = portPos.z + sideDz * 0.78;
         const fillStandY = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(fillStandX, fillStandZ).groundY
             : 0.0;
+        const safeFillStand = this._clampPointOutsideRect(new THREE.Vector3(fillStandX, fillStandY, fillStandZ), islandRect, 0.28);
 
         const dx = drone.position.x;
         const dz = drone.position.z;
@@ -52062,12 +52244,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const batStandY = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(batStandX, batStandZ).groundY
             : 0.0;
+        const safeBatStand = this._clampPointOutsideRect(new THREE.Vector3(batStandX, batStandY, batStandZ), islandRect, 0.28);
 
         const dockPos = (this.batteryStation && this.batteryStation.dockWorldPos)
             ? this.batteryStation.dockWorldPos
             : new THREE.Vector3(-20.25, 0.0, 1.98);
-        const dockStandX = dockPos.x + 0.08;
-        const dockStandZ = dockPos.z - 0.90;
+        // Frente NORTE despejado de la estacion de baterias (lejos de la camioneta y delante del tablero)
+        const dockStandX = dockPos.x + 0.06;
+        const dockStandZ = dockPos.z + 1.05;
         const dockStandY = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(dockStandX, dockStandZ).groundY
             : 0.0;
@@ -52078,8 +52262,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
             mode: isBatteryMode ? 'battery' : 'water',
             dronePos: drone.position.clone(),
             portPos: portPos.clone(),
-            batStandPos: new THREE.Vector3(batStandX, batStandY, batStandZ),
-            fillStandPos: new THREE.Vector3(fillStandX, fillStandY, fillStandZ),
+            batStandPos: safeBatStand,
+            fillStandPos: safeFillStand,
             dockStandPos: new THREE.Vector3(dockStandX, dockStandY, dockStandZ),
             phaseTimer: 0,
             removedPct: Math.max(0, Math.min(100, drone.batteryPct || 0)),
@@ -52094,7 +52278,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         if (isBatteryMode) {
             sb.state = 'service_walk_to_dock_pickup';
-            sb.targetPos.copy(sb.serviceJob.dockStandPos);
+            this.setServiceBotRoute(sb.serviceJob.dockStandPos);
             this.setServiceBotStatusText(
                 'CAMBIO DE BATERIA (1 VUELTA)',
                 'Recogiendo bateria llena (100%)',
@@ -52105,7 +52289,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             }
         } else {
             sb.state = 'service_walk_to_fill';
-            sb.targetPos.copy(sb.serviceJob.fillStandPos);
+            this.setServiceBotRoute(sb.serviceJob.fillStandPos);
             this.setServiceBotStatusText(
                 `MEZCLADOR ${sb.serviceJob.mixerCode} (${sb.serviceJob.mixerLiters} L)`,
                 'Acercandose a la tapa naranja',
@@ -52269,6 +52453,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const hy = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(sb.homePos.x, sb.homePos.z).groundY
             : 0.0;
+        sb.waypoints = [];
         sb.state = 'idle';
         sb.root.position.set(sb.homePos.x, hy, sb.homePos.z);
         sb.root.rotation.y = sb.homeYaw;
@@ -52330,18 +52515,28 @@ shader.fragmentShader = shader.fragmentShader.replace(
         }
 
         const walkToward = (target, speed, holdLeft, holdRight) => {
-            const dx = target.x - sb.root.position.x;
-            const dz = target.z - sb.root.position.z;
+            let activeTarget = target;
+            if (sb.waypoints && sb.waypoints.length > 0) {
+                activeTarget = sb.waypoints[0];
+            }
+            const dx = activeTarget.x - sb.root.position.x;
+            const dz = activeTarget.z - sb.root.position.z;
             const dist = Math.hypot(dx, dz);
-            if (dist <= 0.14) {
-                sb.root.position.x = target.x;
-                sb.root.position.z = target.z;
-                sb.root.position.y = target.y;
+            if (dist <= 0.18) {
+                sb.root.position.x = activeTarget.x;
+                sb.root.position.z = activeTarget.z;
+                sb.root.position.y = activeTarget.y;
+                if (sb.waypoints && sb.waypoints.length > 0) {
+                    sb.waypoints.shift();
+                    if (sb.waypoints.length > 0) return false;
+                }
+                this._enforceBotOutsideTruck();
                 return true;
             }
             const step = Math.min(dist, speed * safeDt);
             sb.root.position.x += (dx / dist) * step;
             sb.root.position.z += (dz / dist) * step;
+            this._enforceBotOutsideTruck();
             if (typeof this.getSurfaceElevationBelow === 'function') {
                 sb.root.position.y = this.getSurfaceElevationBelow(sb.root.position.x, sb.root.position.z).groundY;
             }
@@ -52428,7 +52623,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 }
                 if (job.phaseTimer >= 0.65) {
                     sb.state = 'service_walk_to_drone_swap';
-                    sb.targetPos.copy(job.batStandPos);
+                    this.setServiceBotRoute(job.batStandPos);
                 }
             } else if (sb.state === 'service_walk_to_drone_swap') {
                 if (walkToward(job.batStandPos, 6.8, true, false)) {
@@ -52504,7 +52699,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
                 if (job.phaseTimer >= 1.35) {
                     sb.state = 'service_walk_to_dock_dropoff';
-                    sb.targetPos.copy(job.dockStandPos);
+                    this.setServiceBotRoute(job.dockStandPos);
                 }
             } else if (sb.state === 'service_walk_to_dock_dropoff') {
                 if (walkToward(job.dockStandPos, 6.8, false, true)) {
@@ -52555,7 +52750,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 }
                 if (job.phaseTimer >= 0.85) {
                     sb.state = 'service_return_home';
-                    sb.targetPos.copy(sb.homePos);
+                    this.setServiceBotRoute(sb.homePos);
                     sb.serviceSprite.visible = false;
                 }
 
@@ -52666,7 +52861,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                         appRef.showHUDAlert(`Tanque llenado a ${Math.round(drone.tankCapacity)} L (${job.mixerCode} · ${job.fillFlowLMin} L/min). Tapa cerrada.`, 3000, '');
                     }
                     sb.state = 'service_return_home';
-                    sb.targetPos.copy(sb.homePos);
+                    this.setServiceBotRoute(sb.homePos);
                     sb.serviceSprite.visible = false;
                 }
             } else if (sb.state === 'service_return_home') {
@@ -52688,21 +52883,29 @@ shader.fragmentShader = shader.fragmentShader.replace(
         }
 
         if (sb.state === 'walking') {
-            const dx = sb.targetPos.x - sb.root.position.x;
-            const dz = sb.targetPos.z - sb.root.position.z;
+            const activeTarget = (sb.waypoints && sb.waypoints.length > 0) ? sb.waypoints[0] : sb.targetPos;
+            const dx = activeTarget.x - sb.root.position.x;
+            const dz = activeTarget.z - sb.root.position.z;
             const dist = Math.hypot(dx, dz);
             const speed = 3.35; // m/s caminata agil de asistencia
 
-            if (dist <= 0.14) {
-                sb.root.position.x = sb.targetPos.x;
-                sb.root.position.z = sb.targetPos.z;
-                sb.root.position.y = sb.targetPos.y;
-                sb.state = 'arrived';
-                sb.speechSprite.visible = true;
+            if (dist <= 0.18) {
+                sb.root.position.x = activeTarget.x;
+                sb.root.position.z = activeTarget.z;
+                sb.root.position.y = activeTarget.y;
+                if (sb.waypoints && sb.waypoints.length > 0) {
+                    sb.waypoints.shift();
+                }
+                this._enforceBotOutsideTruck();
+                if (!sb.waypoints || sb.waypoints.length === 0) {
+                    sb.state = 'arrived';
+                    sb.speechSprite.visible = true;
+                }
             } else {
                 const step = Math.min(dist, speed * safeDt);
                 sb.root.position.x += (dx / dist) * step;
                 sb.root.position.z += (dz / dist) * step;
+                this._enforceBotOutsideTruck();
                 if (typeof this.getSurfaceElevationBelow === 'function') {
                     sb.root.position.y = this.getSurfaceElevationBelow(sb.root.position.x, sb.root.position.z).groundY;
                 }
