@@ -45004,68 +45004,37 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
-            if (inNorthField || inSouthField) {
-
-                // En el huerto de naranjos, la cota de copas conforma un dosel agrícola a 4.0 m sobre el terreno
-
+            if (inNorthField) {
                 isOverCanopy = true;
-
                 name = 'Copa Naranjo';
-
                 maxTopY = groundY + 4.00;
-
-
-
-                // Cálculo O(1) de cota de copa del árbol más cercano sin iterar 450 instancias
-
                 const col = Math.round((x - (-49.0)) / 7.0);
-
                 const nearestTreeX = -49.0 + Math.max(0, Math.min(14, col)) * 7.0;
-
-                const dx = x - nearestTreeX;
-
-
-
-                let dz = 999;
-
-                if (inNorthField) {
-
-                    const rowN = Math.round((z - 9.50) / 7.0);
-
-                    const nearestTreeZ = 9.50 + Math.max(0, Math.min(14, rowN)) * 7.0;
-
-                    dz = z - nearestTreeZ;
-
-                } else if (inSouthField) {
-
-                    const rowS = Math.round((z - (-107.50)) / 7.0);
-
-                    const nearestTreeZ = -107.50 + Math.max(0, Math.min(14, rowS)) * 7.0;
-
-                    dz = z - nearestTreeZ;
-
-                }
-
-
-
-                const distH = Math.hypot(dx, dz);
-
+                const rowN = Math.round((z - 9.50) / 7.0);
+                const nearestTreeZ = 9.50 + Math.max(0, Math.min(14, rowN)) * 7.0;
+                const distH = Math.hypot(x - nearestTreeX, z - nearestTreeZ);
                 const r = 2.0;
-
                 if (distH <= r + 0.35) {
-
                     const domeH = Math.sqrt(Math.max(0, r * r - Math.min(r * r, distH * distH))) * 0.70;
-
                     const treeTopAtPoint = groundY + 2.60 + domeH;
-
-                    if (treeTopAtPoint > maxTopY) {
-
-                        maxTopY = treeTopAtPoint;
-
-                    }
-
+                    if (treeTopAtPoint > maxTopY) maxTopY = treeTopAtPoint;
                 }
-
+            } else if (inSouthField) {
+                // Parcela Sur: Limoneros en marco exacto 4.0 m (X) x 5.0 m (Z)
+                isOverCanopy = true;
+                name = 'Copa Limon (4x5 m)';
+                maxTopY = groundY + 3.25;
+                const col = Math.round((x - (-48.0)) / 4.0);
+                const nearestTreeX = -48.0 + Math.max(0, Math.min(24, col)) * 4.0;
+                const rowS = Math.round((z - (-105.0)) / 5.0);
+                const nearestTreeZ = -105.0 + Math.max(0, Math.min(19, rowS)) * 5.0;
+                const distH = Math.hypot(x - nearestTreeX, z - nearestTreeZ);
+                const r = 1.45;
+                if (distH <= r + 0.25) {
+                    const domeH = Math.sqrt(Math.max(0, r * r - Math.min(r * r, distH * distH))) * 0.72;
+                    const treeTopAtPoint = groundY + 2.15 + domeH;
+                    if (treeTopAtPoint > maxTopY) maxTopY = treeTopAtPoint;
+                }
             }
 
             return checkWindbreak({ groundY, obstacleTopY: maxTopY, isOverCanopy, obstacleName: name });
@@ -45412,9 +45381,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
 
 
-        // 1. Parámetros fitotécnicos de los 450 árboles de naranjo
+        // 1. Parámetros fitotécnicos: Parcela Norte = 225 Naranjos (7x7 m), Parcela Sur = 500 Limoneros (4x5 m)
 
-        const TOTAL_TREES = 450; // 15 columnas x (15 filas Norte + 15 filas Sur)
+        const TOTAL_TREES = 225; // 15 columnas x 15 filas Norte (naranjo dulce)
 
         const ORANGES_PER_TREE = 14;
 
@@ -45656,9 +45625,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const allRows = [
 
-            ...zSouthRows.map((z, idx) => ({ field: 'south', rowIdx: idx, z: z })),
-
-            ...zNorthRows.map((z, idx) => ({ field: 'north', rowIdx: idx + 15, z: z }))
+            ...zNorthRows.map((z, idx) => ({ field: 'north', rowIdx: idx, z: z }))
 
         ];
 
@@ -45920,7 +45887,186 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         this.naranjoGroup.add(fruitInstMesh);
 
+        // =====================================================================
+        // 3. PARCELA SUR: LIMONEROS (Citrus limon) EN MARCO EXACTO 4.0 m x 5.0 m
+        //    25 columnas en X (-48 a +48, paso 4.0 m) x 20 filas en Z (-105 a -10, paso 5.0 m) = 500 arboles
+        // =====================================================================
+        const xLemonCols = [];
+        for (let i = 0; i < 25; i++) xLemonCols.push(-48.0 + i * 4.0);
+        const zLemonRows = [];
+        for (let r = 0; r < 20; r++) zLemonRows.push(-105.0 + r * 5.0);
 
+        const TOTAL_LEMONS_TREES = xLemonCols.length * zLemonRows.length; // 500 limoneros
+        const LEMONS_PER_TREE = 14;
+        const TOTAL_LEMON_FRUITS = TOTAL_LEMONS_TREES * LEMONS_PER_TREE;
+
+        const lmBasinGeo = new THREE.CylinderGeometry(0.58, 0.68, 0.04, 12);
+        const lmBasinInst = new THREE.InstancedMesh(lmBasinGeo, basinMat, TOTAL_LEMONS_TREES);
+        lmBasinInst.receiveShadow = true;
+
+        const lmTrunkGeo = new THREE.CylinderGeometry(0.10, 0.13, 1.05, 8);
+        const lmTrunkInst = new THREE.InstancedMesh(lmTrunkGeo, trunkMatN, TOTAL_LEMONS_TREES);
+        lmTrunkInst.castShadow = true;
+        lmTrunkInst.receiveShadow = true;
+
+        const lmBranchGeo = new THREE.CylinderGeometry(0.045, 0.070, 0.54, 7);
+        const lmBranchInst = new THREE.InstancedMesh(lmBranchGeo, trunkMatN, TOTAL_LEMONS_TREES * 3);
+
+        const lmFolTex = this.createFoliageTexture('#184014', ['#23561c', '#2e6b24', '#12300f', '#387e2b']);
+        lmFolTex.encoding = THREE.sRGBEncoding;
+        const lmFoliageMat = new THREE.MeshStandardMaterial({
+            map: lmFolTex,
+            roughness: 0.72,
+            metalness: 0.05,
+            shadowSide: THREE.DoubleSide
+        });
+        if (typeof this.setupWetShader === 'function') {
+            this.setupWetShader(lmFoliageMat, 0.58, 0.0, true, 0.64, 'canopy');
+        }
+
+        // Copa de limonero: diametro ~2.85 m, altura total ~3.25 m (deja calles limpias de 4x5 m)
+        const lmCrownGeo = new THREE.SphereGeometry(1, 12, 10);
+        lmCrownGeo.scale(1.38, 1.08, 1.38);
+        const lmCrownInst = new THREE.InstancedMesh(lmCrownGeo, lmFoliageMat, TOTAL_LEMONS_TREES);
+        lmCrownInst.name = 'Limoneros_Copa_Central_4x5';
+        lmCrownInst.castShadow = true;
+        lmCrownInst.receiveShadow = true;
+
+        const lmLobeGeo = new THREE.SphereGeometry(1, 10, 8);
+        lmLobeGeo.scale(0.76, 0.68, 0.76);
+        const lmLobeInst = new THREE.InstancedMesh(lmLobeGeo, lmFoliageMat, TOTAL_LEMONS_TREES * 4);
+        lmLobeInst.castShadow = false;
+        lmLobeInst.receiveShadow = true;
+
+        const lmFruitGeo = new THREE.SphereGeometry(0.068, 8, 6);
+        lmFruitGeo.scale(0.82, 1.25, 0.82); // Forma ovoide tipica del limon
+        const lmFruitMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xb2d818).convertSRGBToLinear(),
+            roughness: 0.36,
+            metalness: 0.04
+        });
+        if (typeof this.setupWetShader === 'function') {
+            this.setupWetShader(lmFruitMat, 0.65, 0.0, true, 0.64, 'canopy');
+        }
+        const lmFruitInst = new THREE.InstancedMesh(lmFruitGeo, lmFruitMat, TOTAL_LEMON_FRUITS);
+        lmFruitInst.name = 'Limoneros_Frutos_CitrusLimon';
+        lmFruitInst.castShadow = false;
+
+        const LEMON_LOCAL_LOBES = [
+            { x:  0.62, y: 2.02, z:  0.62 },
+            { x: -0.62, y: 2.05, z:  0.62 },
+            { x:  0.62, y: 1.98, z: -0.62 },
+            { x: -0.62, y: 2.08, z: -0.62 }
+        ];
+        const LEMON_LOCAL_FRUITS = [
+            { x:  1.26, y: 1.92, z:  0.42 }, { x: -1.16, y: 2.08, z:  0.58 },
+            { x:  0.50, y: 1.76, z:  1.24 }, { x: -0.58, y: 2.22, z: -1.20 },
+            { x:  1.08, y: 2.52, z: -0.65 }, { x: -0.98, y: 2.58, z:  0.78 },
+            { x:  0.64, y: 1.56, z: -1.16 }, { x: -0.68, y: 1.62, z:  1.12 },
+            { x:  1.34, y: 2.18, z: -0.28 }, { x: -1.30, y: 1.88, z: -0.36 },
+            { x:  0.30, y: 2.78, z:  0.84 }, { x: -0.36, y: 2.82, z: -0.76 },
+            { x:  0.94, y: 2.28, z:  0.88 }, { x: -0.88, y: 2.36, z: -0.90 }
+        ];
+
+        let lmTreeIdx = 0;
+        let lmBranchIdx = 0;
+        let lmLobeIdx = 0;
+        let lmFruitIdx = 0;
+
+        zLemonRows.forEach((posZ, rIdx) => {
+            const rowObj = {
+                index: 15 + rIdx,
+                field: 'south',
+                crop: 'limon',
+                z: posZ,
+                xMin: -48.0,
+                xMax: 48.0,
+                plants: []
+            };
+            xLemonCols.forEach((posX) => {
+                const scaleY = 0.96 + ((lmTreeIdx * 29) % 45) * 0.002;
+                const scaleXZ = 0.96 + ((lmTreeIdx * 19) % 45) * 0.002;
+                const rotY = ((lmTreeIdx * 83) % 360) * (Math.PI / 180);
+
+                tempPos.set(posX, 0.0, posZ);
+                tempEuler.set(0, rotY, 0);
+                tempQuat.setFromEuler(tempEuler);
+                tempScale.set(scaleXZ, scaleY, scaleXZ);
+                rootMat.compose(tempPos, tempQuat, tempScale);
+
+                tempPos.set(0, 0.02, 0);
+                tempEuler.set(0, 0, 0);
+                tempQuat.setFromEuler(tempEuler);
+                tempScale.set(1, 1, 1);
+                tempMat.compose(tempPos, tempQuat, tempScale).premultiply(rootMat);
+                lmBasinInst.setMatrixAt(lmTreeIdx, tempMat);
+
+                tempPos.set(0, 0.525, 0);
+                tempMat.compose(tempPos, tempQuat, tempScale).premultiply(rootMat);
+                lmTrunkInst.setMatrixAt(lmTreeIdx, tempMat);
+
+                for (let b = 0; b < LOCAL_BRANCHES.length; b++) {
+                    const br = LOCAL_BRANCHES[b];
+                    const brMat = new THREE.Matrix4().compose(
+                        new THREE.Vector3(0, 0.98, 0),
+                        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, br.angle, br.rotZ, 'YXZ')),
+                        new THREE.Vector3(1, 1, 1)
+                    );
+                    brMat.premultiply(rootMat);
+                    lmBranchInst.setMatrixAt(lmBranchIdx++, brMat);
+                }
+
+                tempPos.set(0, 2.15, 0);
+                tempMat.compose(tempPos, tempQuat, tempScale).premultiply(rootMat);
+                lmCrownInst.setMatrixAt(lmTreeIdx, tempMat);
+
+                for (let l = 0; l < LEMON_LOCAL_LOBES.length; l++) {
+                    const lb = LEMON_LOCAL_LOBES[l];
+                    const lbMat = new THREE.Matrix4().compose(new THREE.Vector3(lb.x, lb.y, lb.z), tempQuat, tempScale);
+                    lbMat.premultiply(rootMat);
+                    lmLobeInst.setMatrixAt(lmLobeIdx++, lbMat);
+                }
+
+                for (let o = 0; o < LEMON_LOCAL_FRUITS.length; o++) {
+                    const fr = LEMON_LOCAL_FRUITS[o];
+                    const fMat = new THREE.Matrix4().compose(new THREE.Vector3(fr.x, fr.y, fr.z), tempQuat, tempScale);
+                    fMat.premultiply(rootMat);
+                    lmFruitInst.setMatrixAt(lmFruitIdx++, fMat);
+                }
+
+                const lmData = {
+                    index: 225 + lmTreeIdx,
+                    x: posX,
+                    z: posZ,
+                    baseY: 0.0,
+                    y: 0.0,
+                    height: 3.25 * scaleY,
+                    topY: 3.25 * scaleY,
+                    canopyRadius: 1.45 * scaleXZ,
+                    trunkRadius: 0.14,
+                    branchHeight: 1.05,
+                    name: 'Arbol de Limon (Citrus limon · 4x5 m)'
+                };
+                rowObj.plants.push(lmData);
+                this.naranjoTrees.push(lmData);
+                lmTreeIdx++;
+            });
+            this.naranjoRows.push(rowObj);
+        });
+
+        lmBasinInst.instanceMatrix.needsUpdate = true;
+        lmTrunkInst.instanceMatrix.needsUpdate = true;
+        lmBranchInst.instanceMatrix.needsUpdate = true;
+        lmCrownInst.instanceMatrix.needsUpdate = true;
+        lmLobeInst.instanceMatrix.needsUpdate = true;
+        lmFruitInst.instanceMatrix.needsUpdate = true;
+
+        this.naranjoGroup.add(lmBasinInst);
+        this.naranjoGroup.add(lmTrunkInst);
+        this.naranjoGroup.add(lmBranchInst);
+        this.naranjoGroup.add(lmCrownInst);
+        this.naranjoGroup.add(lmLobeInst);
+        this.naranjoGroup.add(lmFruitInst);
 
         this.naranjoGroup.visible = (this.cropType === 'naranjo');
 
@@ -47653,10 +47799,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     name: 'Camino Agrícola Piña (4.0 m)'
                 };
             }
-            if (x >= -49.6 && x <= 49.6) {
-                const nearestCenter = -49.2 + Math.round((x + 49.2) / 1.20) * 1.20;
-                const dx = Math.abs(x - nearestCenter);
-                if (dx <= 0.25) {
+            if (x >= -49.0 && x <= 49.0) {
+                const blockIdx = Math.max(0, Math.min(2, Math.floor(zRel / 32.0)));
+                const blockCenterZ = 25.5 + blockIdx * 32.0;
+                const zLocal = z - blockCenterZ;
+                const idxZ = Math.max(0, Math.min(22, Math.round((zLocal + 13.20) / 1.20)));
+                const nearestCenterZ = -13.20 + idxZ * 1.20;
+                const dz = Math.abs(zLocal - nearestCenterZ);
+                if (dz <= 0.25) {
                     return {
                         inPinaZone: true,
                         inRoad: false,
@@ -47666,8 +47816,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
                         bedCrestY: 0.30,
                         name: 'Cama Trapezoidal de Piña (Corona 0.30 m · Cultivo 0.90 m)'
                     };
-                } else if (dx < 0.40) {
-                    const t = (0.40 - dx) / 0.15;
+                } else if (dz < 0.40) {
+                    const t = (0.40 - dz) / 0.15;
                     const gY = 0.30 * t;
                     return {
                         inPinaZone: true,
@@ -47864,8 +48014,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]
                 );
                 uv.push(
-                    u0, 0, u1, 0, u1, 14,
-                    u0, 0, u1, 14, u0, 14
+                    u0, 0, u1, 0, u1, 49,
+                    u0, 0, u1, 49, u0, 49
                 );
             };
             // Talud izquierdo
@@ -47922,13 +48072,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
             this.setupWetShader(mulchMat, 0.55, 0.78);
         }
 
-        const blockCentersZ = [25.5, 57.5, 89.5]; // 3 bloques × 28.0 m exactos
-        const bedCentersX = [];
-        for (let bx = -49.2; bx <= 49.21; bx += 1.20) {
-            bedCentersX.push(parseFloat(bx.toFixed(2)));
+        const blockCentersZ = [25.5, 57.5, 89.5]; // 3 bloques rectangulares de 100 m (X) × 28 m (Z)
+        const bedOffsetsZ = [];
+        for (let bi = 0; bi < 23; bi++) {
+            bedOffsetsZ.push(parseFloat((-13.20 + bi * 1.20).toFixed(2)));
         }
-        const totalBeds = blockCentersZ.length * bedCentersX.length; // 3 × 83 = 249 surcos trapezoidales
-        const bedGeo = createTrapezoidBedGeo(28.0);
+        const totalBeds = blockCentersZ.length * bedOffsetsZ.length; // 3 × 23 = 69 surcos largos (98.0 m c/u en X)
+        const bedGeo = createTrapezoidBedGeo(98.0);
+        bedGeo.rotateY(Math.PI / 2); // Orientar longitud de 98 m a lo largo del eje X (paralelo a los caminos)
         const pinaMulchInst = new THREE.InstancedMesh(bedGeo, mulchMat, totalBeds);
         pinaMulchInst.name = 'Pina_Camas_Trapezoidales_Mulch';
         pinaMulchInst.castShadow = false;
@@ -47937,8 +48088,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
         const pDummy = new THREE.Object3D();
         let bedIdx = 0;
         blockCentersZ.forEach(bz => {
-            bedCentersX.forEach(bx => {
-                pDummy.position.set(bx, 0.0, bz);
+            bedOffsetsZ.forEach(oz => {
+                pDummy.position.set(0.0, 0.0, bz + oz);
                 pDummy.rotation.set(0, 0, 0);
                 pDummy.scale.set(1, 1, 1);
                 pDummy.updateMatrix();
@@ -48040,7 +48191,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         }
 
         const pinaModGeo = createPineappleModuleGeo();
-        const modPerBed = 10; // 10 × 2.80 m = 28.0 m exactos
+        const modPerBed = 35; // 35 × 2.80 m = 98.0 m exactos a lo largo del eje X
         const pinaPlantsInst = new THREE.InstancedMesh(pinaModGeo, this.pinaPlantMat, totalBeds * modPerBed);
         pinaPlantsInst.name = 'Pina_Rosetas_DobleHilera_20cm';
         pinaPlantsInst.castShadow = false;
@@ -48053,11 +48204,12 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         let modIdx = 0;
         blockCentersZ.forEach(bz => {
-            bedCentersX.forEach(bx => {
+            bedOffsetsZ.forEach(oz => {
+                const bedZ = bz + oz;
                 for (let s = 0; s < modPerBed; s++) {
-                    const mz = (bz - 14.0) + 1.40 + s * 2.80;
-                    pDummy.position.set(bx, 0.30, mz);
-                    pDummy.rotation.set(0, (s % 2 === 0) ? 0 : Math.PI, 0);
+                    const mx = -49.0 + 1.40 + s * 2.80;
+                    pDummy.position.set(mx, 0.30, bedZ);
+                    pDummy.rotation.set(0, (s % 2 === 0) ? Math.PI / 2 : -Math.PI / 2, 0);
                     pDummy.scale.set(1, 1, 1);
                     pDummy.updateMatrix();
                     pinaPlantsInst.setMatrixAt(modIdx, pDummy.matrix);
@@ -48065,11 +48217,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     pinaPlantsInst.setColorAt(modIdx, pick < 0.33 ? pToneA : (pick < 0.67 ? pToneB : pToneC));
                     modIdx++;
 
-                    // Frutos dorados emergiendo sobre algunas coronas (~1-2 frutos por módulo = ~3,500 piñas doradas visibles)
+                    // Frutos dorados emergiendo sobre las coronas a lo largo de X
                     if (rand() < 0.85) {
                         const rowSign = (rand() < 0.5) ? -0.135 : 0.135;
-                        const fz = mz + (rand() - 0.5) * 2.2;
-                        pDummy.position.set(bx + rowSign, 0.56, fz);
+                        const fx = mx + (rand() - 0.5) * 2.2;
+                        pDummy.position.set(fx, 0.56, bedZ + rowSign);
                         pDummy.rotation.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
                         const fs = 0.88 + rand() * 0.25;
                         pDummy.scale.set(fs, fs, fs);
@@ -50384,14 +50536,17 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 g.add(hMesh);
             }
 
-            // 6. Manguera amarilla enrollada en el lateral inferior derecho
+            // 6. Manguera amarilla enrollada en el lateral inferior derecho (se desenrolla al llenar)
             const coilR = Math.min(0.21, frameH * 0.38);
+            const hoseCoils = [];
             for (let ci = 0; ci < 3; ci++) {
                 const coil = new THREE.Mesh(new THREE.TorusGeometry(coilR - ci * 0.018, 0.018, 8, 22), sbpHoseYellowMat);
                 coil.position.set(W * 0.25, frameH * 0.46, L * 0.38 + ci * 0.028);
                 coil.castShadow = true;
                 g.add(coil);
+                hoseCoils.push(coil);
             }
+            g.userData.hoseCoils = hoseCoils;
 
             // 7. Placa frontal informativa SBP (modelo, litros y caudal de bomba)
             const plCanvas = document.createElement('canvas');
@@ -51039,30 +51194,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
         bay0.position.copy(chargeBayPosLocal);
         dockGroup.add(bay0);
 
-        // Letrero compacto de estado en vivo de las 3 baterias (montado a un costado sin tapar el cable)
-        const boardCanvas = document.createElement('canvas');
-        boardCanvas.width = 512;
-        boardCanvas.height = 256;
-        const boardTex = new THREE.CanvasTexture(boardCanvas);
-        if (THREE.sRGBEncoding) boardTex.encoding = THREE.sRGBEncoding;
-        const boardGroup = new THREE.Group();
-        boardGroup.position.set(-0.48, 0.0, 0.18);
-        boardGroup.rotation.y = Math.PI * 0.28;
-        const boardStand = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.76, 0.040), matPad);
-        boardStand.position.set(0.0, 0.38, -0.032);
-        boardStand.castShadow = true;
-        boardGroup.add(boardStand);
-        const boardBacking = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.44, 0.022), matPad);
-        boardBacking.position.set(0.0, 0.86, -0.013);
-        boardBacking.castShadow = true;
-        boardGroup.add(boardBacking);
-        const boardMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.84, 0.42),
-            new THREE.MeshBasicMaterial({ map: boardTex })
-        );
-        boardMesh.position.set(0.0, 0.86, 0.001);
-        boardGroup.add(boardMesh);
-        dockGroup.add(boardGroup);
+        // Tablero 3D eliminado por solicitud del usuario (el estado permanece en el HUD).
 
         // =====================================================================
         // Constructor fotorrealista de Bateria Inteligente DJI (DB2000 / DB1560)
@@ -51301,8 +51433,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
             dockWorldPos: new THREE.Vector3(dockWorldX, 0.0, dockWorldZ),
             chargeBayLocal: chargeBayPosLocal.clone(),
             restBayLocal: chargeBayPosLocal.clone(),
-            boardCanvas,
-            boardTex,
+            boardCanvas: null,
+            boardTex: null,
             batteries: [b1, b2, b3],
             inDrone: b1,
             charging: b2,
@@ -51391,6 +51523,23 @@ shader.fragmentShader = shader.fragmentShader.replace(
             return wp;
         }
         return new THREE.Vector3(-17.2, 0.95, 2.55);
+    }
+
+    /**
+     * Desenrolla o enrolla visualmente los aros de manguera amarilla del mezclador SBP activo (0..1)
+     */
+    setSBPMixerCoilUnroll(frac) {
+        if (!this.sbpVariants || !this.activeSbpCode) return;
+        const v = this.sbpVariants[this.activeSbpCode];
+        if (!v || !v.userData || !v.userData.hoseCoils) return;
+        const f = Math.max(0.0, Math.min(1.0, frac || 0.0));
+        const coils = v.userData.hoseCoils;
+        if (coils[2]) coils[2].visible = (f < 0.25);
+        if (coils[1]) coils[1].visible = (f < 0.65);
+        if (coils[0]) {
+            const sc = 1.0 - f * 0.24;
+            coils[0].scale.set(sc, sc, 1.0);
+        }
     }
 
     /**
@@ -52618,12 +52767,25 @@ shader.fragmentShader = shader.fragmentShader.replace(
             ? this.getSurfaceElevationBelow(dockStandX, dockStandZ).groundY
             : 0.0;
 
+        // Punto despejado junto al carrete de manguera del mezclador SBP activo
+        const rawMixerStandX = mixerOut.x + 0.55;
+        const rawMixerStandZ = mixerOut.z + 0.65;
+        const rawMixerStandY = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(rawMixerStandX, rawMixerStandZ).groundY
+            : 0.0;
+        let safeMixerStand = new THREE.Vector3(rawMixerStandX, rawMixerStandY, rawMixerStandZ);
+        this.getServiceBotObstacleRects().forEach(r => {
+            safeMixerStand = this._clampPointOutsideRect(safeMixerStand, r, 0.28);
+        });
+
         sb.serviceJob = {
             drone,
             spec,
             mode: isBatteryMode ? 'battery' : 'water',
             dronePos: drone.position.clone(),
             portPos: portPos.clone(),
+            mixerOutPos: mixerOut.clone(),
+            mixerStandPos: safeMixerStand,
             batStandPos: safeBatStand,
             fillStandPos: safeFillStand,
             dockStandPos: new THREE.Vector3(dockStandX, dockStandY, dockStandZ),
@@ -52668,18 +52830,13 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 this.setServiceBotRoute(sb.serviceJob.dockStandPos);
             }
         } else {
-            sb.state = 'service_walk_to_fill';
-            this.setServiceBotRoute(sb.serviceJob.fillStandPos);
-            this.setServiceBotStatusText(
-                `MEZCLADOR ${sb.serviceJob.mixerCode} (${sb.serviceJob.mixerLiters} L)`,
-                'Acercandose a la tapa naranja',
-                `Llenado directo: ${sb.serviceJob.fillFlowLMin} L/min`
-            );
+            sb.state = 'service_walk_to_mixer';
+            this.setServiceBotRoute(sb.serviceJob.mixerStandPos);
             if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert(`Robot acercandose para abrir tapa naranja y llenar tanque (${sb.serviceJob.mixerCode} · ${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
+                appRef.showHUDAlert(`Robot yendo al mezclador ${sb.serviceJob.mixerCode} para desenrollar manguera (${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
             }
         }
-        sb.serviceSprite.visible = true;
+        sb.serviceSprite.visible = false;
         return true;
     }
 
@@ -52687,23 +52844,21 @@ shader.fragmentShader = shader.fragmentShader.replace(
      * Actualiza pistola de llenado en mano derecha, boquilla metalica curva insertada DIRECTAMENTE
      * dentro del orificio bajo la tapa naranja y manguera amarilla desde el mezclador SBP.
      */
-    _updateDynamicFillHose(active, drone, portPosOverride) {
+    _updateDynamicFillHose(activeOrMode, drone, portPosOverride) {
         const sb = this.serviceBot;
         if (!sb) return;
-        if (!active || !drone) {
+        const isUnroll = (activeOrMode === 'unroll');
+        const isFill = (activeOrMode === true || activeOrMode === 'fill');
+        if ((!isUnroll && !isFill) || !drone) {
             if (sb.dynamicFillHoseMesh) sb.dynamicFillHoseMesh.visible = false;
             if (sb.fillGunWorldGroup) sb.fillGunWorldGroup.visible = false;
             if (sb.fillSpoutMesh) sb.fillSpoutMesh.visible = false;
             if (sb.portFillRingMesh) sb.portFillRingMesh.visible = false;
+            this.setSBPMixerCoilUnroll(0.0);
             return;
         }
 
-        const portPos = portPosOverride
-            ? portPosOverride.clone()
-            : ((typeof drone.getTankFillPortWorldPos === 'function')
-                ? drone.getTankFillPortWorldPos()
-                : new THREE.Vector3(drone.position.x, drone.position.y + 0.34, drone.position.z));
-
+        const pStart = this.getSBPMixerHoseOutletWorldPos();
         sb.root.updateMatrixWorld(true);
         const handPos = new THREE.Vector3();
         if (sb.rightHandAnchor) {
@@ -52712,66 +52867,95 @@ shader.fragmentShader = shader.fragmentShader.replace(
             handPos.copy(sb.root.position).add(new THREE.Vector3(0, 0.90, 0));
         }
 
-        // Ubicar y orientar pistola de llenado exactamente en la mano derecha mirando hacia la boca del tanque
-        if (sb.fillGunWorldGroup) {
-            sb.fillGunWorldGroup.visible = true;
-            sb.fillGunWorldGroup.position.copy(handPos);
-            const lookTarget = new THREE.Vector3(portPos.x, handPos.y - 0.02, portPos.z);
-            sb.fillGunWorldGroup.lookAt(lookTarget);
-            sb.fillGunWorldGroup.updateMatrixWorld(true);
-        }
+        if (isFill) {
+            const portPos = portPosOverride
+                ? portPosOverride.clone()
+                : ((typeof drone.getTankFillPortWorldPos === 'function')
+                    ? drone.getTankFillPortWorldPos()
+                    : new THREE.Vector3(drone.position.x, drone.position.y + 0.34, drone.position.z));
 
-        // Boquilla metalica curva desde la punta de la pistola hasta 2.5 cm DENTRO del orificio abierto del tanque
-        const spoutStart = new THREE.Vector3();
-        if (sb.gunNozzleBaseWorld) {
-            sb.gunNozzleBaseWorld.getWorldPosition(spoutStart);
+            if (sb.fillGunWorldGroup) {
+                sb.fillGunWorldGroup.visible = true;
+                sb.fillGunWorldGroup.position.copy(handPos);
+                sb.fillGunWorldGroup.lookAt(new THREE.Vector3(portPos.x, handPos.y - 0.02, portPos.z));
+                sb.fillGunWorldGroup.updateMatrixWorld(true);
+            }
+
+            const spoutStart = new THREE.Vector3();
+            if (sb.gunNozzleBaseWorld) sb.gunNozzleBaseWorld.getWorldPosition(spoutStart);
+            else spoutStart.copy(handPos);
+
+            const spoutTip = new THREE.Vector3(portPos.x, portPos.y - 0.025, portPos.z);
+            const spoutAbove = new THREE.Vector3(portPos.x, portPos.y + 0.14, portPos.z);
+            const spoutMid = spoutStart.clone().lerp(spoutAbove, 0.55);
+            spoutMid.y = Math.max(spoutMid.y, portPos.y + 0.12);
+
+            const spoutCurve = new THREE.CatmullRomCurve3([spoutStart, spoutMid, spoutAbove, spoutTip]);
+            const newSpoutGeo = new THREE.TubeGeometry(spoutCurve, 18, 0.0115, 8, false);
+            if (!sb.fillSpoutMesh) {
+                sb.fillSpoutMesh = new THREE.Mesh(newSpoutGeo, sb.gunMatMetal || new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.85 }));
+                sb.fillSpoutMesh.name = 'SBP_Boquilla_Insertada_Tanque';
+                sb.fillSpoutMesh.castShadow = true;
+                this.scene.add(sb.fillSpoutMesh);
+            } else {
+                sb.fillSpoutMesh.geometry.dispose();
+                sb.fillSpoutMesh.geometry = newSpoutGeo;
+                sb.fillSpoutMesh.visible = true;
+            }
+            sb.lastSpoutTipWorldPos = spoutTip.clone();
+
+            if (sb.portFillRingMesh) {
+                sb.portFillRingMesh.visible = true;
+                sb.portFillRingMesh.position.set(portPos.x, portPos.y - 0.004, portPos.z);
+                const rPulse = 0.88 + 0.16 * Math.sin(sb.idlePhase * 22.0);
+                sb.portFillRingMesh.scale.set(rPulse, 1.0, rPulse);
+            }
+            this.setSBPMixerCoilUnroll(1.0);
         } else {
-            spoutStart.copy(handPos);
-        }
-        const spoutTip = new THREE.Vector3(portPos.x, portPos.y - 0.025, portPos.z);
-        const spoutAbove = new THREE.Vector3(portPos.x, portPos.y + 0.14, portPos.z);
-        const spoutMid = spoutStart.clone().lerp(spoutAbove, 0.55);
-        spoutMid.y = Math.max(spoutMid.y, portPos.y + 0.12);
-
-        const spoutCurve = new THREE.CatmullRomCurve3([spoutStart, spoutMid, spoutAbove, spoutTip]);
-        const newSpoutGeo = new THREE.TubeGeometry(spoutCurve, 18, 0.0115, 8, false);
-        if (!sb.fillSpoutMesh) {
-            sb.fillSpoutMesh = new THREE.Mesh(newSpoutGeo, sb.gunMatMetal || new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.85 }));
-            sb.fillSpoutMesh.name = 'SBP_Boquilla_Insertada_Tanque';
-            sb.fillSpoutMesh.castShadow = true;
-            this.scene.add(sb.fillSpoutMesh);
-        } else {
-            sb.fillSpoutMesh.geometry.dispose();
-            sb.fillSpoutMesh.geometry = newSpoutGeo;
-            sb.fillSpoutMesh.visible = true;
-        }
-        sb.lastSpoutTipWorldPos = spoutTip.clone();
-
-        // Pequeño anillo cian de liquido turbulento justo dentro del orificio abierto
-        if (sb.portFillRingMesh) {
-            sb.portFillRingMesh.visible = true;
-            sb.portFillRingMesh.position.set(portPos.x, portPos.y - 0.004, portPos.z);
-            const rPulse = 0.88 + 0.16 * Math.sin(sb.idlePhase * 22.0);
-            sb.portFillRingMesh.scale.set(rPulse, 1.0, rPulse);
+            // Modo 'unroll': robot sostiene la pistola y va desenrollando la manguera desde el mezclador SBP
+            if (sb.fillGunWorldGroup) {
+                sb.fillGunWorldGroup.visible = true;
+                sb.fillGunWorldGroup.position.copy(handPos);
+                const fwdX = Math.sin(sb.root.rotation.y);
+                const fwdZ = Math.cos(sb.root.rotation.y);
+                sb.fillGunWorldGroup.lookAt(new THREE.Vector3(handPos.x + fwdX, handPos.y - 0.08, handPos.z + fwdZ));
+                sb.fillGunWorldGroup.updateMatrixWorld(true);
+            }
+            if (sb.fillSpoutMesh) sb.fillSpoutMesh.visible = false;
+            if (sb.portFillRingMesh) sb.portFillRingMesh.visible = false;
+            const dUnroll = Math.hypot(handPos.x - pStart.x, handPos.z - pStart.z);
+            this.setSBPMixerCoilUnroll(Math.min(1.0, dUnroll / 12.0));
         }
 
         // Manguera amarilla continua sobre el suelo desde el mezclador SBP hasta la base del mango de la pistola
-        const pStart = this.getSBPMixerHoseOutletWorldPos();
         const pEnd = new THREE.Vector3();
         if (sb.gunHoseInletWorld) {
             sb.gunHoseInletWorld.getWorldPosition(pEnd);
         } else {
             pEnd.copy(handPos).add(new THREE.Vector3(0, -0.09, 0));
         }
-        const pMid1 = pStart.clone().lerp(pEnd, 0.30);
-        pMid1.y = 0.12;
-        const pMid2 = pStart.clone().lerp(pEnd, 0.72);
-        pMid2.y = 0.10;
-        const pPreEnd = pEnd.clone().lerp(pMid2, 0.22);
-        pPreEnd.y = Math.max(0.22, pEnd.y - 0.26);
+        const horizLen = Math.hypot(pEnd.x - pStart.x, pEnd.z - pStart.z);
+        const curvePts = [pStart];
+        if (horizLen < 1.2) {
+            const m = pStart.clone().lerp(pEnd, 0.5);
+            m.y = Math.max(0.18, Math.min(pStart.y, pEnd.y) - 0.25);
+            curvePts.push(m);
+        } else {
+            const pDrop = pStart.clone().lerp(pEnd, Math.min(0.16, 0.65 / horizLen));
+            pDrop.y = 0.075;
+            const pMid1 = pStart.clone().lerp(pEnd, 0.34);
+            pMid1.y = 0.065;
+            const pMid2 = pStart.clone().lerp(pEnd, 0.72);
+            pMid2.y = 0.065;
+            const pPreEnd = pEnd.clone().lerp(pMid2, Math.min(0.24, 0.75 / horizLen));
+            pPreEnd.y = Math.max(0.18, pEnd.y - 0.28);
+            curvePts.push(pDrop, pMid1, pMid2, pPreEnd);
+        }
+        curvePts.push(pEnd);
 
-        const curve = new THREE.CatmullRomCurve3([pStart, pMid1, pMid2, pPreEnd, pEnd]);
-        const newGeo = new THREE.TubeGeometry(curve, 28, 0.018, 8, false);
+        const curve = new THREE.CatmullRomCurve3(curvePts);
+        const segs = Math.max(18, Math.min(40, Math.round(horizLen * 2.5) + 12));
+        const newGeo = new THREE.TubeGeometry(curve, segs, 0.018, 8, false);
         const hPos = newGeo.attributes.position;
         for (let vi = 0; vi < hPos.count; vi++) {
             if (hPos.getY(vi) < 0.032) hPos.setY(vi, 0.032);
@@ -52959,9 +53143,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             const appRef = (typeof window !== 'undefined' && window.app) ? window.app : null;
             const bs = this.batteryStation;
 
-            sb.serviceSprite.visible = true;
-            sb.serviceSprite.scale.set(2.75, 0.86, 1);
-            sb.serviceSprite.position.y = 2.18 + Math.sin(sb.idlePhase * 2.5) * 0.025;
+            if (sb.serviceSprite) sb.serviceSprite.visible = false;
 
             // --- FLUJO A: CAMBIO DE BATERIA EN 1 SOLA VUELTA CON AMBAS MANOS ---
             if (sb.state === 'service_walk_to_dock_pickup') {
@@ -53133,13 +53315,38 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     sb.serviceSprite.visible = false;
                 }
 
-            // --- FLUJO B: LLENADO DIRECTO DE TANQUE (SIN TOCAR BATERIA, TAPA NARANJA ABIERTA) ---
+            // --- FLUJO B: MEZCLADOR SBP -> DESENROLLAR MANGUERA -> DRON -> LLENAR -> ENROLLAR -> CASA ---
+            } else if (sb.state === 'service_walk_to_mixer') {
+                const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
+                if (walkToward(job.mixerStandPos, 6.8, holdReadyL, false)) {
+                    sb.state = 'service_grab_hose';
+                    job.phaseTimer = 0;
+                    job.mixerOutPos = this.getSBPMixerHoseOutletWorldPos();
+                }
+            } else if (sb.state === 'service_grab_hose') {
+                const mp = job.mixerOutPos || this.getSBPMixerHoseOutletWorldPos();
+                facePoint(mp.x, mp.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const reachR = Math.sin(Math.min(1.0, job.phaseTimer / 0.55) * Math.PI);
+                sb.rightArmPivot.rotation.set(-0.85 - reachR * 0.42, 0, -0.14);
+                const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
+                if (holdReadyL) sb.leftArmPivot.rotation.set(-0.35, 0, 0.18);
+                if (job.phaseTimer >= 0.25) {
+                    this._updateDynamicFillHose('unroll', drone, null);
+                }
+                if (job.phaseTimer >= 0.55) {
+                    sb.state = 'service_walk_to_fill';
+                    this.setServiceBotRoute(job.fillStandPos);
+                }
             } else if (sb.state === 'service_walk_to_fill') {
                 const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
-                if (walkToward(job.fillStandPos, 6.8, holdReadyL, false)) {
+                const arrived = walkToward(job.fillStandPos, 6.4, holdReadyL, true);
+                this._updateDynamicFillHose('unroll', drone, null);
+                if (arrived) {
                     sb.state = 'service_open_cap';
                     job.phaseTimer = 0;
-                    // Actualizar posicion exacta de la boca del tanque al llegar
                     if (typeof drone.getTankFillPortWorldPos === 'function') {
                         job.portPos = drone.getTankFillPortWorldPos();
                     }
@@ -53154,12 +53361,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     drone.setTankCapOpen(openFrac);
                 }
                 sb.rightArmPivot.rotation.set(-1.12 - openFrac * 0.28, 0, -0.10);
-                sb.leftArmPivot.rotation.set(-0.22, 0, 0.08);
-                this.setServiceBotStatusText(
-                    `MEZCLADOR ${job.mixerCode} (${job.mixerLiters} L)`,
-                    'Abriendo tapa naranja del tanque...',
-                    `Caudal bomba: ${job.fillFlowLMin} L/min`
-                );
+                sb.leftArmPivot.rotation.set(-0.22, 0, 0.12);
+                this._updateDynamicFillHose('unroll', drone, null);
                 if (job.phaseTimer >= 0.45) {
                     sb.state = 'service_fill_tank';
                     job.phaseTimer = 0;
@@ -53176,21 +53379,18 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
                 job.phaseTimer += safeDt;
 
-                // Brazo derecho apunta limpiamente hacia la boca abierta con leve oscilacion natural de la mano
                 const shY = sb.root.position.y + 0.99;
                 const hDistPort = Math.hypot(job.portPos.x - sb.root.position.x, job.portPos.z - sb.root.position.z);
                 const tgtHandY = job.portPos.y + 0.16;
                 const armAngle = Math.atan2(Math.max(0.18, hDistPort - 0.22), shY - tgtHandY);
                 const microMove = Math.sin(job.phaseTimer * 3.4) * 0.035;
                 sb.rightArmPivot.rotation.set(-armAngle - 0.14 + microMove, 0, -0.08 + microMove * 0.6);
-                sb.leftArmPivot.rotation.set(-0.28, 0, 0.10);
+                sb.leftArmPivot.rotation.set(-0.28, 0, 0.14);
                 sb.bodyGroup.position.y = 0.56 + Math.sin(job.phaseTimer * 3.2) * 0.009;
                 sb.headGroup.rotation.x = 0.22;
 
-                // Pistola de llenado en mano derecha + boquilla metalica curva insertada dentro del orificio
-                this._updateDynamicFillHose(true, drone, job.portPos);
+                this._updateDynamicFillHose('fill', drone, job.portPos);
 
-                // Llenado real segun caudal de la bomba SBP (71 / 115 / 162 L/min)
                 const rateLPS = Math.max(0.5, job.fillFlowLMin / 60.0);
                 drone.waterRemaining = Math.min(drone.tankCapacity, (drone.waterRemaining || 0) + rateLPS * safeDt);
                 drone.totalMass = (drone.dryMass || 40) + drone.waterRemaining;
@@ -53206,16 +53406,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     if (appRef.ui.dispWaterVol) appRef.ui.dispWaterVol.textContent = `${drone.waterRemaining.toFixed(1)} L`;
                 }
 
-                this.setServiceBotStatusText(
-                    `LLENANDO DESDE ${job.mixerCode} (${job.mixerLiters} L)`,
-                    `${drone.waterRemaining.toFixed(1)} L / ${Math.round(drone.tankCapacity)} L`,
-                    `Caudal bomba: ${job.fillFlowLMin} L/min`
-                );
-
                 if (drone.waterRemaining >= drone.tankCapacity - 0.005) {
                     drone.waterRemaining = drone.tankCapacity;
                     if (lMesh) lMesh.scale.set(1.0, 1.0, 1.0);
-                    this._updateDynamicFillHose(false, null, null);
+                    this._updateDynamicFillHose('unroll', drone, null);
                     sb.state = 'service_close_cap';
                     job.phaseTimer = 0;
                 }
@@ -53227,22 +53421,38 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     drone.setTankCapOpen(closeFrac);
                 }
                 sb.rightArmPivot.rotation.set(-1.12 - closeFrac * 0.25, 0, -0.10);
-                this.setServiceBotStatusText(
-                    `TANQUE LLENO (${Math.round(drone.tankCapacity)} L)`,
-                    'Cerrando tapa naranja...',
-                    'Listo para despegar'
-                );
+                this._updateDynamicFillHose('unroll', drone, null);
                 if (job.phaseTimer >= 0.45) {
                     if (typeof drone.setTankCapOpen === 'function') drone.setTankCapOpen(0);
                     if (window.soundManager && typeof window.soundManager.playTankRefill === 'function') {
                         window.soundManager.playTankRefill();
                     }
                     if (appRef && typeof appRef.showHUDAlert === 'function') {
-                        appRef.showHUDAlert(`Tanque llenado a ${Math.round(drone.tankCapacity)} L (${job.mixerCode} · ${job.fillFlowLMin} L/min). Tapa cerrada.`, 3000, '');
+                        appRef.showHUDAlert(`Tanque llenado a ${Math.round(drone.tankCapacity)} L (${job.mixerCode} · ${job.fillFlowLMin} L/min). Enrollando manguera.`, 3000, '');
                     }
+                    sb.state = 'service_return_hose_to_mixer';
+                    this.setServiceBotRoute(job.mixerStandPos);
+                }
+            } else if (sb.state === 'service_return_hose_to_mixer') {
+                const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
+                const arrived = walkToward(job.mixerStandPos, 6.8, holdReadyL, true);
+                this._updateDynamicFillHose('unroll', drone, null);
+                if (arrived) {
+                    sb.state = 'service_stow_hose';
+                    job.phaseTimer = 0;
+                }
+            } else if (sb.state === 'service_stow_hose') {
+                const mp = job.mixerOutPos || this.getSBPMixerHoseOutletWorldPos();
+                facePoint(mp.x, mp.z);
+                job.phaseTimer += safeDt;
+                const tuck = Math.sin(Math.min(1.0, job.phaseTimer / 0.38) * Math.PI);
+                sb.rightArmPivot.rotation.set(-0.85 - tuck * 0.32, 0, -0.14);
+                if (job.phaseTimer >= 0.18) {
+                    this._updateDynamicFillHose('off', null, null);
+                }
+                if (job.phaseTimer >= 0.38) {
                     sb.state = 'service_return_home';
                     this.setServiceBotRoute(sb.homePos);
-                    sb.serviceSprite.visible = false;
                 }
             } else if (sb.state === 'service_return_home') {
                 this._updateDynamicFillHose(false, null, null);
