@@ -16310,7 +16310,7 @@ class SpraySystem {
      * Emite un gránulo de urea sólida con dispersión cónica centrífuga hacia abajo
      * formando una cortina de 10 m de diámetro a 4.5 m de altura de vuelo (DJI Agras T100 Spreader).
      */
-    emitUreaGranule(originWorldPos, droneDownDir, flowRateKgMin) {
+    emitUreaGranule(originWorldPos, droneDownDir, flowRateKgMin, thetaOverride, subAge) {
         const p = this.getFreeParticle();
         if (!p) return;
 
@@ -16320,43 +16320,41 @@ class SpraySystem {
         p.canopyTargetY = null;
         p.isUrea = true;
         p.vortexMode = 0;
-        p.pendingDt = -1;
+        p.pendingDt = (typeof subAge === 'number' && subAge >= 0) ? subAge : 0;
         p.pos.copy(originWorldPos);
 
-        // Diámetro granular de perla de urea física: 2.2 a 3.6 mm
+        // Diametro granular de perla solida: 2.2 a 3.6 mm
         const diamMeters = 0.0022 + Math.random() * 0.0014;
         p.diameter = diamMeters;
         p.initialDiameter = diamMeters;
         const volumeM3 = (Math.PI / 6.0) * Math.pow(diamMeters, 3);
-        const rhoUrea = 780.0; // kg/m^3 densidad aparente de urea perlada
+        const rhoUrea = 780.0;
         p.mass = rhoUrea * volumeM3;
         p.area = (Math.PI / 4.0) * Math.pow(diamMeters, 2);
 
-        // Dispersión cónica centrífuga: cono hacia abajo con ángulo semi-cónico theta ~ 48 grados (10m diámetro a 4.5m altitud)
-        const coneHalfAngleRad = 48.0 * (Math.PI / 180.0);
-        const shellAngle = coneHalfAngleRad * (0.85 + Math.random() * 0.30);
-        const phi = Math.random() * Math.PI * 2;
+        // Dispersion REAL en ESPIRAL desde las 6 paletas del disco centrifugo
+        const flowNorm = Math.max(0.25, Math.min(1.0, (flowRateKgMin || 150.0) / 300.0));
+        const phi = (typeof thetaOverride === 'number') ? thetaOverride : (Math.random() * Math.PI * 2);
         const cosPhi = Math.cos(phi);
         const sinPhi = Math.sin(phi);
 
         this.tempRadDir.copy(this.cachedDroneRight).multiplyScalar(cosPhi).addScaledVector(this.cachedDroneForward, sinPhi);
         this.tempTanDir.copy(this.cachedDroneRight).multiplyScalar(-sinPhi).addScaledVector(this.cachedDroneForward, cosPhi);
 
-        // Origen en el perímetro del plato giratorio (radio ~18 cm)
-        p.pos.addScaledVector(this.tempRadDir, 0.18);
+        // Salida exacta del borde de la campana negra giratoria (r ~ 13.5 cm)
+        p.pos.addScaledVector(this.tempRadDir, 0.135);
 
-        // Velocidad centrífuga de eyección y deflexión hacia abajo
-        const exitSpeed = 11.2 * (0.88 + Math.random() * 0.24);
-        const radialSpeed = exitSpeed * Math.sin(shellAngle);
-        const axialSpeed = exitSpeed * Math.cos(shellAngle) + 3.0;
-        const swirlSpeed = radialSpeed * 0.25;
+        // Velocidad centrifuga + tangencial giratoria (crea 6 brazos espirales continuos en caida parabolica)
+        const radialSpeed = (4.8 + 2.5 * flowNorm) * (0.86 + Math.random() * 0.28);
+        const swirlSpeed  = (3.3 + 1.5 * flowNorm) * (0.88 + Math.random() * 0.24);
+        const axialSpeed  = 1.45 + Math.random() * 1.15;
 
         p.vel.copy(droneDownDir).multiplyScalar(axialSpeed);
         p.vel.addScaledVector(this.tempRadDir, radialSpeed);
         p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
 
         if (this.drone && this.drone.velocity) {
-            p.vel.addScaledVector(this.drone.velocity, 0.35);
+            p.vel.addScaledVector(this.drone.velocity, 0.55);
         }
 
         p.dispX = 0;
@@ -16366,7 +16364,7 @@ class SpraySystem {
         p.washSlopeX = 0.0;
         p.washSlopeZ = 0.0;
         p.life = 0;
-        p.maxLife = 1.35;
+        p.maxLife = 2.40;
     }
 
     spawnInitialBurst() {
@@ -16377,15 +16375,25 @@ class SpraySystem {
 
         if (this.drone && this.drone.payloadType === 'spreader') {
             const origin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
-            const distToGround = Math.max(0.6, origin.y - cropHeight);
-            const burstCount = 60;
+            if (!this.cachedDroneRight || this.cachedDroneRight.lengthSq() < 0.01) this.cachedDroneRight.set(1, 0, 0);
+            if (!this.cachedDroneForward || this.cachedDroneForward.lengthSq() < 0.01) this.cachedDroneForward.set(0, 0, 1);
+            const omegaSpiral = 16.5;
+            const flowNow = (CONFIG.spray && CONFIG.spray.flowRate) ? CONFIG.spray.flowRate : 150.0;
+            const flowNorm = Math.max(0.25, Math.min(1.0, flowNow / 300.0));
+            const burstCount = 180;
+            const basePhase = this.spreaderSpiralPhase || 0.0;
             for (let b = 0; b < burstCount; b++) {
-                const fraction = (b + 0.1) / (burstCount + 1);
-                const pos = origin.clone().addScaledVector(droneDown, distToGround * (0.05 + fraction * 0.85));
-                const coneRadius = (distToGround * fraction) * Math.tan(48.0 * Math.PI / 180.0) * (0.85 + Math.random() * 0.30);
-                const phi = Math.random() * Math.PI * 2;
-                pos.x += Math.cos(phi) * coneRadius;
-                pos.z += Math.sin(phi) * coneRadius;
+                const vaneIdx = b % 6;
+                const age = 0.008 + (b / burstCount) * 0.46;
+                const theta = (basePhase - age * omegaSpiral) + vaneIdx * (Math.PI / 3.0) + (Math.random() - 0.5) * 0.12;
+                const cosT = Math.cos(theta), sinT = Math.sin(theta);
+                this.tempRadDir.copy(this.cachedDroneRight).multiplyScalar(cosT).addScaledVector(this.cachedDroneForward, sinT);
+                this.tempTanDir.copy(this.cachedDroneRight).multiplyScalar(-sinT).addScaledVector(this.cachedDroneForward, cosT);
+                const rSpd = (4.8 + 2.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                const tSpd = (3.3 + 1.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                const aSpd = 1.45 + Math.random() * 0.85;
+                const dragH = Math.exp(-0.62 * age);
+                const travelH = (1.0 - dragH) / 0.62;
                 const p = this.getFreeParticle();
                 if (!p) break;
                 p.active = true;
@@ -16395,14 +16403,20 @@ class SpraySystem {
                 p.isUrea = true;
                 p.vortexMode = 0;
                 p.pendingDt = -1;
-                p.pos.copy(pos);
+                p.pos.copy(origin).addScaledVector(this.tempRadDir, 0.135 + rSpd * travelH);
+                p.pos.addScaledVector(this.tempTanDir, tSpd * travelH);
+                p.pos.y -= (aSpd * age + 0.5 * CONFIG.gravity * 1.15 * age * age);
+                if (this.drone.velocity) p.pos.addScaledVector(this.drone.velocity, 0.55 * age);
                 p.diameter = 0.0028;
                 p.initialDiameter = 0.0028;
                 p.mass = (Math.PI / 6.0) * Math.pow(0.0028, 3) * 780.0;
                 p.area = (Math.PI / 4.0) * Math.pow(0.0028, 2);
-                p.vel.copy(droneDown).multiplyScalar(8.0).add(new THREE.Vector3(Math.cos(phi) * 4.0, 0, Math.sin(phi) * 4.0));
-                p.life = fraction * 0.15;
-                p.maxLife = 2.0;
+                p.vel.copy(droneDown).multiplyScalar(aSpd + CONFIG.gravity * 1.15 * age);
+                p.vel.addScaledVector(this.tempRadDir, rSpd * dragH);
+                p.vel.addScaledVector(this.tempTanDir, tSpd * dragH);
+                if (this.drone.velocity) p.vel.addScaledVector(this.drone.velocity, 0.55);
+                p.life = age;
+                p.maxLife = 2.40;
             }
             return;
         }
@@ -16619,8 +16633,8 @@ class SpraySystem {
             const baseSize = useWaterAdditive
                 ? ((0.205 + fD * 0.065) * (0.90 + fQ * 0.14))
                 : (0.18 + fD * 0.20 + fQ * 0.06);
-            this.material.opacity = Math.max(0.14, Math.min(0.95, baseOpacity));
-            this.material.size = isPurge ? 0.65 : baseSize;
+            this.material.opacity = isSpreader ? 0.92 : Math.max(0.14, Math.min(0.95, baseOpacity));
+            this.material.size = isSpreader ? 0.145 : (isPurge ? 0.65 : baseSize);
         }
 
         // Sincronizar coloración del tanque solo cuando cambie la configuración visual
@@ -16684,9 +16698,23 @@ class SpraySystem {
 
             if (isSpreader) {
                 const sOrigin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
+                const omegaSpiral = 16.5;
+                if (this.spreaderSpiralPhase === undefined) this.spreaderSpiralPhase = 0.0;
+                const phaseStart = this.spreaderSpiralPhase;
+                this.spreaderSpiralPhase = phaseStart + omegaSpiral * safeDt;
+                const prevOri = this.prevSpreaderOrigin || sOrigin;
+                const spCount = Math.max(1, spawns);
+                const interpOri = new THREE.Vector3();
                 for (let i = 0; i < spawns; i++) {
-                    this.emitUreaGranule(sOrigin, droneDown, activeFlowRate);
+                    const u = (i + Math.random() * 0.85) / spCount;
+                    const subAge = (1.0 - Math.min(1.0, u)) * safeDt;
+                    const vaneIdx = i % 6;
+                    const thetaLaunch = phaseStart + u * omegaSpiral * safeDt + vaneIdx * (Math.PI / 3.0) + (Math.random() - 0.5) * 0.13;
+                    interpOri.copy(prevOri).lerp(sOrigin, Math.min(1.0, u));
+                    this.emitUreaGranule(interpOri, droneDown, activeFlowRate, thetaLaunch, subAge);
                 }
+                if (!this.prevSpreaderOrigin) this.prevSpreaderOrigin = sOrigin.clone();
+                else this.prevSpreaderOrigin.copy(sOrigin);
             } else {
                 const numNozzles = nozzlePositions.length;
                 if (numNozzles > 0 && spawns > 0) {
@@ -16740,6 +16768,7 @@ class SpraySystem {
             }
         } else {
             this.prevNozzlePositions = null;
+            this.prevSpreaderOrigin = null;
         }
 
         // 2. Integración física de partículas activas (PDF DJI T70P Secciones 2, 3 y 6)
@@ -16962,12 +16991,13 @@ class SpraySystem {
                 p.vel.y = u_aire.y + (p.vel.y - u_aire.y) * decay + (-CONFIG.gravity * safeTau * gravMultiplier) * oneMinusDecay;
                 p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
 
-                // Velocidad terminal descendente física sincronizada con el pintado del suelo (evita suspensión)
+                // Velocidad descendente fisica: perlas solidas siguen trayectoria parabolica real en espiral
                 if (p.isUrea) {
-                    p.vel.y += -CONFIG.gravity * stepDt * 2.2;
-                    if (p.vel.y > -14.5) {
-                        p.vel.y = -14.5;
-                    }
+                    const dragH = Math.exp(-0.62 * stepDt);
+                    p.vel.x *= dragH;
+                    p.vel.z *= dragH;
+                    p.vel.y -= CONFIG.gravity * 1.15 * stepDt;
+                    if (p.vel.y < -15.5) p.vel.y = -15.5;
                 } else {
                     const maxAllowedVelY = inForwardWakeVortex ? 3.2 : -minDescendSpeed;
                     if (p.vel.y > maxAllowedVelY) {
@@ -21656,6 +21686,372 @@ function createDjiNightLedModule(opts = {}) {
     return mod;
 }
 
+    // =========================================================================
+    // CONSTRUCTOR COMPARTIDO REALISTA: TANQUE DE GRANULADOS / ESPARCIDOR DJI
+    // Fiel a las 7 imagenes de referencia: tolva blanca perla esculpida, tapa
+    // gris mate con bisagras, bolsillo lateral + modulo 3 puntos, canal frontal
+    // con cable, caja trasera de conectores con 3 cables, brida negra plana,
+    // sinfin horizontal con pernos, tapa trasera acanalada con seguro, codo a
+    // 90 grados con abrazadera y campana negra acampanada de 6 paletas radiales.
+    // =========================================================================
+    window.createRealisticDJISpreadingTank = function(opts = {}) {
+        const name = opts.name || 'DJI_Realistic_Spreading_Tank';
+        const scale = (typeof opts.scale === 'number') ? opts.scale : 1.0;
+        const pos = opts.position || [0, 0.05, -0.08];
+
+        const spreaderGroup = new THREE.Group();
+        spreaderGroup.name = name;
+
+        const root = new THREE.Group();
+        root.position.set(pos[0], pos[1], pos[2]);
+        root.scale.setScalar(scale);
+        spreaderGroup.add(root);
+
+        // Materiales PBR fieles a las fotos (sRGB -> Linear)
+        const matHopper = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xdce0e5).convertSRGBToLinear(),
+            roughness: 0.34,
+            metalness: 0.04
+        });
+        const matHopperRecess = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xc5cbd2).convertSRGBToLinear(),
+            roughness: 0.44,
+            metalness: 0.04
+        });
+        const matLid = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x696e75).convertSRGBToLinear(),
+            roughness: 0.56,
+            metalness: 0.08
+        });
+        const matMechBlack = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1b1e23).convertSRGBToLinear(),
+            roughness: 0.50,
+            metalness: 0.24
+        });
+        const matMechDark = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x14161a).convertSRGBToLinear(),
+            roughness: 0.42,
+            metalness: 0.30
+        });
+        const matBolt = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xcbd2da).convertSRGBToLinear(),
+            roughness: 0.22,
+            metalness: 0.88
+        });
+
+        // 1. Tolva esculpida continua multi-seccion (esquinas suavemente redondeadas)
+        const buildSculptedHopperGeo = () => {
+            // Estaciones [y, hx, hz, zCenter, cornerR]
+            const stations = [
+                [-0.215, 0.118, 0.112, -0.015, 0.028],
+                [-0.175, 0.132, 0.126, -0.012, 0.032],
+                [-0.105, 0.165, 0.150, -0.008, 0.038],
+                [-0.025, 0.200, 0.180, -0.002, 0.042],
+                [ 0.045, 0.232, 0.212,  0.008, 0.044],
+                [ 0.135, 0.242, 0.228,  0.012, 0.044],
+                [ 0.195, 0.234, 0.220,  0.008, 0.042],
+                [ 0.232, 0.205, 0.196,  0.002, 0.038]
+            ];
+            const radialSegs = 28;
+            const posArr = [];
+            const idxArr = [];
+
+            const sampleRoundedRect = (hx, hz, r, t) => {
+                const ang = t * Math.PI * 2;
+                const ca = Math.cos(ang);
+                const sa = Math.sin(ang);
+                // Superelipse suave (n=4) que reproduce exactamente las caras planas y esquinas redondeadas DJI
+                const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.56) * hx;
+                const sz = Math.sign(sa) * Math.pow(Math.abs(sa), 0.56) * hz;
+                return [sx, sz];
+            };
+
+            stations.forEach(([yy, hx, hz, zc]) => {
+                for (let s = 0; s <= radialSegs; s++) {
+                    const [rx, rz] = sampleRoundedRect(hx, hz, 0.04, s / radialSegs);
+                    // Ligero escalon de cintura trasera para la caja de conectores
+                    const rearShift = (yy > -0.08 && yy < 0.06 && rz < -0.09) ? -0.018 : 0.0;
+                    posArr.push(rx, yy, rz + zc + rearShift);
+                }
+            });
+
+            const stride = radialSegs + 1;
+            for (let i = 0; i < stations.length - 1; i++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = i * stride + s;
+                    const b = a + 1;
+                    const c = (i + 1) * stride + s;
+                    const d = c + 1;
+                    idxArr.push(a, c, b, b, c, d);
+                }
+            }
+
+            // Tapa inferior cerrada
+            const botCenter = posArr.length / 3;
+            posArr.push(0, stations[0][0], stations[0][3]);
+            for (let s = 0; s < radialSegs; s++) {
+                idxArr.push(botCenter, s, s + 1);
+            }
+            // Tapa superior cerrada
+            const topStart = (stations.length - 1) * stride;
+            const topCenter = posArr.length / 3;
+            posArr.push(0, stations[stations.length - 1][0], stations[stations.length - 1][3]);
+            for (let s = 0; s < radialSegs; s++) {
+                idxArr.push(topCenter, topStart + s + 1, topStart + s);
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+            geo.setIndex(idxArr);
+            geo.computeVertexNormals();
+            return geo;
+        };
+
+        const hopperMesh = new THREE.Mesh(buildSculptedHopperGeo(), matHopper);
+        hopperMesh.castShadow = true;
+        hopperMesh.receiveShadow = true;
+        root.add(hopperMesh);
+
+        // Bolsillos laterales esculpidos y modulo gris vertical de 3 puntos (+X y -X)
+        [-1, 1].forEach(sx => {
+            const pocket = new THREE.Mesh(createRoundedBox(0.010, 0.118, 0.190, 0.004, 2), matHopperRecess);
+            pocket.position.set(sx * 0.233, 0.115, 0.008);
+            pocket.rotation.x = 0.05;
+            root.add(pocket);
+
+            // Saliente inferior angular de hombro
+            const boss = new THREE.Mesh(createRoundedBox(0.036, 0.034, 0.058, 0.008, 3), matHopper);
+            boss.position.set(sx * 0.175, 0.038, 0.155);
+            root.add(boss);
+
+            // Capsula gris vertical con 3 puntos (visible en fotos laterales)
+            const pod = new THREE.Mesh(createRoundedBox(0.016, 0.066, 0.022, 0.007, 3), matLid);
+            pod.position.set(sx * 0.236, 0.138, 0.090);
+            root.add(pod);
+            for (let di = -1; di <= 1; di++) {
+                const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 10), matMechBlack);
+                dot.rotation.z = Math.PI * 0.5;
+                dot.position.set(sx * 0.244, 0.138 + di * 0.019, 0.090);
+                root.add(dot);
+            }
+        });
+
+        // 2. Canal vertical frontal moldeado (+Z) con cable negro fino curvo hacia el motor del codo
+        const frontChannel = new THREE.Mesh(createRoundedBox(0.072, 0.165, 0.012, 0.005, 2), matHopperRecess);
+        frontChannel.position.set(0, -0.105, 0.138);
+        frontChannel.rotation.x = -0.36;
+        root.add(frontChannel);
+
+        const frontWireCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.0, -0.055, 0.148),
+            new THREE.Vector3(0.008, -0.125, 0.158),
+            new THREE.Vector3(0.010, -0.190, 0.168),
+            new THREE.Vector3(0.0, -0.238, 0.170)
+        ]);
+        const frontWire = new THREE.Mesh(new THREE.TubeGeometry(frontWireCurve, 16, 0.0038, 7, false), matMechDark);
+        root.add(frontWire);
+
+        // 3. Cara trasera (-Z): placa/caja negra de conectores + 3 cables descendentes + abrazaderas de cintura
+        const rearRecess = new THREE.Mesh(createRoundedBox(0.140, 0.086, 0.012, 0.005, 2), matHopperRecess);
+        rearRecess.position.set(0, 0.008, -0.180);
+        root.add(rearRecess);
+
+        const rearBox = new THREE.Mesh(createRoundedBox(0.118, 0.068, 0.032, 0.007, 3), matMechBlack);
+        rearBox.position.set(0, 0.005, -0.192);
+        rearBox.castShadow = true;
+        root.add(rearBox);
+
+        [-0.034, 0.0, 0.034].forEach((wx, wi) => {
+            const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.020, 10), matMechDark);
+            plug.position.set(wx, -0.035, -0.192);
+            root.add(plug);
+            const wc = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(wx, -0.042, -0.192),
+                new THREE.Vector3(wx * 0.9, -0.115, -0.175 - (wi === 1 ? 0.006 : 0)),
+                new THREE.Vector3(wx * 0.72, -0.190, -0.145),
+                new THREE.Vector3(wx * 0.65, -0.225, -0.125)
+            ]);
+            root.add(new THREE.Mesh(new THREE.TubeGeometry(wc, 14, 0.0034, 7, false), matMechDark));
+        });
+
+        // Abrazaderas negras laterales de sujecion en cintura trasera (Image 8)
+        [-1, 1].forEach(sx => {
+            const clamp = new THREE.Mesh(createRoundedBox(0.042, 0.056, 0.072, 0.007, 3), matMechBlack);
+            clamp.position.set(sx * 0.200, 0.058, -0.135);
+            root.add(clamp);
+            const sideWire = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(sx * 0.200, 0.060, -0.170),
+                new THREE.Vector3(sx * 0.115, 0.052, -0.198),
+                new THREE.Vector3(sx * 0.045, 0.025, -0.200)
+            ]);
+            root.add(new THREE.Mesh(new THREE.TubeGeometry(sideWire, 10, 0.0028, 6, false), matMechDark));
+        });
+
+        // 4. Tapa superior rectangular gris mate con panel rebajado y 2 bisagras moldeadas
+        const lidRim = new THREE.Mesh(createRoundedBox(0.395, 0.028, 0.370, 0.018, 4), matLid);
+        lidRim.position.set(0, 0.244, 0.002);
+        lidRim.castShadow = true;
+        lidRim.receiveShadow = true;
+        root.add(lidRim);
+
+        const lidInner = new THREE.Mesh(createRoundedBox(0.285, 0.014, 0.265, 0.014, 3), matLid);
+        lidInner.position.set(0, 0.256, 0.002);
+        root.add(lidInner);
+
+        [-0.105, 0.105].forEach(hx => {
+            const hinge = new THREE.Mesh(createRoundedBox(0.048, 0.022, 0.028, 0.005, 2), matLid);
+            hinge.position.set(hx, 0.250, -0.178);
+            root.add(hinge);
+        });
+
+        // 5. Conjunto inferior negro mate: brida plana, tolva trapezoidal y sinfin horizontal
+        const flange = new THREE.Mesh(createRoundedBox(0.265, 0.020, 0.258, 0.010, 3), matMechBlack);
+        flange.position.set(0, -0.222, -0.015);
+        flange.castShadow = true;
+        root.add(flange);
+
+        const funnelBox = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.095, 0.088, 4), matMechBlack);
+        funnelBox.rotation.y = Math.PI * 0.25;
+        funnelBox.scale.set(1.16, 1.0, 1.12);
+        funnelBox.position.set(0, -0.270, -0.015);
+        funnelBox.castShadow = true;
+        root.add(funnelBox);
+
+        // Tubo cilindrico horizontal del tornillo sinfin (eje Z: atras motor acanalado -> frente codo 90 deg)
+        const augerTube = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.305, 22), matMechBlack);
+        augerTube.rotation.x = Math.PI * 0.5;
+        augerTube.position.set(0, -0.302, -0.005);
+        augerTube.castShadow = true;
+        root.add(augerTube);
+
+        // Salientes laterales circulares (+X y -X) con 3 pernos plateados cada una (Photos 3, 4, 6, 7)
+        [-1, 1].forEach(sx => {
+            const sideBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.042, 18), matMechBlack);
+            sideBoss.rotation.z = Math.PI * 0.5;
+            sideBoss.position.set(sx * 0.118, -0.278, -0.015);
+            root.add(sideBoss);
+            const bossCap = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.012, 16), matMechDark);
+            bossCap.rotation.z = Math.PI * 0.5;
+            bossCap.position.set(sx * 0.138, -0.278, -0.015);
+            root.add(bossCap);
+            for (let bi = 0; bi < 3; bi++) {
+                const ba = (bi / 3) * Math.PI * 2 + Math.PI * 0.5;
+                const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.008, 8), matBolt);
+                bolt.rotation.z = Math.PI * 0.5;
+                bolt.position.set(sx * 0.141, -0.278 + Math.sin(ba) * 0.024, -0.015 + Math.cos(ba) * 0.024);
+                root.add(bolt);
+            }
+        });
+
+        // Tapa trasera acanalada circular del motor del sinfin (-Z, Photos 4 & 7) + perilla lateral
+        const rearCap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.036, 22), matMechDark);
+        rearCap.rotation.x = Math.PI * 0.5;
+        rearCap.position.set(0, -0.302, -0.165);
+        root.add(rearCap);
+        for (let ri = -5; ri <= 5; ri++) {
+            const rx = ri * 0.0072;
+            const ribH = 2.0 * Math.sqrt(Math.max(0.0001, 0.040 * 0.040 - rx * rx));
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.0032, ribH, 0.012), matMechBlack);
+            rib.position.set(rx, -0.302, -0.184);
+            root.add(rib);
+        }
+        const quickKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.046, 12), matMechBlack);
+        quickKnob.rotation.x = Math.PI * 0.5;
+        quickKnob.position.set(-0.048, -0.312, -0.150);
+        root.add(quickKnob);
+
+        // Codo delantero negro curvo a 90 grados (+Z) + abrazadera con pernos + cabezal superior del motor
+        const elbowCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, -0.302, 0.105),
+            new THREE.Vector3(0, -0.302, 0.152),
+            new THREE.Vector3(0, -0.320, 0.172),
+            new THREE.Vector3(0, -0.365, 0.174)
+        ]);
+        const elbowMesh = new THREE.Mesh(new THREE.TubeGeometry(elbowCurve, 20, 0.044, 18, false), matMechBlack);
+        elbowMesh.castShadow = true;
+        root.add(elbowMesh);
+
+        // Abrazadera vertical con pernos plateados detras del codo
+        const clampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.016, 20), matMechDark);
+        clampRing.rotation.x = Math.PI * 0.5;
+        clampRing.position.set(0, -0.302, 0.105);
+        root.add(clampRing);
+        [-1, 1].forEach(sx => {
+            [-0.022, 0.022].forEach(by => {
+                const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.008, 8), matBolt);
+                cb.rotation.z = Math.PI * 0.5;
+                cb.position.set(sx * 0.051, -0.302 + by, 0.105);
+                root.add(cb);
+            });
+        });
+
+        // Cabezal anillado negro superior del motor encima del codo (donde conecta el cable frontal)
+        const motorBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.048, 16), matMechDark);
+        motorBoot.position.set(0, -0.252, 0.170);
+        root.add(motorBoot);
+        for (let bi = 0; bi < 3; bi++) {
+            const bRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0035, 6, 16), matMechBlack);
+            bRing.rotation.x = Math.PI * 0.5;
+            bRing.position.set(0, -0.264 + bi * 0.014, 0.170);
+            root.add(bRing);
+        }
+
+        // 6. Campana / disco centrifugo negro acampanado con 6 paletas radiales (Photo 6)
+        const spreaderDiscGroup = new THREE.Group();
+        spreaderDiscGroup.name = name + '_Spinner_Disc_6V';
+        spreaderDiscGroup.position.set(0, -0.398, 0.174);
+
+        const bellPts = [
+            new THREE.Vector2(0.043,  0.042),
+            new THREE.Vector2(0.045,  0.024),
+            new THREE.Vector2(0.058,  0.006),
+            new THREE.Vector2(0.088, -0.010),
+            new THREE.Vector2(0.125, -0.020),
+            new THREE.Vector2(0.146, -0.024)
+        ];
+        const bellGeo = new THREE.LatheGeometry(bellPts, 36);
+        const bellMat = matMechBlack.clone();
+        bellMat.side = THREE.DoubleSide;
+        const bellMesh = new THREE.Mesh(bellGeo, bellMat);
+        bellMesh.castShadow = true;
+        bellMesh.receiveShadow = true;
+        spreaderDiscGroup.add(bellMesh);
+
+        // Cubo central plano inferior con 4 tornillos plateados
+        const hubDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.012, 20), matMechDark);
+        hubDisc.position.y = -0.025;
+        spreaderDiscGroup.add(hubDisc);
+        for (let si = 0; si < 4; si++) {
+            const sa = (si / 4) * Math.PI * 2 + Math.PI * 0.25;
+            const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.005, 8), matBolt);
+            sc.position.set(Math.cos(sa) * 0.018, -0.031, Math.sin(sa) * 0.018);
+            spreaderDiscGroup.add(sc);
+        }
+
+        // 6 paletas radiales lanzadoras visibles bajo la campana negra
+        for (let v = 0; v < 6; v++) {
+            const ang = (v / 6) * Math.PI * 2;
+            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.012, 0.0055), matMechDark);
+            vane.position.set(Math.cos(ang) * 0.086, -0.020, Math.sin(ang) * 0.086);
+            vane.rotation.y = -ang + 0.14;
+            spreaderDiscGroup.add(vane);
+        }
+
+        // Ancla exacta de salida de granulos en el borde inferior de la campana giratoria
+        const spreaderOrigin = new THREE.Object3D();
+        spreaderOrigin.position.set(0, -0.026, 0);
+        spreaderDiscGroup.add(spreaderOrigin);
+
+        root.add(spreaderDiscGroup);
+
+        return {
+            spreaderGroup,
+            spreaderDisc: spreaderDiscGroup,
+            spreaderOrigin
+        };
+    };
+
+
 function createRealisticAgrasT70P() {
 
     const droneGroup = new THREE.Group();
@@ -23401,407 +23797,7 @@ function createRealisticAgrasT70P() {
     //    con capacidad de descarga de hasta 400 kg/min y franja de esparcimiento de 3 a 10 m.
 
     function createT70PSpreaderAssembly() {
-
-        const spreaderGroup = new THREE.Group();
-
-        spreaderGroup.name = "T70P_Spreading_System_4_0";
-
-
-
-        // 1. TOLVA DE ESPARCIDO DE 100 LITROS (Polietileno satinado blanco)
-
-        // Montada diagonalmente entre los tubos de carbono del fuselaje del T70P
-
-        const hopperGroup = new THREE.Group();
-
-        hopperGroup.position.set(0, 0.065, -0.19);
-
-        hopperGroup.rotation.x = -0.12;
-
-
-
-        // Cuerpo superior facetado de 100L (geometría de caja redondeada)
-
-        const upperHopperGeom = createRoundedBox(0.46, 0.26, 0.38, 0.05, 6, 0.08);
-
-        const upperHopper = new THREE.Mesh(upperHopperGeom, matTankWhite);
-
-        upperHopper.position.set(0, 0.06, 0);
-
-        upperHopper.castShadow = true;
-
-        upperHopper.receiveShadow = true;
-
-        hopperGroup.add(upperHopper);
-
-
-
-        // Corona frontal y biseles de encaje con el fuselaje
-
-        const frontBevel = new THREE.Mesh(createRoundedBox(0.44, 0.12, 0.18, 0.04, 5, 0.06), matTankWhite);
-
-        frontBevel.position.set(0, 0.12, 0.07);
-
-        frontBevel.castShadow = true;
-
-        hopperGroup.add(frontBevel);
-
-
-
-        // Hombros guía laterales de montaje en rieles
-
-        [-0.215, 0.215].forEach(hx => {
-
-            const shoulder = new THREE.Mesh(createRoundedBox(0.045, 0.18, 0.32, 0.02, 4), matTankWhite);
-
-            shoulder.position.set(hx, 0.04, 0);
-
-            shoulder.castShadow = true;
-
-            hopperGroup.add(shoulder);
-
-
-
-            // Abrazaderas de sujeción rápida al riel de carbono con seguro naranja
-
-            const clampRail = new THREE.Mesh(createRoundedBox(0.03, 0.07, 0.08, 0.006, 3), matDarkFrame);
-
-            clampRail.position.set(hx * 1.05, 0.08, 0.02);
-
-            clampRail.castShadow = true;
-
-            hopperGroup.add(clampRail);
-
-
-
-            const clampPin = new THREE.Mesh(createRoundedBox(0.012, 0.03, 0.02, 0.003, 2), matSafetyOrange);
-
-            clampPin.position.set(hx * 1.08, 0.08, 0.02);
-
-            hopperGroup.add(clampPin);
-
-        });
-
-
-
-        // Embudo / tolva cónica inferior de descarga hacia el tornillo sinfín
-
-        const funnelGeom = new THREE.CylinderGeometry(0.18, 0.09, 0.22, 28);
-
-        const funnelMesh = new THREE.Mesh(funnelGeom, matTankWhite);
-
-        funnelMesh.position.set(0, -0.14, 0.01);
-
-        funnelMesh.scale.set(1.0, 1.0, 1.15);
-
-        funnelMesh.castShadow = true;
-
-        hopperGroup.add(funnelMesh);
-
-
-
-        // 2. BOCA DE CARGA SUPERIOR Y TAPA DE APERTURA RÁPIDA
-
-        const lidGroup = new THREE.Group();
-
-        lidGroup.position.set(0, 0.21, 0.02);
-
-
-
-        const mouthNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.03, 24), matDarkFrame);
-
-        lidGroup.add(mouthNeck);
-
-
-
-        const lidPlate = new THREE.Mesh(createRoundedBox(0.24, 0.02, 0.20, 0.012, 4), matTankWhite);
-
-        lidPlate.position.set(0, 0.02, 0);
-
-        lidPlate.castShadow = true;
-
-        lidGroup.add(lidPlate);
-
-
-
-        // Manija central y seguros de bloqueo
-
-        const lidHandle = new THREE.Mesh(createRoundedBox(0.10, 0.015, 0.025, 0.004, 2), matDarkFrame);
-
-        lidHandle.position.set(0, 0.035, 0);
-
-        lidGroup.add(lidHandle);
-
-
-
-        [-0.10, 0.10].forEach(lx => {
-
-            const latch = new THREE.Mesh(createRoundedBox(0.02, 0.025, 0.04, 0.004, 2), matSafetyOrange);
-
-            latch.position.set(lx, 0.02, 0);
-
-            lidGroup.add(latch);
-
-        });
-
-        hopperGroup.add(lidGroup);
-
-
-
-        spreaderGroup.add(hopperGroup);
-
-
-
-        // 3. MECANISMO ALIMENTADOR: TORNILLO SINFÍN HORIZONTAL Y CÁMARA (Alimentación del alimentador)
-
-        // Ubicado horizontalmente en la parte inferior, debajo del embudo de la tolva
-
-        const feederGroup = new THREE.Group();
-
-        feederGroup.position.set(0, -0.18, -0.18);
-
-
-
-        // Carcasa cilíndrica horizontal del tornillo sinfín (Auger Housing)
-
-        const augerCylinderGeom = new THREE.CylinderGeometry(0.052, 0.052, 0.26, 24);
-
-        const augerCylinder = new THREE.Mesh(augerCylinderGeom, matDarkFrame);
-
-        augerCylinder.rotation.x = Math.PI / 2;
-
-        augerCylinder.position.set(0, -0.04, 0);
-
-        augerCylinder.castShadow = true;
-
-        feederGroup.add(augerCylinder);
-
-
-
-        // Brida superior de entrada desde la tolva
-
-        const intakeFlange = new THREE.Mesh(createRoundedBox(0.11, 0.03, 0.14, 0.006, 3), matDarkFrame);
-
-        intakeFlange.position.set(0, 0.01, 0.01);
-
-        feederGroup.add(intakeFlange);
-
-
-
-        // Tapa lateral de mantenimiento con perilla de cambio rápido de sinfín (auger quick-swap)
-
-        const maintenanceKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.025, 16), matAluminumFin);
-
-        maintenanceKnob.rotation.z = Math.PI / 2;
-
-        maintenanceKnob.position.set(0.058, -0.04, 0);
-
-        feederGroup.add(maintenanceKnob);
-
-
-
-        // 4. MOTOR BRUSHLESS DE TRANSMISIÓN TRASERO DEL TORNILLO SINFÍN
-
-        const augerMotorGeom = new THREE.CylinderGeometry(0.044, 0.044, 0.075, 24);
-
-        const augerMotor = new THREE.Mesh(augerMotorGeom, matDarkFrame);
-
-        augerMotor.rotation.x = Math.PI / 2;
-
-        augerMotor.position.set(0, -0.04, -0.16);
-
-        augerMotor.castShadow = true;
-
-        feederGroup.add(augerMotor);
-
-
-
-        // Tapa con aletas disipadoras del motor
-
-        for (let af = 0; af < 5; af++) {
-
-            const motorFin = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.078, 0.003), matDarkFrame);
-
-            motorFin.position.set(0, -0.04, -0.13 - af * 0.012);
-
-            feederGroup.add(motorFin);
-
-        }
-
-
-
-        // Conector de potencia sellado y arnés de cableado estriado
-
-        const harnessConn = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 12), matDarkFrame);
-
-        harnessConn.position.set(0.035, -0.02, -0.17);
-
-        feederGroup.add(harnessConn);
-
-
-
-        const orangeSealRing = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 8, 16), matSafetyOrange);
-
-        orangeSealRing.position.set(0.035, -0.02, -0.165);
-
-        feederGroup.add(orangeSealRing);
-
-
-
-        // Arnés corrugado que asciende por el riel (visible en foto real de referencia)
-
-        const harnessCurve = new THREE.CatmullRomCurve3([
-
-            new THREE.Vector3(0.035, -0.02, -0.17),
-
-            new THREE.Vector3(0.08, 0.05, -0.14),
-
-            new THREE.Vector3(0.14, 0.14, -0.08),
-
-            new THREE.Vector3(0.18, 0.18, 0.02)
-
-        ]);
-
-        const harnessMesh = new THREE.Mesh(new THREE.TubeGeometry(harnessCurve, 20, 0.0075, 10, false), matDarkFrame);
-
-        feederGroup.add(harnessMesh);
-
-
-
-        // Abrazaderas blancas/negras del cable a lo largo del riel
-
-        [0.3, 0.65].forEach(t => {
-
-            const pt = harnessCurve.getPoint(t);
-
-            const zipTie = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.002, 6, 12), matTankWhite);
-
-            zipTie.position.copy(pt);
-
-            feederGroup.add(zipTie);
-
-        });
-
-
-
-        // 5. CUELLO VERTICAL CURVADO HACIA EL DISCO CENTRÍFUGO (Codo de descarga)
-
-        const elbowCurve = new THREE.CatmullRomCurve3([
-
-            new THREE.Vector3(0, -0.04, 0.12),
-
-            new THREE.Vector3(0, -0.09, 0.14),
-
-            new THREE.Vector3(0, -0.16, 0.14)
-
-        ]);
-
-        const chuteElbow = new THREE.Mesh(new THREE.TubeGeometry(elbowCurve, 16, 0.042, 16, false), matDarkFrame);
-
-        chuteElbow.castShadow = true;
-
-        feederGroup.add(chuteElbow);
-
-
-
-        spreaderGroup.add(feederGroup);
-
-
-
-        // 6. ESTRUCTURA DEL ESPARCIDOR: DISCO CENTRÍFUGO GIRATORIO Y DEFLECTOR
-
-        // Base de descarga vertical en Y = -0.36, Z = -0.04
-
-        const spinnerBase = new THREE.Group();
-
-        spinnerBase.position.set(0, -0.36, -0.04);
-
-
-
-        // Cono deflector superior / protector de salpicaduras
-
-        const deflectorShield = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 0.025, 28), matDarkFrame);
-
-        deflectorShield.position.set(0, 0.015, 0);
-
-        spinnerBase.add(deflectorShield);
-
-
-
-        // Motor de giro centrífugo de alta velocidad
-
-        const spinnerMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.038, 20), matDarkFrame);
-
-        spinnerMotor.position.set(0, -0.015, 0);
-
-        spinnerBase.add(spinnerMotor);
-
-
-
-        // Conjunto del disco centrífugo móvil (gira cuando se activa el esparcimiento)
-
-        const spreaderDiscGroup = new THREE.Group();
-
-        spreaderDiscGroup.name = "T70P_Spreader_Spinner_Disc_4_0";
-
-        spreaderDiscGroup.position.set(0, -0.042, 0);
-
-
-
-        // Plato del disco centrífugo (34 cm de diámetro de distribución óptima)
-
-        const discPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.172, 0.008, 32), matDarkFrame);
-
-        discPlate.castShadow = true;
-
-        spreaderDiscGroup.add(discPlate);
-
-
-
-        // Tuerca central anodizada de fijación
-
-        const hubNut = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.018, 6), matAluminumFin);
-
-        hubNut.position.y = 0.01;
-
-        spreaderDiscGroup.add(hubNut);
-
-
-
-        // 4 Paletas radiales curvas lanzadoras de gránulos (Throwing vanes)
-
-        for (let v = 0; v < 4; v++) {
-
-            const ang = (v / 4) * Math.PI * 2;
-
-            const vaneShape = new THREE.BoxGeometry(0.125, 0.015, 0.005);
-
-            const vane = new THREE.Mesh(vaneShape, matAluminumFin);
-
-            vane.position.set(Math.cos(ang) * 0.08, 0.009, Math.sin(ang) * 0.08);
-
-            vane.rotation.y = -ang + 0.25;
-
-            spreaderDiscGroup.add(vane);
-
-        }
-
-
-
-        spinnerBase.add(spreaderDiscGroup);
-
-        spreaderGroup.add(spinnerBase);
-
-
-
-        return {
-
-            spreaderGroup: spreaderGroup,
-
-            spreaderDisc: spreaderDiscGroup
-
-        };
-
+        return window.createRealisticDJISpreadingTank({ name: "T70P_Spreading_System_4_0", scale: 1.00, position: [0, 0.06, -0.10] });
     }
 
 
@@ -25497,157 +25493,7 @@ function createRealisticAgrasT100() {
     // caja de conexiones trasera con aletas disipadoras y arnés de cableado, compuerta
     // regulable de hasta 400 kg/min y disco centrífugo giratorio con paletas radiales.
     function createT100SpreaderAssembly() {
-        const spreaderGroup = new THREE.Group();
-        spreaderGroup.name = "T100_Spreader_Assembly_150L";
-
-        // 1. CUERPO PRINCIPAL DEL TANQUE FACETADO DE 150L (Blanco polimérico satinado)
-        const upperHopperGeom = createRoundedBox(0.52, 0.32, 0.50, 0.055, 5);
-        const upperHopper = new THREE.Mesh(upperHopperGeom, matTankWhite);
-        upperHopper.position.set(0, -0.05, -0.03);
-        upperHopper.castShadow = true;
-        upperHopper.receiveShadow = true;
-        spreaderGroup.add(upperHopper);
-
-        // Hombros laterales facetados
-        [-0.23, 0.23].forEach(sx => {
-            const sideShoulder = new THREE.Mesh(createRoundedBox(0.08, 0.26, 0.42, 0.03, 3), matTankWhite);
-            sideShoulder.position.set(sx, -0.05, -0.03);
-            sideShoulder.castShadow = true;
-            spreaderGroup.add(sideShoulder);
-        });
-
-        // Tolva cónica inferior de descarga hacia la compuerta
-        const funnelGeom = new THREE.CylinderGeometry(0.24, 0.11, 0.22, 28);
-        const funnelMesh = new THREE.Mesh(funnelGeom, matTankWhite);
-        funnelMesh.position.set(0, -0.27, -0.03);
-        funnelMesh.scale.set(1.08, 1.0, 1.04);
-        funnelMesh.castShadow = true;
-        spreaderGroup.add(funnelMesh);
-
-        // 2. TAPA SUPERIOR PLANA DE APERTURA RÁPIDA (Trapezoidal / Hexagonal amplia)
-        const lidGroup = new THREE.Group();
-        lidGroup.position.set(0, 0.125, -0.03);
-        
-        const lidBase = new THREE.Mesh(createRoundedBox(0.44, 0.035, 0.38, 0.02, 4), matMidGrey);
-        lidBase.castShadow = true;
-        lidGroup.add(lidBase);
-
-        const lidSeal = new THREE.Mesh(createRoundedBox(0.46, 0.015, 0.40, 0.01, 3), matBatterySlate);
-        lidSeal.position.y = -0.018;
-        lidGroup.add(lidSeal);
-
-        [-0.21, 0.21].forEach(lx => {
-            const latch = new THREE.Mesh(createRoundedBox(0.025, 0.045, 0.05, 0.006, 2), matSafetyOrange);
-            latch.position.set(lx, 0, 0);
-            lidGroup.add(latch);
-        });
-        spreaderGroup.add(lidGroup);
-
-        // 3. CAJA DE DISTRIBUCIÓN TRASERA / ELECTRÓNICA (Exacta a foto trasera)
-        const avionicsBoxGroup = new THREE.Group();
-        avionicsBoxGroup.position.set(0, -0.12, -0.295);
-
-        const boxMesh = new THREE.Mesh(createRoundedBox(0.185, 0.125, 0.055, 0.008, 3), matDarkFrame);
-        boxMesh.castShadow = true;
-        avionicsBoxGroup.add(boxMesh);
-
-        for (let f = 0; f < 7; f++) {
-            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.004, 0.018), matDarkFrame);
-            fin.position.set(0, 0.045 - f * 0.012, 0.028);
-            avionicsBoxGroup.add(fin);
-        }
-
-        for (let c = 0; c < 5; c++) {
-            const cx = -0.065 + c * 0.0325;
-            const connBase = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.022, 12), matDarkFrame);
-            connBase.position.set(cx, -0.07, 0.005);
-            avionicsBoxGroup.add(connBase);
-
-            const sealRing = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.002, 8, 16), matSafetyOrange);
-            sealRing.rotation.x = Math.PI / 2;
-            sealRing.position.set(cx, -0.065, 0.005);
-            avionicsBoxGroup.add(sealRing);
-        }
-
-        const mainHarnessCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0.0, -0.08, 0.005),
-            new THREE.Vector3(0.02, -0.15, 0.06),
-            new THREE.Vector3(0.01, -0.21, 0.18),
-            new THREE.Vector3(0.0, -0.25, 0.28)
-        ]);
-        const mainHarnessTube = new THREE.Mesh(new THREE.TubeGeometry(mainHarnessCurve, 20, 0.0085, 10, false), matDarkFrame);
-        avionicsBoxGroup.add(mainHarnessTube);
-
-        const sideHarnessCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0.08, -0.03, 0.005),
-            new THREE.Vector3(0.15, -0.05, -0.01),
-            new THREE.Vector3(0.20, -0.12, -0.04)
-        ]);
-        const sideHarnessTube = new THREE.Mesh(new THREE.TubeGeometry(sideHarnessCurve, 14, 0.006, 8, false), matDarkFrame);
-        avionicsBoxGroup.add(sideHarnessTube);
-
-        spreaderGroup.add(avionicsBoxGroup);
-
-        // 4. COMPUERTA DE DESCARGA REGULABLE (Válvula hasta 400 kg/min)
-        const gateGroup = new THREE.Group();
-        gateGroup.position.set(0, -0.355, -0.03);
-
-        const gateFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.095, 0.035, 24), matDarkFrame);
-        gateGroup.add(gateFlange);
-
-        const servoBox = new THREE.Mesh(createRoundedBox(0.045, 0.05, 0.065, 0.005, 2), matDarkFrame);
-        servoBox.position.set(0.09, 0, 0);
-        gateGroup.add(servoBox);
-
-        [-0.10, 0.10].forEach(px => {
-            const toggle = new THREE.Mesh(createRoundedBox(0.02, 0.04, 0.015, 0.003, 2), matAluminumFin);
-            toggle.position.set(px, 0.01, 0);
-            gateGroup.add(toggle);
-        });
-        spreaderGroup.add(gateGroup);
-
-        // 5. MOTOR BRUSHLESS DE ESPARCIMIENTO
-        const motorGroup = new THREE.Group();
-        motorGroup.position.set(0, -0.395, -0.03);
-
-        const motorHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.055, 24), matDarkFrame);
-        motorGroup.add(motorHousing);
-
-        for (let r = 0; r < 12; r++) {
-            const ang = (r / 12) * Math.PI * 2;
-            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.045, 0.018), matDarkFrame);
-            fin.position.set(Math.cos(ang) * 0.078, 0, Math.sin(ang) * 0.078);
-            fin.rotation.y = -ang;
-            motorGroup.add(fin);
-        }
-        spreaderGroup.add(motorGroup);
-
-        // 6. DISCO CENTRÍFUGO GIRATORIO DE ESPARCIMIENTO (Con paletas radiales lanzadoras)
-        const spreaderDiscGroup = new THREE.Group();
-        spreaderDiscGroup.name = "T100_Spreader_Spinner_Disc";
-        spreaderDiscGroup.position.set(0, -0.425, -0.03);
-
-        const discBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.185, 0.009, 32), matDarkFrame);
-        spreaderDiscGroup.add(discBase);
-
-        const hubNut = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.022, 6), matAluminumFin);
-        hubNut.position.y = 0.012;
-        spreaderDiscGroup.add(hubNut);
-
-        for (let v = 0; v < 4; v++) {
-            const ang = (v / 4) * Math.PI * 2;
-            const vaneShape = new THREE.BoxGeometry(0.135, 0.016, 0.005);
-            const vane = new THREE.Mesh(vaneShape, matAluminumFin);
-            vane.position.set(Math.cos(ang) * 0.09, 0.010, Math.sin(ang) * 0.09);
-            vane.rotation.y = -ang + 0.28;
-            spreaderDiscGroup.add(vane);
-        }
-        spreaderGroup.add(spreaderDiscGroup);
-
-        return {
-            spreaderGroup,
-            spreaderDisc: spreaderDiscGroup
-        };
+        return window.createRealisticDJISpreadingTank({ name: "T100_Spreader_Assembly_150L", scale: 1.08, position: [0, 0.07, -0.06] });
     }
 
     const spreaderAssembly = createT100SpreaderAssembly();
@@ -27571,155 +27417,7 @@ function createRealisticAgrasT25P() {
     // - Ancho de esparcimiento efectivo: 3 - 8 m
     // =========================================================================
     function createT25PSpreaderAssembly() {
-        const spreaderGroup = new THREE.Group();
-        spreaderGroup.name = "T25P_Spreading_System_4_0";
-
-        // Tolva posicionada en la bahía central del chasis del T25P
-        const hopperGroup = new THREE.Group();
-        hopperGroup.position.set(0, 0.05, -0.09);
-        spreaderGroup.add(hopperGroup);
-
-        // 1. CUERPO DE TOLVA DE 30 LITROS (Polietileno blanco translúcido HDPE)
-        // Diseño optimizado y compacto para el chasis ágil del T25P
-        const upperHopperGeom = createRoundedBox(0.35, 0.28, 0.29, 0.032, 5);
-        const upperHopper = new THREE.Mesh(upperHopperGeom, matTankWhite);
-        upperHopper.position.set(0, 0.03, 0);
-        upperHopper.castShadow = true;
-        upperHopper.receiveShadow = true;
-        hopperGroup.add(upperHopper);
-
-        // Embudo cónico inferior que encauza los gránulos al alimentador
-        const funnelGeom = createRoundedBox(0.24, 0.14, 0.22, 0.020, 4);
-        const hopperFunnel = new THREE.Mesh(funnelGeom, matTankWhite);
-        hopperFunnel.position.set(0, -0.15, 0);
-        hopperFunnel.castShadow = true;
-        hopperGroup.add(hopperFunnel);
-
-        // Cuello de acople a la compuerta inferior
-        const funnelNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.090, 0.028, 20), matDarkFrame);
-        funnelNeck.position.set(0, -0.22, 0);
-        hopperGroup.add(funnelNeck);
-
-        // 2. BOCA SUPERIOR Y MARCO CON BORDE NARANJA (Visible en Foto 2 de vuelo)
-        const mouthCollar = new THREE.Mesh(createRoundedBox(0.26, 0.024, 0.22, 0.012, 3), matDarkFrame);
-        mouthCollar.position.set(0, 0.175, 0);
-        mouthCollar.castShadow = true;
-        hopperGroup.add(mouthCollar);
-
-        // Marco perimetral naranja DJI en el orificio superior de llenado
-        const orangeRim = new THREE.Mesh(createRoundedBox(0.25, 0.016, 0.21, 0.010, 3), matSafetyOrange);
-        orangeRim.position.set(0, 0.188, 0);
-        hopperGroup.add(orangeRim);
-
-        // Tapa superior de tolva con asa
-        const topHatch = new THREE.Mesh(createRoundedBox(0.22, 0.016, 0.18, 0.008, 3), matCanopyGrey);
-        topHatch.position.set(0, 0.200, 0);
-        topHatch.castShadow = true;
-        hopperGroup.add(topHatch);
-
-        // Pestillo frontal naranja de desbloqueo rápido
-        const hatchLatch = new THREE.Mesh(createRoundedBox(0.045, 0.014, 0.026, 0.003, 2), matSafetyOrange);
-        hatchLatch.position.set(0, 0.205, 0.095);
-        hopperGroup.add(hatchLatch);
-
-        // 3. ANCLAJES RÁPIDOS LATERALES AL SUBCHASIS
-        [-0.175, 0.175].forEach(sx => {
-            const clamp = new THREE.Mesh(createRoundedBox(0.022, 0.060, 0.075, 0.005, 2), matDarkFrame);
-            clamp.position.set(sx, 0.02, 0.01);
-            clamp.castShadow = true;
-            hopperGroup.add(clamp);
-
-            const pin = new THREE.Mesh(createRoundedBox(0.010, 0.024, 0.020, 0.002, 2), matSafetyOrange);
-            pin.position.set(sx * 1.05, 0.02, 0.01);
-            hopperGroup.add(pin);
-        });
-
-        // 4. CAJA DEL ALIMENTADOR DE DESCARGA (190 kg/min)
-        const feederBase = new THREE.Group();
-        feederBase.position.set(0, -0.24, 0);
-        hopperGroup.add(feederBase);
-
-        // Caja principal del alimentador
-        const feederBox = new THREE.Mesh(createRoundedBox(0.16, 0.065, 0.15, 0.010, 3), matDarkFrame);
-        feederBox.position.set(0, -0.01, 0);
-        feederBox.castShadow = true;
-        feederBase.add(feederBox);
-
-        // Motor brushless sellado de accionamiento montado lateralmente a la derecha (Foto 2)
-        const feedMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.075, 20), matAluminumFin);
-        feedMotor.rotation.z = Math.PI / 2;
-        feedMotor.position.set(0.082, -0.01, 0);
-        feedMotor.castShadow = true;
-        feederBase.add(feedMotor);
-
-        // Aletas de refrigeración del motor
-        for (let fa = -0.025; fa <= 0.025; fa += 0.012) {
-            const mfin = new THREE.Mesh(new THREE.CylinderGeometry(0.0265, 0.0265, 0.003, 20), matDarkFrame);
-            mfin.rotation.z = Math.PI / 2;
-            mfin.position.set(0.082 + fa, -0.01, 0);
-            feederBase.add(mfin);
-        }
-
-        // Tapa trasera del motor con cable de alimentación
-        const motorEndCap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.010, 20), matDarkFrame);
-        motorEndCap.rotation.z = Math.PI / 2;
-        motorEndCap.position.set(0.124, -0.01, 0);
-        feederBase.add(motorEndCap);
-
-        // Tubo de cableado corrugado hacia el chasis
-        const cable = createTubeBetweenPoints(
-            new THREE.Vector3(0.124, -0.25, -0.09),
-            new THREE.Vector3(0.140, -0.05, -0.09),
-            0.004,
-            matDarkFrame
-        );
-        hopperGroup.add(cable);
-
-        // 5. DEFLECTOR SUPERIOR CÓNICO Y EJE VERTICAL
-        const deflector = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.115, 0.028, 28), matDarkFrame);
-        deflector.position.set(0, -0.055, 0);
-        feederBase.add(deflector);
-
-        const driveShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.035, 16), matAluminumFin);
-        driveShaft.position.set(0, -0.068, 0);
-        feederBase.add(driveShaft);
-
-        // 6. DISCO CENTRÍFUGO GIRATORIO DE ESPARCIDO (3 - 8 metros)
-        const spreaderDiscGroup = new THREE.Group();
-        spreaderDiscGroup.name = "T25P_Spreader_Spinner_Disc_4_0";
-        spreaderDiscGroup.position.set(0, -0.080, 0);
-
-        // Plato base circular
-        const discBase = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.138, 0.007, 32), matDarkFrame);
-        discBase.castShadow = true;
-        spreaderDiscGroup.add(discBase);
-
-        // Borde exterior biselado
-        const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.008, 32, 1, true), matAluminumFin);
-        outerRing.position.set(0, 0.001, 0);
-        spreaderDiscGroup.add(outerRing);
-
-        // Tuerca central hexagonal
-        const hubNut = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.015, 6), matAluminumFin);
-        hubNut.position.y = 0.009;
-        spreaderDiscGroup.add(hubNut);
-
-        // 4 Paletas radiales centrífugas curvadas lanzadoras de gránulos
-        for (let v = 0; v < 4; v++) {
-            const ang = (v * Math.PI) / 2;
-            const vaneShape = new THREE.BoxGeometry(0.082, 0.012, 0.006);
-            const vane = new THREE.Mesh(vaneShape, matAluminumFin);
-            vane.position.set(Math.cos(ang) * 0.068, 0.008, Math.sin(ang) * 0.068);
-            vane.rotation.y = -ang + 0.25;
-            spreaderDiscGroup.add(vane);
-        }
-
-        feederBase.add(spreaderDiscGroup);
-
-        return {
-            spreaderGroup: spreaderGroup,
-            spreaderDisc: spreaderDiscGroup
-        };
+        return window.createRealisticDJISpreadingTank({ name: "T25P_Spreading_System_4_0", scale: 0.78, position: [0, 0.03, -0.05] });
     }
 
     const spreaderAssembly = createT25PSpreaderAssembly();
@@ -29764,152 +29462,7 @@ function createRealisticAgrasT55() {
     // SISTEMA DE ESPARCIDO DE SOLIDOS DJI AGRAS T55 (TOLVA 80L / CARGA 55 KG)
     // =========================================================================
     function createT55SpreaderAssembly() {
-        const spreaderGroup = new THREE.Group();
-        spreaderGroup.name = "T55_Spreading_System_80L";
-
-        const hopperGroup = new THREE.Group();
-        hopperGroup.position.set(0, 0.045, -0.165);
-        spreaderGroup.add(hopperGroup);
-
-        const upperHopper = new THREE.Mesh(createRoundedBox(0.46, 0.35, 0.45, 0.045, 6), matTankWhite);
-        upperHopper.position.set(0, 0.04, 0);
-        upperHopper.castShadow = true;
-        upperHopper.receiveShadow = true;
-        hopperGroup.add(upperHopper);
-
-        const hopperFunnel = new THREE.Mesh(createRoundedBox(0.32, 0.16, 0.32, 0.025, 5), matTankWhite);
-        hopperFunnel.position.set(0, -0.17, 0);
-        hopperFunnel.castShadow = true;
-        hopperGroup.add(hopperFunnel);
-
-        const funnelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.035, 24), matFrameDark);
-        funnelCollar.position.set(0, -0.26, 0);
-        hopperGroup.add(funnelCollar);
-
-        const mouthCollar = new THREE.Mesh(createRoundedBox(0.38, 0.03, 0.38, 0.015, 4), matFrameDark);
-        mouthCollar.position.set(0, 0.22, 0);
-        mouthCollar.castShadow = true;
-        hopperGroup.add(mouthCollar);
-
-        const topLid = new THREE.Mesh(createRoundedBox(0.35, 0.02, 0.35, 0.012, 4), matTowerGrey);
-        topLid.position.set(0, 0.24, 0);
-        topLid.castShadow = true;
-        hopperGroup.add(topLid);
-
-        [-0.185, 0.185].forEach(lx => {
-            const latch = new THREE.Mesh(createRoundedBox(0.016, 0.032, 0.065, 0.004, 2), matOrangeAccent);
-            latch.position.set(lx, 0.225, 0);
-            hopperGroup.add(latch);
-
-            const latchPin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.02, 8), matBoltChrome);
-            latchPin.rotation.x = Math.PI / 2;
-            latchPin.position.set(lx, 0.225, 0);
-            hopperGroup.add(latchPin);
-        });
-
-        const frontLatch = new THREE.Mesh(createRoundedBox(0.08, 0.04, 0.025, 0.005, 3), matFrameDark);
-        frontLatch.position.set(0, 0.16, 0.23);
-        hopperGroup.add(frontLatch);
-
-        const frontLatchLever = new THREE.Mesh(createRoundedBox(0.035, 0.012, 0.030, 0.003, 2), matOrangeAccent);
-        frontLatchLever.position.set(0, 0.175, 0.235);
-        hopperGroup.add(frontLatchLever);
-
-        [-0.225, 0.225].forEach(cx => {
-            const frameClamp = new THREE.Mesh(createRoundedBox(0.028, 0.075, 0.09, 0.006, 3), matFrameDark);
-            frameClamp.position.set(cx, 0.02, 0.02);
-            frameClamp.castShadow = true;
-            hopperGroup.add(frameClamp);
-
-            const safetyClip = new THREE.Mesh(createRoundedBox(0.012, 0.028, 0.025, 0.003, 2), matOrangeAccent);
-            safetyClip.position.set(cx * 1.05, 0.02, 0.02);
-            hopperGroup.add(safetyClip);
-        });
-
-        const feederBase = new THREE.Group();
-        feederBase.position.set(0, -0.28, 0);
-        hopperGroup.add(feederBase);
-
-        const feederHousing = new THREE.Mesh(createRoundedBox(0.20, 0.075, 0.20, 0.012, 4), matFrameDark);
-        feederHousing.position.set(0, -0.01, 0);
-        feederHousing.castShadow = true;
-        feederBase.add(feederHousing);
-
-        const motorCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 24), matMotorSilver);
-        motorCyl.rotation.z = Math.PI / 2;
-        motorCyl.position.set(0.095, -0.01, -0.01);
-        motorCyl.castShadow = true;
-        feederBase.add(motorCyl);
-
-        for (let fa = -0.03; fa <= 0.03; fa += 0.015) {
-            const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.003, 24), matFrameDark);
-            fin.rotation.z = Math.PI / 2;
-            fin.position.set(0.095 + fa, -0.01, -0.01);
-            feederBase.add(fin);
-        }
-
-        const motorCap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 24), matFrameDark);
-        motorCap.rotation.z = Math.PI / 2;
-        motorCap.position.set(0.145, -0.01, -0.01);
-        feederBase.add(motorCap);
-
-        const sensorBox = new THREE.Mesh(createRoundedBox(0.065, 0.045, 0.055, 0.006, 3), matFrameDark);
-        sensorBox.position.set(-0.09, -0.01, 0.02);
-        feederBase.add(sensorBox);
-
-        const cableHarness = createTubeBetweenPoints(
-            new THREE.Vector3(0.145, -0.29, -0.175),
-            new THREE.Vector3(0.165, -0.08, -0.175),
-            0.005,
-            matFrameDark
-        );
-        hopperGroup.add(cableHarness);
-
-        const deflectorCone = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.14, 0.036, 32), matFrameDark);
-        deflectorCone.position.set(0, -0.07, 0);
-        feederBase.add(deflectorCone);
-
-        const driveShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.045, 20), matBoltChrome);
-        driveShaft.position.set(0, -0.085, 0);
-        feederBase.add(driveShaft);
-
-        const spreaderDiscGroup = new THREE.Group();
-        spreaderDiscGroup.name = "T55_Spreader_Spinner_Disc";
-        spreaderDiscGroup.position.set(0, -0.105, 0);
-
-        const discPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.168, 0.008, 36), matFrameDark);
-        discPlate.castShadow = true;
-        spreaderDiscGroup.add(discPlate);
-
-        const outerRimPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.010, 36, 1, true), matMotorSilver);
-        outerRimPlate.position.set(0, 0.002, 0);
-        spreaderDiscGroup.add(outerRimPlate);
-
-        for (let sp = 0; sp < 12; sp++) {
-            const sang = (sp / 12) * Math.PI * 2;
-            const slot = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.011, 8), matFrameDark);
-            slot.position.set(Math.cos(sang) * 0.155, 0.001, Math.sin(sang) * 0.155);
-            spreaderDiscGroup.add(slot);
-        }
-
-        const hubNut = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.018, 6), matBoltChrome);
-        hubNut.position.y = 0.012;
-        spreaderDiscGroup.add(hubNut);
-
-        for (let v = 0; v < 4; v++) {
-            const ang = (v * Math.PI) / 2;
-            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.015, 0.007), matMotorSilver);
-            vane.position.set(Math.cos(ang) * 0.085, 0.010, Math.sin(ang) * 0.085);
-            vane.rotation.y = -ang + 0.26;
-            spreaderDiscGroup.add(vane);
-        }
-
-        feederBase.add(spreaderDiscGroup);
-
-        return {
-            spreaderGroup: spreaderGroup,
-            spreaderDisc: spreaderDiscGroup
-        };
+        return window.createRealisticDJISpreadingTank({ name: "T55_Spreading_System_80L", scale: 0.96, position: [0, 0.04, -0.10] });
     }
 
     // Cabrestante central de carga para Agras T55 (Max 40 kg)
@@ -31234,57 +30787,7 @@ function createRealisticAgrasTFFF() {
 
     // Tolva de esparcido DS125L (126 L / 90 kg) para TFFF
     function createTFFFSpreaderAssembly() {
-        const spreaderGroup = new THREE.Group();
-        spreaderGroup.name = "TFFF_Spreading_System_126L";
-
-        const hopperGroup = new THREE.Group();
-        hopperGroup.position.set(0, 0.048, -0.185);
-        spreaderGroup.add(hopperGroup);
-
-        const upperHopper = new THREE.Mesh(createRoundedBox(0.54, 0.37, 0.50, 0.048, 6), matTankWhite);
-        upperHopper.position.set(0, 0.045, 0);
-        upperHopper.castShadow = true;
-        hopperGroup.add(upperHopper);
-
-        const hopperFunnel = new THREE.Mesh(createRoundedBox(0.36, 0.17, 0.36, 0.026, 5), matTankWhite);
-        hopperFunnel.position.set(0, -0.175, 0);
-        hopperGroup.add(hopperFunnel);
-
-        const topLid = new THREE.Mesh(createRoundedBox(0.40, 0.022, 0.40, 0.012, 4), matTowerGrey);
-        topLid.position.set(0, 0.245, 0);
-        hopperGroup.add(topLid);
-
-        [-0.21, 0.21].forEach(lx => {
-            const latch = new THREE.Mesh(createRoundedBox(0.018, 0.034, 0.070, 0.004, 2), matOrangeAccent);
-            latch.position.set(lx, 0.232, 0);
-            hopperGroup.add(latch);
-        });
-
-        const feederBase = new THREE.Group();
-        feederBase.position.set(0, -0.285, 0);
-        hopperGroup.add(feederBase);
-
-        const feederHousing = new THREE.Mesh(createRoundedBox(0.22, 0.08, 0.22, 0.012, 4), matFrameDark);
-        feederHousing.position.set(0, -0.01, 0);
-        feederBase.add(feederHousing);
-
-        const spreaderDiscGroup = new THREE.Group();
-        spreaderDiscGroup.name = "TFFF_Spreader_Spinner_Disc";
-        spreaderDiscGroup.position.set(0, -0.105, 0);
-
-        const discPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.180, 0.182, 0.009, 36), matFrameDark);
-        spreaderDiscGroup.add(discPlate);
-
-        for (let v = 0; v < 4; v++) {
-            const ang = (v * Math.PI) / 2;
-            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.016, 0.008), matMotorSilver);
-            vane.position.set(Math.cos(ang) * 0.092, 0.010, Math.sin(ang) * 0.092);
-            vane.rotation.y = -ang + 0.26;
-            spreaderDiscGroup.add(vane);
-        }
-
-        feederBase.add(spreaderDiscGroup);
-        return { spreaderGroup, spreaderDisc: spreaderDiscGroup };
+        return window.createRealisticDJISpreadingTank({ name: "TFFF_Spreading_System_126L", scale: 1.04, position: [0, 0.05, -0.11] });
     }
 
     const tfffCargoWinchGroup = new THREE.Group();
@@ -32441,57 +31944,7 @@ function createRealisticAgrasTFFFF() {
 
     // Tolva de esparcido DS150L (150 L / 90 kg) para TFFFF
     function createTFFFFSpreaderAssembly() {
-        const spreaderGroup = new THREE.Group();
-        spreaderGroup.name = "TFFFF_Spreading_System_150L";
-
-        const hopperGroup = new THREE.Group();
-        hopperGroup.position.set(0, 0.052, -0.195);
-        spreaderGroup.add(hopperGroup);
-
-        const upperHopper = new THREE.Mesh(createRoundedBox(0.58, 0.40, 0.54, 0.052, 6), matTankWhite);
-        upperHopper.position.set(0, 0.048, 0);
-        upperHopper.castShadow = true;
-        hopperGroup.add(upperHopper);
-
-        const hopperFunnel = new THREE.Mesh(createRoundedBox(0.38, 0.18, 0.38, 0.028, 5), matTankWhite);
-        hopperFunnel.position.set(0, -0.182, 0);
-        hopperGroup.add(hopperFunnel);
-
-        const topLid = new THREE.Mesh(createRoundedBox(0.42, 0.024, 0.42, 0.012, 4), matTowerGrey);
-        topLid.position.set(0, 0.258, 0);
-        hopperGroup.add(topLid);
-
-        [-0.22, 0.22].forEach(lx => {
-            const latch = new THREE.Mesh(createRoundedBox(0.018, 0.036, 0.072, 0.004, 2), matOrangeAccent);
-            latch.position.set(lx, 0.244, 0);
-            hopperGroup.add(latch);
-        });
-
-        const feederBase = new THREE.Group();
-        feederBase.position.set(0, -0.295, 0);
-        hopperGroup.add(feederBase);
-
-        const feederHousing = new THREE.Mesh(createRoundedBox(0.24, 0.085, 0.24, 0.012, 4), matFrameDark);
-        feederHousing.position.set(0, -0.01, 0);
-        feederBase.add(feederHousing);
-
-        const spreaderDiscGroup = new THREE.Group();
-        spreaderDiscGroup.name = "TFFFF_Spreader_Spinner_Disc";
-        spreaderDiscGroup.position.set(0, -0.110, 0);
-
-        const discPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.198, 0.010, 36), matFrameDark);
-        spreaderDiscGroup.add(discPlate);
-
-        for (let v = 0; v < 4; v++) {
-            const ang = (v * Math.PI) / 2;
-            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.009), matMotorSilver);
-            vane.position.set(Math.cos(ang) * 0.100, 0.011, Math.sin(ang) * 0.100);
-            vane.rotation.y = -ang + 0.26;
-            spreaderDiscGroup.add(vane);
-        }
-
-        feederBase.add(spreaderDiscGroup);
-        return { spreaderGroup, spreaderDisc: spreaderDiscGroup };
+        return window.createRealisticDJISpreadingTank({ name: "TFFFF_Spreading_System_150L", scale: 1.12, position: [0, 0.06, -0.12] });
     }
 
     const tffffCargoWinchGroup = new THREE.Group();
@@ -34463,9 +33916,13 @@ class AgriDrone3 {
     }
 
     getSpreaderWorldPosition() {
+        const sDisc = (this.group && this.group.userData && this.group.userData.spreaderDisc);
         const sOrigin = (this.group && this.group.userData && this.group.userData.spreaderOrigin) || this.spreaderOrigin;
         const wp = new THREE.Vector3();
-        if (sOrigin && typeof sOrigin.getWorldPosition === 'function') {
+        if (sDisc && typeof sDisc.getWorldPosition === 'function') {
+            sDisc.getWorldPosition(wp);
+            wp.y -= 0.025;
+        } else if (sOrigin && typeof sOrigin.getWorldPosition === 'function') {
             sOrigin.getWorldPosition(wp);
         } else {
             const isT70P = (this.currentModel === 'T70P');
