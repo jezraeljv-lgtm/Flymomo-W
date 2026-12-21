@@ -50444,423 +50444,576 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         // =====================================================================
         // B. GENERADOR ELECTRICO DJI D14000iE (Inversor Multifuncional)
-        // Medidas oficiales DJI: 757 mm largo x 704 mm ancho x 677 mm alto
+        // Reubicado detras del Dron-Bot (homePos: -15.20, 0, -2.60)
+        // Medidas oficiales DJI: 757 mm largo (Z) x 704 mm ancho (X) x 677 mm alto (Y)
         // =====================================================================
         const genGroup = new THREE.Group();
+        genGroup.name = 'Generador_DJI_D14000iE';
         this.stagingGeneratorGroup = genGroup;
-        const genWorldX = -18.95;
-        const genWorldZ = 1.98;
+        const genWorldX = -16.75;
+        const genWorldZ = -2.98;
         genGroup.position.set(genWorldX, 0.0, genWorldZ);
+        genGroup.rotation.y = 0.0; // +Z frente (inversor/cable hacia bateria), +X lateral motor hacia el robot
 
-        const genL = 0.757; // 757 mm
-        const genW = 0.704; // 704 mm
-        const genH = 0.677; // 677 mm
+        const genW = 0.704; // Ancho frontal X (704 mm)
+        const genL = 0.757; // Largo lateral Z (757 mm)
+        const genH = 0.677; // Alto Y (677 mm)
+        const halfX = genW * 0.5;
+        const halfZ = genL * 0.5;
 
-
-
+        // Materiales PBR fieles a las imagenes de referencia DJI D14000iE (sRGB -> Linear)
         const djiOrangeMat = new THREE.MeshStandardMaterial({
-
-            color: 0xff5400,
-
-            roughness: 0.32,
-
+            color: new THREE.Color(0xe85a0c).convertSRGBToLinear(),
+            roughness: 0.26,
+            metalness: 0.10
+        });
+        const cageBlackMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x141619).convertSRGBToLinear(),
+            roughness: 0.24,
+            metalness: 0.68
+        });
+        const panelBlackMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1c1f24).convertSRGBToLinear(),
+            roughness: 0.58,
+            metalness: 0.28
+        });
+        const engineMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x23262b).convertSRGBToLinear(),
+            roughness: 0.62,
+            metalness: 0.42
+        });
+        const mufflerMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x2b2e33).convertSRGBToLinear(),
+            roughness: 0.48,
+            metalness: 0.58
+        });
+        const gripGrayMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x4c5158).convertSRGBToLinear(),
+            roughness: 0.72,
             metalness: 0.12
-
         });
-
-        const steelFrameMat = new THREE.MeshStandardMaterial({
-
-            color: 0x161719,
-
-            roughness: 0.45,
-
-            metalness: 0.75
-
-        });
-
-        const engineBlackMat = new THREE.MeshStandardMaterial({
-
-            color: 0x1f2023,
-
-            roughness: 0.75,
-
-            metalness: 0.40
-
-        });
-
-        const exhaustMat = new THREE.MeshStandardMaterial({
-
-            color: 0x2d2f33,
-
-            roughness: 0.60,
-
-            metalness: 0.65
-
-        });
-
         const tireRubberMat = new THREE.MeshStandardMaterial({
-
-            color: 0x151618,
-
-            roughness: 0.92,
-
-            metalness: 0.05
-
+            color: new THREE.Color(0x17181b).convertSRGBToLinear(),
+            roughness: 0.90,
+            metalness: 0.04
         });
-
         const wheelRimMat = new THREE.MeshStandardMaterial({
-
-            color: 0x5a6068,
-
-            roughness: 0.35,
-
-            metalness: 0.70
-
+            color: new THREE.Color(0x636870).convertSRGBToLinear(),
+            roughness: 0.36,
+            metalness: 0.55
+        });
+        const switchRedMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xe11d2f).convertSRGBToLinear(),
+            roughness: 0.32,
+            metalness: 0.10,
+            emissive: new THREE.Color(0x660a12).convertSRGBToLinear(),
+            emissiveIntensity: 0.35
+        });
+        const chromeBoltMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xb8bec6).convertSRGBToLinear(),
+            roughness: 0.25,
+            metalness: 0.85
         });
 
-
-
-        // 1. Jaula tubular protectora (Roll-Cage) con tubos de 32 mm
-
-        const pipeR = 0.016;
-
+        // 1. Jaula tubular negra brillante con curvas continuas (Roll-Cage real)
+        const pipeR = 0.0155;
         const cageGroup = new THREE.Group();
+        const addTubeLoop = (pts, r = pipeR, closed = false, segs = 36) => {
+            const curve = new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.22);
+            const geo = new THREE.TubeGeometry(curve, segs, r, 10, closed);
+            const m = new THREE.Mesh(geo, cageBlackMat);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            cageGroup.add(m);
+        };
 
+        // Dos marcos laterales arqueados (+X y -X)
+        [-halfX + pipeR, halfX - pipeR].forEach(sx => {
+            const sideLoop = [
+                new THREE.Vector3(sx, 0.095,  halfZ - 0.06),
+                new THREE.Vector3(sx, 0.095, -halfZ + 0.08),
+                new THREE.Vector3(sx, 0.155, -halfZ + 0.025),
+                new THREE.Vector3(sx, genH - 0.075, -halfZ + 0.025),
+                new THREE.Vector3(sx, genH - 0.018, -halfZ + 0.09),
+                new THREE.Vector3(sx, genH - 0.018,  halfZ - 0.11),
+                new THREE.Vector3(sx, genH - 0.075,  halfZ - 0.04),
+                new THREE.Vector3(sx, 0.155,  halfZ - 0.04)
+            ];
+            addTubeLoop(sideLoop, pipeR, true, 48);
 
-
-        const postH = genH - 0.08;
-
-        const postGeo = new THREE.CylinderGeometry(pipeR, pipeR, postH, 12);
-
-        const halfX = genL / 2 - pipeR;
-
-        const halfZ = genW / 2 - pipeR;
-
-
-
-        const corners = [
-
-            [-halfX, -halfZ], [halfX, -halfZ],
-
-            [-halfX, halfZ],  [halfX, halfZ]
-
-        ];
-
-        corners.forEach(([cx, cz]) => {
-
-            const p = new THREE.Mesh(postGeo, steelFrameMat);
-
-            p.position.set(cx, postH / 2 + 0.04, cz);
-
-            p.castShadow = true;
-
-            cageGroup.add(p);
-
+            // Poste inclinado delantero secundario (soporte manija y parachoques)
+            addTubeLoop([
+                new THREE.Vector3(sx, 0.10,  halfZ - 0.01),
+                new THREE.Vector3(sx, 0.56,  halfZ - 0.005),
+                new THREE.Vector3(sx, genH - 0.035, halfZ - 0.065)
+            ], pipeR * 0.92, false, 16);
         });
 
-
-
-        const barXGeo = new THREE.CylinderGeometry(pipeR, pipeR, genL - pipeR * 2, 12);
-
-        barXGeo.rotateZ(Math.PI / 2);
-
-        const barZGeo = new THREE.CylinderGeometry(pipeR, pipeR, genW - pipeR * 2, 12);
-
-        barZGeo.rotateX(Math.PI / 2);
-
-
-
-        [-halfZ, halfZ].forEach(cz => {
-
-            const bTop = new THREE.Mesh(barXGeo, steelFrameMat);
-
-            bTop.position.set(0, genH - 0.03, cz);
-
-            const bBot = new THREE.Mesh(barXGeo, steelFrameMat);
-
-            bBot.position.set(0, 0.08, cz);
-
-            cageGroup.add(bTop, bBot);
-
-        });
-
-        [-halfX, halfX].forEach(cx => {
-
-            const bTop = new THREE.Mesh(barZGeo, steelFrameMat);
-
-            bTop.position.set(cx, genH - 0.03, 0);
-
-            const bBot = new THREE.Mesh(barZGeo, steelFrameMat);
-
-            bBot.position.set(cx, 0.08, 0);
-
-            cageGroup.add(bTop, bBot);
-
-        });
-
-
-
-        const handleGeo = new THREE.CylinderGeometry(pipeR * 0.9, pipeR * 0.9, 0.28, 12);
-
-        handleGeo.rotateX(Math.PI / 2);
-
-        const handleL = new THREE.Mesh(handleGeo, steelFrameMat);
-
-        handleL.position.set(-halfX - 0.04, genH * 0.58, 0);
-
-        cageGroup.add(handleL);
-
-
-
+        // Travesanos superiores e inferiores (frente, atras y medio)
+        const crossBar = (y, z, r = pipeR) => {
+            const g = new THREE.CylinderGeometry(r, r, genW - pipeR * 1.4, 12);
+            g.rotateZ(Math.PI / 2);
+            const m = new THREE.Mesh(g, cageBlackMat);
+            m.position.set(0, y, z);
+            m.castShadow = true;
+            cageGroup.add(m);
+        };
+        crossBar(genH - 0.018,  halfZ - 0.10);
+        crossBar(genH - 0.018, -halfZ + 0.085);
+        crossBar(0.095,  halfZ - 0.055);
+        crossBar(0.095, -halfZ + 0.075);
+        crossBar(0.095,  0.0, pipeR * 0.85);
+        // Parachoques frontal superior donde cuelgan los ganchos en U
+        crossBar(genH - 0.055, halfZ - 0.028, pipeR * 0.9);
         genGroup.add(cageGroup);
 
-
-
-        // 2. Tanque de Combustible Superior Naranja DJI
-
-        const tankW = genW - 0.12;
-
-        const tankL = genL - 0.12;
-
-        const tankH = 0.16;
-
-        const tankGeo = new THREE.BoxGeometry(tankL, tankH, tankW);
-
-        const tankMesh = new THREE.Mesh(tankGeo, djiOrangeMat);
-
-        tankMesh.position.set(0, genH - 0.03 - tankH / 2, 0);
-
-        tankMesh.castShadow = true;
-
-        genGroup.add(tankMesh);
-
-
-
-        // Tapón de combustible negro acanalado central
-
-        const capGeo = new THREE.CylinderGeometry(0.065, 0.07, 0.035, 20);
-
-        const capMesh = new THREE.Mesh(capGeo, drumBlackMat);
-
-        capMesh.position.set(0.04, genH - 0.03 + 0.015, 0);
-
-        capMesh.castShadow = true;
-
-        genGroup.add(capMesh);
-
-
-
-        // Módulo en relieve "EFI" (Electronic Fuel Injection)
-
-        const efiGeo = new THREE.BoxGeometry(0.16, 0.025, 0.14);
-
-        const efiMesh = new THREE.Mesh(efiGeo, drumBlackMat);
-
-        efiMesh.position.set(-0.20, genH - 0.03 + 0.01, 0.14);
-
-        genGroup.add(efiMesh);
-
-
-
-        // 3. Panel Frontal con serigrafía "D14000iE MULTIFUNCTIONAL INVERTER GENERATOR" y logotipo DJI
-
-        const bannerCanvas = document.createElement('canvas');
-
-        bannerCanvas.width = 512;
-
-        bannerCanvas.height = 128;
-
-        const bctx = bannerCanvas.getContext('2d');
-
-        bctx.fillStyle = '#ff5400';
-
-        bctx.fillRect(0, 0, 512, 128);
-
-        bctx.fillStyle = '#111315';
-
-        bctx.fillRect(8, 8, 496, 112);
-
-        bctx.fillStyle = '#ff5400';
-
-        bctx.font = 'bold 32px sans-serif';
-
-        bctx.fillText('全能变频充电站 D14000iE', 24, 52);
-
-        bctx.fillStyle = '#ffffff';
-
-        bctx.font = 'bold 18px sans-serif';
-
-        bctx.fillText('MULTIFUNCTIONAL INVERTER GENERATOR', 24, 88);
-
-        bctx.fillStyle = '#ff5400';
-
-        bctx.font = 'bold 26px sans-serif';
-
-        bctx.textAlign = 'right';
-
-        bctx.fillText('dji', 484, 70);
-
-
-
-        const bannerTex = new THREE.CanvasTexture(bannerCanvas);
-        bannerTex.encoding = THREE.sRGBEncoding;
-
-        const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
-
-        const bannerGeo = new THREE.PlaneGeometry(tankL * 0.95, 0.10);
-
-        const bannerMesh = new THREE.Mesh(bannerGeo, bannerMat);
-
-        bannerMesh.position.set(0, genH - 0.03 - tankH / 2, halfZ + 0.005);
-
-        genGroup.add(bannerMesh);
-
-
-
-        // 4. Bloque Motor-Inversor Central (cilindros, alternador y ducto corrugado)
-
-        const engineGeo = new THREE.BoxGeometry(genL * 0.68, 0.34, genW * 0.65);
-
-        const engineMesh = new THREE.Mesh(engineGeo, engineBlackMat);
-
-        engineMesh.position.set(0, 0.28, 0);
-
-        engineMesh.castShadow = true;
-
-        genGroup.add(engineMesh);
-
-
-
-        // Carcasa circular del alternador / polea retráctil
-
-        const starterGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.10, 24);
-
-        starterGeo.rotateX(Math.PI / 2);
-
-        const starterMesh = new THREE.Mesh(starterGeo, engineBlackMat);
-
-        starterMesh.position.set(0.02, 0.26, halfZ - 0.06);
-
-        starterMesh.castShadow = true;
-
-        genGroup.add(starterMesh);
-
-
-
-        // Ducto acanalado de refrigeración
-
-        const ductGeo = new THREE.BoxGeometry(0.16, 0.16, 0.12);
-
-        const ductMesh = new THREE.Mesh(ductGeo, drumBlackMat);
-
-        ductMesh.position.set(-0.16, 0.24, halfZ - 0.06);
-
-        genGroup.add(ductMesh);
-
-
-
-        // Silenciador lateral con protector perforado
-
-        const mufflerGeo = new THREE.BoxGeometry(0.15, 0.26, genW * 0.45);
-
-        const mufflerMesh = new THREE.Mesh(mufflerGeo, exhaustMat);
-
-        mufflerMesh.position.set(halfX - 0.08, 0.30, 0);
-
-        mufflerMesh.castShadow = true;
-
-        genGroup.add(mufflerMesh);
-
-
-
-        // 5. Ruedas todoterreno traseras (Diámetro 22 cm, espesor 6 cm)
-
-        const wheelR = 0.11;
-
-        const wheelW = 0.06;
-
-        const tireGeo = new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 20);
-
-        tireGeo.rotateZ(Math.PI / 2);
-
-        const rimGeo = new THREE.CylinderGeometry(wheelR * 0.68, wheelR * 0.68, wheelW + 0.005, 16);
-
-        rimGeo.rotateZ(Math.PI / 2);
-
-
-
-        const wheelX = halfX + 0.02;
-
-        const wheelY = wheelR;
-
-        [-halfZ - wheelW / 2, halfZ + wheelW / 2].forEach(wz => {
-
-            const tire = new THREE.Mesh(tireGeo, tireRubberMat);
-
-            const rim = new THREE.Mesh(rimGeo, wheelRimMat);
-
-            const wGroup = new THREE.Group();
-
-            wGroup.position.set(wheelX, wheelY, wz);
-
-            wGroup.add(tire, rim);
-
-            wGroup.castShadow = true;
-
-            genGroup.add(wGroup);
-
+        // Esquinas/abrazaderas superiores delanteras
+        [-halfX + pipeR, halfX - pipeR].forEach(sx => {
+            const brk = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.046, 0.046), cageBlackMat);
+            brk.position.set(sx, genH - 0.07, halfZ - 0.04);
+            genGroup.add(brk);
         });
 
+        // 2. Dos manijas verticales acanaladas grises al frente (+Z)
+        [-halfX + 0.014, halfX - 0.014].forEach(hx => {
+            const gripGrp = new THREE.Group();
+            gripGrp.position.set(hx, 0.34, halfZ + 0.018);
+            const core = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.125, 14), gripGrayMat);
+            core.castShadow = true;
+            gripGrp.add(core);
+            const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 16), gripGrayMat);
+            flange.position.y = 0.062;
+            gripGrp.add(flange);
+            for (let ri = 0; ri < 6; ri++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0032, 6, 16), gripGrayMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = -0.048 + ri * 0.019;
+                gripGrp.add(ring);
+            }
+            const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.028, 0.052), cageBlackMat);
+            bracket.position.set(0, 0.058, -0.026);
+            gripGrp.add(bracket);
+            genGroup.add(gripGrp);
+        });
 
+        // 3. Dos ruedas todoterreno traseras con rin de 6 radios + 2 patas delanteras antivibracion
+        const wheelR = 0.118;
+        const wheelW = 0.062;
+        const wheelZ = -halfZ + 0.105;
+        const axleG = new THREE.CylinderGeometry(0.014, 0.014, genW + 0.11, 12);
+        axleG.rotateZ(Math.PI / 2);
+        const axleM = new THREE.Mesh(axleG, cageBlackMat);
+        axleM.position.set(0, wheelR, wheelZ);
+        genGroup.add(axleM);
 
-        // 2 Patas de soporte delanteras antivibración
+        [-1, 1].forEach(side => {
+            const wGrp = new THREE.Group();
+            wGrp.position.set(side * (halfX + 0.038), wheelR, wheelZ);
+            // Neumatico con banda exterior redondeada
+            const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 24), tireRubberMat);
+            tire.rotation.z = Math.PI / 2;
+            tire.castShadow = true;
+            wGrp.add(tire);
+            // Tacos de labrado alrededor del neumatico
+            const treadGeo = new THREE.BoxGeometry(wheelW + 0.004, 0.014, 0.020);
+            for (let ti = 0; ti < 18; ti++) {
+                const ang = (ti / 18) * Math.PI * 2;
+                const td = new THREE.Mesh(treadGeo, tireRubberMat);
+                td.position.set(0, Math.sin(ang) * (wheelR - 0.002), Math.cos(ang) * (wheelR - 0.002));
+                td.rotation.x = -ang;
+                wGrp.add(td);
+            }
+            // Rin gris oscuro + 6 radios esculpidos + tapa central
+            const rimOuter = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.72, wheelR * 0.72, wheelW + 0.005, 20), wheelRimMat);
+            rimOuter.rotation.z = Math.PI / 2;
+            wGrp.add(rimOuter);
+            const rimRecess = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.60, wheelR * 0.60, wheelW + 0.008, 20), panelBlackMat);
+            rimRecess.rotation.z = Math.PI / 2;
+            wGrp.add(rimRecess);
+            for (let sp = 0; sp < 6; sp++) {
+                const sa = (sp / 6) * Math.PI * 2;
+                const spoke = new THREE.Mesh(new THREE.BoxGeometry(wheelW + 0.012, 0.028, wheelR * 0.66), wheelRimMat);
+                spoke.position.set(0, Math.sin(sa) * wheelR * 0.30, Math.cos(sa) * wheelR * 0.30);
+                spoke.rotation.x = -sa;
+                wGrp.add(spoke);
+            }
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, wheelW + 0.016, 16), wheelRimMat);
+            hub.rotation.z = Math.PI / 2;
+            wGrp.add(hub);
+            const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, wheelW + 0.022, 8), chromeBoltMat);
+            bolt.rotation.z = Math.PI / 2;
+            wGrp.add(bolt);
+            genGroup.add(wGrp);
+        });
 
-        const footGeo = new THREE.BoxGeometry(0.08, 0.08, 0.06);
-
-        [-halfZ + 0.06, halfZ - 0.06].forEach(fz => {
-
-            const foot = new THREE.Mesh(footGeo, drumBlackMat);
-
-            foot.position.set(-halfX + 0.06, 0.04, fz);
-
+        // Dos patas delanteras negras trapezoidales antivibracion con base dentada
+        [-halfX + 0.075, halfX - 0.075].forEach(fx => {
+            const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, 0.10, 4), cageBlackMat);
+            foot.rotation.y = Math.PI * 0.25;
+            foot.scale.set(0.85, 1.0, 1.15);
+            foot.position.set(fx, 0.05, halfZ - 0.095);
             foot.castShadow = true;
-
             genGroup.add(foot);
-
+            const basePad = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.068), tireRubberMat);
+            basePad.position.set(fx, 0.006, halfZ - 0.095);
+            genGroup.add(basePad);
+            // Pernos plateados laterales
+            const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.060, 8), chromeBoltMat);
+            fb.rotation.z = Math.PI / 2;
+            fb.position.set(fx, 0.095, halfZ - 0.095);
+            genGroup.add(fb);
+        });
+        // Dos soportes traseros interiores junto a las ruedas
+        [-halfX + 0.08, halfX - 0.08].forEach(fx => {
+            const rFoot = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.095, 0.055), cageBlackMat);
+            rFoot.position.set(fx, 0.048, -halfZ + 0.19);
+            rFoot.castShadow = true;
+            genGroup.add(rFoot);
         });
 
+        // 4. Tanque de combustible superior naranja DJI esculpido
+        const tankBaseY = 0.455;
+        const tankBody = new THREE.Mesh(new THREE.BoxGeometry(genW - 0.095, 0.155, genL - 0.115), djiOrangeMat);
+        tankBody.position.set(0, tankBaseY + 0.078, 0.005);
+        tankBody.castShadow = true;
+        tankBody.receiveShadow = true;
+        genGroup.add(tankBody);
 
+        // Hombro superior biselado del tanque
+        const tankTop = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.042, 4), djiOrangeMat);
+        tankTop.rotation.y = Math.PI * 0.25;
+        tankTop.scale.set(1.24, 1.0, 1.32);
+        tankTop.position.set(0, tankBaseY + 0.168, 0.005);
+        tankTop.castShadow = true;
+        genGroup.add(tankTop);
 
-        // 6. Cable de salida de carga rapida conectado directamente a la Bahia 0 (CARGADOR) de la estacion de baterias
+        // Reborde/faldon perimetral naranja
+        const tankLip = new THREE.Mesh(new THREE.BoxGeometry(genW - 0.045, 0.020, genL - 0.07), djiOrangeMat);
+        tankLip.position.set(0, tankBaseY + 0.010, 0.005);
+        genGroup.add(tankLip);
+
+        // Tapon negro festoneado de combustible en el centro superior
+        const capBase = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.070, 0.026, 20), panelBlackMat);
+        capBase.position.set(0.0, tankBaseY + 0.196, 0.0);
+        capBase.castShadow = true;
+        genGroup.add(capBase);
+        for (let ci = 0; ci < 8; ci++) {
+            const ca = (ci / 8) * Math.PI * 2;
+            const lobe = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 8), panelBlackMat);
+            lobe.position.set(Math.cos(ca) * 0.060, tankBaseY + 0.196, Math.sin(ca) * 0.060);
+            genGroup.add(lobe);
+        }
+
+        // Modulo negro trasero EFI / respiradero superior
+        const rearCap = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.036, 0.095), panelBlackMat);
+        rearCap.position.set(-0.08, tankBaseY + 0.184, -0.255);
+        genGroup.add(rearCap);
+
+        // Logotipo DJI blanco inclinado en la cara frontal del tanque naranja (+Z)
+        const djiLogoC = document.createElement('canvas');
+        djiLogoC.width = 256; djiLogoC.height = 96;
+        const dctx = djiLogoC.getContext('2d');
+        dctx.clearRect(0, 0, 256, 96);
+        dctx.fillStyle = '#f8fafc';
+        dctx.font = 'italic 900 72px "Segoe UI", Arial, sans-serif';
+        dctx.textAlign = 'center';
+        dctx.textBaseline = 'middle';
+        dctx.fillText('DJI', 128, 50);
+        const djiLogoTex = new THREE.CanvasTexture(djiLogoC);
+        djiLogoTex.encoding = THREE.sRGBEncoding;
+        const djiLogoPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.22, 0.082),
+            new THREE.MeshBasicMaterial({ map: djiLogoTex, transparent: true })
+        );
+        djiLogoPlane.position.set(0.0, tankBaseY + 0.094, (genL - 0.115) * 0.5 + 0.008);
+        genGroup.add(djiLogoPlane);
+
+        // Calcomania negra de especificaciones + QR en la parte superior derecha del tanque
+        const specC = document.createElement('canvas');
+        specC.width = 512; specC.height = 160;
+        const sctx = specC.getContext('2d');
+        sctx.fillStyle = '#15181c';
+        sctx.fillRect(0, 0, 512, 160);
+        sctx.strokeStyle = '#64748b';
+        sctx.lineWidth = 4;
+        sctx.strokeRect(4, 4, 504, 152);
+        sctx.fillStyle = '#e2e8f0';
+        sctx.font = 'bold 20px Arial, sans-serif';
+        sctx.fillText('D14000iE  11.5 kW  59.9 V DC', 18, 36);
+        sctx.fillStyle = '#f97316';
+        sctx.fillRect(18, 52, 340, 8);
+        sctx.fillStyle = '#94a3b8';
+        sctx.font = '16px monospace';
+        sctx.fillText('FUEL: 92# UNLEADED  CAP: 30 L', 18, 86);
+        sctx.fillText('AC OUT: 220V / 1500W  MASS: 101 kg', 18, 114);
+        sctx.fillText('SAFE OPERATION  OUTDOORS ONLY', 18, 140);
+        // Bloque tipo QR blanco/negro a la derecha
+        sctx.fillStyle = '#f1f5f9';
+        sctx.fillRect(392, 22, 98, 98);
+        sctx.fillStyle = '#0f172a';
+        for (let qy = 0; qy < 7; qy++) {
+            for (let qx = 0; qx < 7; qx++) {
+                if ((qx * 3 + qy * 5 + qx * qy) % 2 === 0) {
+                    sctx.fillRect(400 + qx * 12, 30 + qy * 12, 10, 10);
+                }
+            }
+        }
+        const specTex = new THREE.CanvasTexture(specC);
+        specTex.encoding = THREE.sRGBEncoding;
+        const specDecal = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.32, 0.10),
+            new THREE.MeshBasicMaterial({ map: specTex })
+        );
+        specDecal.rotation.x = -Math.PI / 2;
+        specDecal.position.set(0.11, tankBaseY + 0.191, 0.175);
+        genGroup.add(specDecal);
+
+        // 5. Franja lateral iconica naranja + negro ("D14000iE / MULTIFUNCTION INVERTER GENERATOR") en AMBOS lados
+        const sideBannerC = document.createElement('canvas');
+        sideBannerC.width = 1024; sideBannerC.height = 160;
+        const sbctx = sideBannerC.getContext('2d');
+        sbctx.fillStyle = '#15171a';
+        sbctx.fillRect(0, 0, 1024, 160);
+        // Mitad izquierda naranja con corte diagonal
+        sbctx.fillStyle = '#e85a0c';
+        sbctx.beginPath();
+        sbctx.moveTo(0, 0);
+        sbctx.lineTo(665, 0);
+        sbctx.lineTo(615, 160);
+        sbctx.lineTo(0, 160);
+        sbctx.closePath();
+        sbctx.fill();
+        // Cabecera naranja superior derecha de advertencia
+        sbctx.fillStyle = '#e85a0c';
+        sbctx.fillRect(675, 12, 336, 44);
+        sbctx.fillStyle = '#15171a';
+        sbctx.font = 'bold 28px "Microsoft YaHei", Arial, sans-serif';
+        sbctx.textAlign = 'center';
+        sbctx.fillText('!  \u8B66 \u544A  WARNING', 843, 44);
+        // Recuadro derecho de advertencia + flecha roja
+        sbctx.fillStyle = '#1e2024';
+        sbctx.fillRect(675, 64, 240, 80);
+        sbctx.strokeStyle = '#64748b';
+        sbctx.lineWidth = 2;
+        sbctx.strokeRect(675, 64, 240, 80);
+        sbctx.fillStyle = '#e2e8f0';
+        sbctx.font = 'bold 18px Arial, sans-serif';
+        sbctx.fillText('HOT EXHAUST / FUEL', 795, 96);
+        sbctx.fillStyle = '#f97316';
+        sbctx.fillText('KEEP CLEAR', 795, 126);
+        sbctx.fillStyle = '#dc2626';
+        sbctx.fillRect(932, 74, 70, 56);
+        sbctx.fillStyle = '#f8fafc';
+        sbctx.font = 'bold 18px Arial, sans-serif';
+        sbctx.fillText('EFI', 967, 108);
+        // Titulo principal izquierdo
+        sbctx.textAlign = 'left';
+        sbctx.fillStyle = '#f8fafc';
+        sbctx.font = 'bold 54px "Microsoft YaHei", "Segoe UI", Arial, sans-serif';
+        sbctx.fillText('\u5168\u80FD\u53D8\u9891\u5145\u7535\u7AD9 D14000iE', 24, 78);
+        sbctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+        sbctx.fillStyle = '#fff3e8';
+        sbctx.fillText('MULTIFUNCTION INVERTER GENERATOR', 28, 126);
+
+        const sideBannerTex = new THREE.CanvasTexture(sideBannerC);
+        sideBannerTex.encoding = THREE.sRGBEncoding;
+        const sideBannerMat = new THREE.MeshBasicMaterial({ map: sideBannerTex });
+        const sideBannerGeo = new THREE.PlaneGeometry(genL - 0.08, 0.098);
+        // Lateral +X (hacia el robot y helipuerto)
+        const bannerR = new THREE.Mesh(sideBannerGeo, sideBannerMat);
+        bannerR.rotation.y = Math.PI * 0.5;
+        bannerR.position.set(halfX - 0.015, tankBaseY - 0.048, 0.0);
+        genGroup.add(bannerR);
+        // Lateral -X
+        const bannerL = new THREE.Mesh(sideBannerGeo, sideBannerMat);
+        bannerL.rotation.y = -Math.PI * 0.5;
+        bannerL.position.set(-halfX + 0.015, tankBaseY - 0.048, 0.0);
+        genGroup.add(bannerL);
+        // Banda trasera del tanque
+        const rearBand = new THREE.Mesh(new THREE.BoxGeometry(genW - 0.06, 0.095, 0.025), panelBlackMat);
+        rearBand.position.set(0, tankBaseY - 0.048, -halfZ + 0.032);
+        genGroup.add(rearBand);
+
+        // 6. Interior de motor negro mate: bloque central, volante circular, mofle acanalado y caja filtro trasera
+        const coreEngine = new THREE.Mesh(new THREE.BoxGeometry(genW - 0.14, 0.285, genL * 0.56), engineMat);
+        coreEngine.position.set(0, 0.255, -0.02);
+        coreEngine.castShadow = true;
+        genGroup.add(coreEngine);
+
+        // Volante / carcasa circular negra del motor visible en ambos costados (+X y -X)
+        [-1, 1].forEach(side => {
+            const flywheel = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.085, 24), engineMat);
+            flywheel.rotation.z = Math.PI * 0.5;
+            flywheel.position.set(side * (halfX - 0.075), 0.245, -0.02);
+            flywheel.castShadow = true;
+            genGroup.add(flywheel);
+
+            const fwRim = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.016, 10, 24), panelBlackMat);
+            fwRim.rotation.y = Math.PI * 0.5;
+            fwRim.position.set(side * (halfX - 0.030), 0.245, -0.02);
+            genGroup.add(fwRim);
+
+            const warnTri = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.030, 3), djiOrangeMat);
+            warnTri.rotation.z = -side * Math.PI * 0.5;
+            warnTri.position.set(side * (halfX - 0.020), 0.265, -0.055);
+            genGroup.add(warnTri);
+
+            // Silenciador horizontal acanalado (10 aletas verticales oscuras) frente al volante
+            const mufBase = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.135, 0.225), mufflerMat);
+            mufBase.position.set(side * (halfX - 0.068), 0.245, 0.145);
+            mufBase.castShadow = true;
+            genGroup.add(mufBase);
+            for (let fi = 0; fi < 10; fi++) {
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.146, 0.011), panelBlackMat);
+                fin.position.set(side * (halfX - 0.068), 0.245, 0.045 + fi * 0.022);
+                genGroup.add(fin);
+            }
+
+            // Caja trasera cuadriculada de admision/filtro junto a las ruedas
+            const airBox = new THREE.Mesh(new THREE.BoxGeometry(0.090, 0.295, 0.195), panelBlackMat);
+            airBox.position.set(side * (halfX - 0.072), 0.255, -halfZ + 0.145);
+            airBox.castShadow = true;
+            genGroup.add(airBox);
+            const intakePort = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.022, 18), gripGrayMat);
+            intakePort.rotation.z = Math.PI * 0.5;
+            intakePort.position.set(side * (halfX - 0.022), 0.305, -halfZ + 0.155);
+            genGroup.add(intakePort);
+        });
+
+        // 7. Panel frontal inversor (+Z): franja superior LED 3 bloques, caja negra mate y control naranja vertical
+        const frontBox = new THREE.Mesh(new THREE.BoxGeometry(genW - 0.065, 0.335, 0.175), panelBlackMat);
+        frontBox.position.set(0, 0.280, halfZ - 0.105);
+        frontBox.castShadow = true;
+        genGroup.add(frontBox);
+
+        // Franja superior de 3 bloques de estado LED bajo el tanque naranja
+        const ledStripC = document.createElement('canvas');
+        ledStripC.width = 512; ledStripC.height = 64;
+        const lsctx = ledStripC.getContext('2d');
+        lsctx.fillStyle = '#121417';
+        lsctx.fillRect(0, 0, 512, 64);
+        for (let bi = 0; bi < 3; bi++) {
+            const bx = 14 + bi * 168;
+            lsctx.fillStyle = '#e85a0c';
+            lsctx.fillRect(bx, 10, 74, 18);
+            lsctx.fillStyle = '#22c55e';
+            lsctx.beginPath(); lsctx.arc(bx + 88, 19, 5, 0, Math.PI * 2); lsctx.fill();
+            lsctx.fillStyle = '#facc15';
+            lsctx.beginPath(); lsctx.arc(bx + 108, 19, 5, 0, Math.PI * 2); lsctx.fill();
+            lsctx.fillStyle = '#ef4444';
+            lsctx.beginPath(); lsctx.arc(bx + 128, 19, 5, 0, Math.PI * 2); lsctx.fill();
+            lsctx.fillStyle = '#94a3b8';
+            lsctx.fillRect(bx, 38, 148, 4);
+            lsctx.fillRect(bx, 48, 112, 4);
+        }
+        const ledStripTex = new THREE.CanvasTexture(ledStripC);
+        ledStripTex.encoding = THREE.sRGBEncoding;
+        const ledStripMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(genW - 0.095, 0.052),
+            new THREE.MeshBasicMaterial({ map: ledStripTex })
+        );
+        ledStripMesh.position.set(0, 0.422, halfZ - 0.015);
+        genGroup.add(ledStripMesh);
+
+        // Franja vertical naranja de control en esquina frontal derecha (+X, +Z)
+        const ctrlX = halfX - 0.092;
+        const ctrlZ = halfZ - 0.015;
+        const ctrlStrip = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.255, 0.016), djiOrangeMat);
+        ctrlStrip.position.set(ctrlX, 0.265, ctrlZ);
+        genGroup.add(ctrlStrip);
+
+        // Interruptor basculante rojo ON/OFF arriba
+        const swFrame = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.044, 0.020), panelBlackMat);
+        swFrame.position.set(ctrlX - 0.008, 0.352, ctrlZ + 0.006);
+        genGroup.add(swFrame);
+        const swRed = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.030, 0.024), switchRedMat);
+        swRed.position.set(ctrlX - 0.008, 0.352, ctrlZ + 0.010);
+        genGroup.add(swRed);
+
+        // Pantalla digital negra de 5 barras al centro
+        const dispC = document.createElement('canvas');
+        dispC.width = 128; dispC.height = 128;
+        const dpctx = dispC.getContext('2d');
+        dpctx.fillStyle = '#0c0f14';
+        dpctx.fillRect(0, 0, 128, 128);
+        dpctx.strokeStyle = '#334155';
+        dpctx.lineWidth = 6;
+        dpctx.strokeRect(4, 4, 120, 120);
+        for (let b = 0; b < 5; b++) {
+            dpctx.fillStyle = b < 4 ? '#38bdf8' : '#22c55e';
+            const bh = 18 + b * 16;
+            dpctx.fillRect(16 + b * 20, 108 - bh, 13, bh);
+        }
+        const dispTex = new THREE.CanvasTexture(dispC);
+        dispTex.encoding = THREE.sRGBEncoding;
+        const dispFrame = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.072, 0.022), panelBlackMat);
+        dispFrame.position.set(ctrlX, 0.275, ctrlZ + 0.006);
+        genGroup.add(dispFrame);
+        const dispFace = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.052, 0.054),
+            new THREE.MeshBasicMaterial({ map: dispTex })
+        );
+        dispFace.position.set(ctrlX, 0.275, ctrlZ + 0.018);
+        genGroup.add(dispFace);
+
+        // Toma circular AC con tapa negra abatible abajo
+        const acSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.022, 18), panelBlackMat);
+        acSocket.rotation.x = Math.PI * 0.5;
+        acSocket.position.set(ctrlX, 0.185, ctrlZ + 0.008);
+        genGroup.add(acSocket);
+        const acCap = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.052, 0.014), cageBlackMat);
+        acCap.position.set(ctrlX, 0.185, ctrlZ + 0.019);
+        genGroup.add(acCap);
+
+        // 8. Dos ganchos en U frontales y cable grueso negro de carga rapida hacia la bateria en carga (+Z)
+        [-0.175, 0.145].forEach(hkX => {
+            const hookCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(hkX, genH - 0.045, halfZ - 0.025),
+                new THREE.Vector3(hkX, genH - 0.082, halfZ + 0.018),
+                new THREE.Vector3(hkX, genH - 0.060, halfZ + 0.038),
+                new THREE.Vector3(hkX, genH - 0.024, halfZ + 0.032)
+            ]);
+            const hookMesh = new THREE.Mesh(new THREE.TubeGeometry(hookCurve, 12, 0.008, 8, false), cageBlackMat);
+            genGroup.add(hookMesh);
+        });
+
+        // Cable principal grueso negro: sale del inversor inferior izq, sube sobre ambos ganchos en U
+        // y desciende limpiamente hasta el conector superior negro de la bateria en carga (dockWorldZ = -2.18 -> local z=+0.80)
         const cableCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(-halfX, 0.24, 0.10),
-            new THREE.Vector3(-halfX - 0.26, 0.14, 0.14),
-            new THREE.Vector3(-halfX - 0.56, 0.055, 0.08),
-            new THREE.Vector3(-halfX - 0.66, 0.09, 0.02)
+            new THREE.Vector3(-0.08, 0.105, halfZ - 0.025),
+            new THREE.Vector3(-0.21, 0.30,  halfZ + 0.030),
+            new THREE.Vector3(-0.21, 0.600, halfZ + 0.036),
+            new THREE.Vector3( 0.00, 0.625, halfZ + 0.038),
+            new THREE.Vector3( 0.15, 0.598, halfZ + 0.036),
+            new THREE.Vector3( 0.13, 0.36,  halfZ + 0.125),
+            new THREE.Vector3( 0.04, 0.240, 0.610),
+            new THREE.Vector3( 0.00, 0.268, 0.696)
         ]);
-        const cableGeo = new THREE.TubeGeometry(cableCurve, 22, 0.017, 8, false);
-        const cableMesh = new THREE.Mesh(cableGeo, drumBlackMat);
+        const cableGeo = new THREE.TubeGeometry(cableCurve, 44, 0.0145, 10, false);
+        const cableMesh = new THREE.Mesh(cableGeo, panelBlackMat);
         cableMesh.castShadow = true;
         genGroup.add(cableMesh);
 
-        // Conector naranja de alta potencia en la punta del cable (conectado a Bahia 0 en x=-19.99)
-        const plugMesh = new THREE.Mesh(
-            new THREE.BoxGeometry(0.085, 0.055, 0.065),
-            new THREE.MeshStandardMaterial({ color: new THREE.Color(0xf97316).convertSRGBToLinear(), roughness: 0.35, metalness: 0.25 })
-        );
-        plugMesh.position.set(-halfX - 0.68, 0.10, 0.02);
-        genGroup.add(plugMesh);
+        // Cabezal conector negro DJI moldeado acoplado al puerto superior de la bateria en carga
+        const plugHead = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.040, 0.056), panelBlackMat);
+        plugHead.position.set(0.0, 0.268, 0.700);
+        plugHead.castShadow = true;
+        genGroup.add(plugHead);
+        const plugCollar = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.018, 0.032), cageBlackMat);
+        plugCollar.position.set(0.0, 0.268, 0.678);
+        genGroup.add(plugCollar);
 
         this.stagingGroup.add(genGroup);
 
         // =====================================================================
-        // C. ESTACION DE 2 BATERIAS EN TIERRA + ROTACION CONTINUA DE 3 BATERIAS
-        //    (B1 en Dron, B2 en Cargador con cable del D14000iE, B3 en Reposo)
+        // C. PAD DE CARGA INDIVIDUAL (Bateria conectada al Generador D14000iE)
+        //    + ROTACION CONTINUA DE 3 BATERIAS:
+        //      B1 = en Dron | B2 = en Generador (cargando) | B3 = en mano del Robot (100% lista)
         // =====================================================================
         const dockGroup = new THREE.Group();
-        dockGroup.name = 'Estacion_Baterias_Rotacion_3';
-        const dockWorldX = -20.25;
-        const dockWorldZ = 1.98;
+        dockGroup.name = 'Estacion_Bateria_Generador_DJI';
+        const dockWorldX = -16.75;
+        const dockWorldZ = -2.18;
         dockGroup.position.set(dockWorldX, 0.0, dockWorldZ);
         this.batteryDockGroup = dockGroup;
 
@@ -50874,93 +51027,244 @@ shader.fragmentShader = shader.fragmentShader.replace(
             roughness: 0.62,
             metalness: 0.15
         });
-        const matBayRest = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(0x1e2c3d).convertSRGBToLinear(),
-            roughness: 0.62,
-            metalness: 0.15
-        });
 
-        const basePad = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.045, 0.62), matPad);
-        basePad.position.y = 0.0225;
+        const basePad = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.042, 0.44), matPad);
+        basePad.position.y = 0.021;
         basePad.receiveShadow = true;
         dockGroup.add(basePad);
 
-        // Bahia 0 (derecha hacia el generador): CARGANDO (conectada al cable)
-        const chargeBayPosLocal = new THREE.Vector3(0.26, 0.046, 0.0);
-        const bay0 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.44), matBayCharge);
+        // Bahia unica de carga frente al generador
+        const chargeBayPosLocal = new THREE.Vector3(0.0, 0.043, 0.0);
+        const bay0 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.010, 0.30), matBayCharge);
         bay0.position.copy(chargeBayPosLocal);
         dockGroup.add(bay0);
 
-        // Bahia 1 (izquierda): EN REPOSO (100% lista)
-        const restBayPosLocal = new THREE.Vector3(-0.26, 0.046, 0.0);
-        const bay1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.44), matBayRest);
-        bay1.position.copy(restBayPosLocal);
-        dockGroup.add(bay1);
-
-        // Letrero de estado en vivo de las 3 baterias sobre soporte trasero
+        // Letrero compacto de estado en vivo de las 3 baterias (montado a un costado sin tapar el cable)
         const boardCanvas = document.createElement('canvas');
         boardCanvas.width = 512;
         boardCanvas.height = 256;
         const boardTex = new THREE.CanvasTexture(boardCanvas);
         if (THREE.sRGBEncoding) boardTex.encoding = THREE.sRGBEncoding;
-        const boardStand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.05), matPad);
-        boardStand.position.set(0, 0.21, -0.29);
-        dockGroup.add(boardStand);
+        const boardGroup = new THREE.Group();
+        boardGroup.position.set(-0.48, 0.0, 0.18);
+        boardGroup.rotation.y = Math.PI * 0.28;
+        const boardStand = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.76, 0.040), matPad);
+        boardStand.position.set(0.0, 0.38, -0.032);
+        boardStand.castShadow = true;
+        boardGroup.add(boardStand);
+        const boardBacking = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.44, 0.022), matPad);
+        boardBacking.position.set(0.0, 0.86, -0.013);
+        boardBacking.castShadow = true;
+        boardGroup.add(boardBacking);
         const boardMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.96, 0.48),
-            new THREE.MeshBasicMaterial({ map: boardTex, side: THREE.DoubleSide })
+            new THREE.PlaneGeometry(0.84, 0.42),
+            new THREE.MeshBasicMaterial({ map: boardTex })
         );
-        boardMesh.position.set(0, 0.64, -0.26);
-        dockGroup.add(boardMesh);
+        boardMesh.position.set(0.0, 0.86, 0.001);
+        boardGroup.add(boardMesh);
+        dockGroup.add(boardGroup);
 
-        // Constructor de bateria inteligente DJI DB (B1 / B2 / B3) con 4 LEDs animados
-        const matBattBody = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(0x2d333c).convertSRGBToLinear(),
+        // =====================================================================
+        // Constructor fotorrealista de Bateria Inteligente DJI (DB2000 / DB1560)
+        // Fiel a las 2 fotos de referencia: carcasa plata gris, 4 esquinas goma
+        // oscura biseladas, rejilla 4x5 con 6 tornillos, conector negro/dorado,
+        // disipador fino superior y asa de correa negra arqueada.
+        // =====================================================================
+        const matBattSilver = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xb4b8be).convertSRGBToLinear(),
+            roughness: 0.42,
+            metalness: 0.28
+        });
+        const matBattWing = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x9ea3aa).convertSRGBToLinear(),
             roughness: 0.46,
-            metalness: 0.34
+            metalness: 0.26
         });
-        const matBattFins = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(0x646e7a).convertSRGBToLinear(),
-            roughness: 0.35,
-            metalness: 0.68
+        const matBattBumper = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x646970).convertSRGBToLinear(),
+            roughness: 0.72,
+            metalness: 0.10
         });
-        const matBattOrange = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(0xf97316).convertSRGBToLinear(),
-            roughness: 0.36,
-            metalness: 0.18
+        const matBattFin = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x52575e).convertSRGBToLinear(),
+            roughness: 0.42,
+            metalness: 0.62
+        });
+        const matBattBlack = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1b1d21).convertSRGBToLinear(),
+            roughness: 0.46,
+            metalness: 0.30
+        });
+        const matBattGold = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xd4a63c).convertSRGBToLinear(),
+            roughness: 0.28,
+            metalness: 0.85
         });
 
         const buildDJIBatteryUnit = (idLabel) => {
             const bg = new THREE.Group();
             bg.name = `DJI_Battery_${idLabel}`;
 
-            const shell = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.19), matBattBody);
-            shell.position.y = 0.14;
-            shell.castShadow = true;
-            shell.receiveShadow = true;
-            bg.add(shell);
+            const bW = 0.295; // Ancho X
+            const bH = 0.265; // Alto Y
+            const bD = 0.190; // Profundidad Z
 
-            // Aletas de disipacion metalicas laterales
-            for (let fi = 0; fi < 4; fi++) {
-                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.272, 0.018, 0.15), matBattFins);
-                fin.position.y = 0.06 + fi * 0.048;
+            // Cuerpo central gris plata industrial
+            const centerBody = new THREE.Mesh(new THREE.BoxGeometry(0.185, bH, bD), matBattSilver);
+            centerBody.position.y = bH * 0.5;
+            centerBody.castShadow = true;
+            centerBody.receiveShadow = true;
+            bg.add(centerBody);
+
+            // Alas laterales con 3 nervaduras horizontales (dividen en 4 bandas)
+            [-1, 1].forEach(sx => {
+                const wing = new THREE.Mesh(new THREE.BoxGeometry(0.056, bH - 0.012, bD - 0.018), matBattWing);
+                wing.position.set(sx * 0.120, bH * 0.5, 0);
+                wing.castShadow = true;
+                bg.add(wing);
+
+                for (let ri = 0; ri < 3; ri++) {
+                    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.008, bD - 0.004), matBattBumper);
+                    rib.position.set(sx * 0.120, 0.068 + ri * 0.055, 0);
+                    bg.add(rib);
+                }
+                // Pared vertical exterior de extremo
+                const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.014, bH - 0.020, bD - 0.010), matBattSilver);
+                endCap.position.set(sx * 0.146, bH * 0.5, 0);
+                bg.add(endCap);
+            });
+
+            // 4 protectores de esquina de goma gris oscuro biselados
+            [-1, 1].forEach(sx => {
+                // Esquinas inferiores
+                const botB = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.052, bD + 0.016), matBattBumper);
+                botB.position.set(sx * 0.122, 0.026, 0);
+                botB.castShadow = true;
+                bg.add(botB);
+                // Esquinas superiores (con caida angular externa)
+                const topB = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.054, bD + 0.016), matBattBumper);
+                topB.position.set(sx * 0.122, bH - 0.016, 0);
+                topB.rotation.z = -sx * 0.08;
+                topB.castShadow = true;
+                bg.add(topB);
+            });
+
+            // Rejilla de ventilacion frontal y trasera en CanvasTexture (4 filas x 5 columnas + 6 tornillos + etiqueta B1/B2/B3)
+            const grilleC = document.createElement('canvas');
+            grilleC.width = 512; grilleC.height = 512;
+            const gctx = grilleC.getContext('2d');
+            gctx.fillStyle = '#b4b8be';
+            gctx.fillRect(0, 0, 512, 512);
+            // Marco sutil hundido
+            gctx.fillStyle = '#a4a9b0';
+            gctx.fillRect(36, 92, 440, 360);
+            gctx.strokeStyle = '#787e86';
+            gctx.lineWidth = 4;
+            gctx.strokeRect(36, 92, 440, 360);
+
+            // 4 filas x 5 columnas de ranuras verticales finas
+            for (let row = 0; row < 4; row++) {
+                const ry = 112 + row * 82;
+                // Ranuras dobles en los bordes izq/der
+                gctx.fillStyle = '#2c3036';
+                gctx.fillRect(48, ry, 7, 56);
+                gctx.fillRect(62, ry, 7, 56);
+                gctx.fillRect(443, ry, 7, 56);
+                gctx.fillRect(457, ry, 7, 56);
+                for (let col = 0; col < 5; col++) {
+                    const cx = 86 + col * 69;
+                    for (let sl = 0; sl < 5; sl++) {
+                        gctx.fillStyle = sl === 2 ? '#1e2126' : '#353a42';
+                        gctx.fillRect(cx + sl * 11, ry, 7, 56);
+                    }
+                    // Divisor vertical oscuro entre bloques
+                    if (col < 4) {
+                        gctx.fillStyle = '#24282d';
+                        gctx.fillRect(cx + 57, ry, 7, 56);
+                    }
+                }
+            }
+            // 6 cabezas de tornillos hexagonales metalicos entre filas (2 por cada linea horizontal interior)
+            for (let sr = 0; sr < 3; sr++) {
+                const sy = 181 + sr * 82;
+                for (const sx of [168, 344]) {
+                    gctx.fillStyle = '#6d727a';
+                    gctx.beginPath(); gctx.arc(sx, sy, 8, 0, Math.PI * 2); gctx.fill();
+                    gctx.fillStyle = '#cbd2da';
+                    gctx.beginPath(); gctx.arc(sx, sy, 5, 0, Math.PI * 2); gctx.fill();
+                    gctx.fillStyle = '#3f444a';
+                    gctx.fillRect(sx - 2, sy - 2, 4, 4);
+                }
+            }
+            // Etiqueta compacta B1 / B2 / B3 en la franja superior limpia
+            gctx.fillStyle = '#1e242d';
+            gctx.fillRect(198, 28, 116, 46);
+            gctx.fillStyle = '#38bdf8';
+            gctx.font = 'bold 34px Arial, sans-serif';
+            gctx.textAlign = 'center';
+            gctx.textBaseline = 'middle';
+            gctx.fillText(idLabel, 256, 52);
+
+            const grilleTex = new THREE.CanvasTexture(grilleC);
+            grilleTex.encoding = THREE.sRGBEncoding;
+            const grilleMat = new THREE.MeshStandardMaterial({
+                map: grilleTex,
+                roughness: 0.50,
+                metalness: 0.22
+            });
+            const grilleF = new THREE.Mesh(new THREE.PlaneGeometry(0.180, 0.195), grilleMat);
+            grilleF.position.set(0, 0.105, bD * 0.5 + 0.001);
+            bg.add(grilleF);
+            const grilleB = new THREE.Mesh(new THREE.PlaneGeometry(0.180, 0.195), grilleMat);
+            grilleB.position.set(0, 0.105, -bD * 0.5 - 0.001);
+            grilleB.rotation.y = Math.PI;
+            bg.add(grilleB);
+
+            // Labio superior moldeado + 2 orejas grises redondeadas + bloque conector negro con pines dorados
+            [-bD * 0.5, bD * 0.5].forEach(zSide => {
+                const sgn = Math.sign(zSide);
+                const lip = new THREE.Mesh(new THREE.BoxGeometry(0.192, 0.022, 0.024), matBattSilver);
+                lip.position.set(0, bH - 0.028, zSide + sgn * 0.008);
+                bg.add(lip);
+            });
+            for (const lx of [-0.048, 0.048]) {
+                const lug = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.030, 0.040), matBattBumper);
+                lug.position.set(lx, bH - 0.006, -bD * 0.5 - 0.004);
+                bg.add(lug);
+            }
+            // Conector de alta potencia negro + pines dorados en la cara orientada al cable (-Z)
+            const connBlock = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.024, 0.032), matBattBlack);
+            connBlock.position.set(0, bH - 0.042, -bD * 0.5 - 0.008);
+            bg.add(connBlock);
+            for (const gx of [-0.020, 0.020]) {
+                const pin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.014), matBattGold);
+                pin.position.set(gx, bH - 0.044, -bD * 0.5 - 0.022);
+                bg.add(pin);
+            }
+
+            // Fila densa de 16 aletas finas de disipador metalico en la parte superior central
+            for (let fi = 0; fi < 16; fi++) {
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.020, bD - 0.040), matBattFin);
+                fin.position.set(-0.075 + fi * 0.010, bH + 0.008, 0);
                 bg.add(fin);
             }
 
-            // Asa superior con pestillo naranja
-            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.032, 0.038), matBattBody);
-            handle.position.set(0, 0.315, 0);
-            bg.add(handle);
-            for (const sx of [-0.075, 0.075]) {
-                const post = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.042, 0.038), matBattBody);
-                post.position.set(sx, 0.292, 0);
-                bg.add(post);
-            }
-            const latch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.026, 0.042), matBattOrange);
-            latch.position.set(0, 0.278, 0.085);
-            bg.add(latch);
+            // Asa / correa superior negra delgada arqueada (encima del disipador)
+            const strapCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.096, 0.000, 0),
+                new THREE.Vector3(-0.052, 0.026, 0),
+                new THREE.Vector3( 0.000, 0.035, 0),
+                new THREE.Vector3( 0.052, 0.026, 0),
+                new THREE.Vector3( 0.096, 0.000, 0)
+            ]);
+            const strapGeo = new THREE.TubeGeometry(strapCurve, 20, 0.0062, 8, false);
+            strapGeo.scale(1.0, 1.0, 2.1);
+            const strapMesh = new THREE.Mesh(strapGeo, matBattBlack);
+            strapMesh.position.y = bH + 0.010;
+            strapMesh.castShadow = true;
+            bg.add(strapMesh);
 
-            // 4 segmentos LED superiores de carga
+            // 4 segmentos LED verdes superiores de carga
             const leds = [];
             for (let li = 0; li < 4; li++) {
                 const ledMat = new THREE.MeshStandardMaterial({
@@ -50969,31 +51273,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     emissiveIntensity: 0.9,
                     roughness: 0.2
                 });
-                const led = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.012, 0.018), ledMat);
-                led.position.set(-0.066 + li * 0.044, 0.284, -0.055);
+                const led = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.010, 0.014), ledMat);
+                led.position.set(-0.048 + li * 0.032, bH + 0.004, bD * 0.5 - 0.022);
                 bg.add(led);
                 leds.push(ledMat);
             }
-
-            // Etiqueta B1 / B2 / B3 visible al frente y atras
-            const lc = document.createElement('canvas');
-            lc.width = 128; lc.height = 64;
-            const lctx = lc.getContext('2d');
-            lctx.fillStyle = '#11161e';
-            lctx.fillRect(0, 0, 128, 64);
-            lctx.fillStyle = '#38bdf8';
-            lctx.font = 'bold 42px Arial, sans-serif';
-            lctx.textAlign = 'center';
-            lctx.fillText(idLabel, 64, 46);
-            const lTex = new THREE.CanvasTexture(lc);
-            if (THREE.sRGBEncoding) lTex.encoding = THREE.sRGBEncoding;
-            const badgeF = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshBasicMaterial({ map: lTex }));
-            badgeF.position.set(0, 0.16, 0.097);
-            bg.add(badgeF);
-            const badgeB = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshBasicMaterial({ map: lTex }));
-            badgeB.position.set(0, 0.16, -0.097);
-            badgeB.rotation.y = Math.PI;
-            bg.add(badgeB);
 
             bg.userData.idLabel = idLabel;
             bg.userData.leds = leds;
@@ -51002,11 +51286,13 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const b1 = { id: 'B1', mesh: buildDJIBatteryUnit('B1'), pct: 100.0, role: 'drone' };
         const b2 = { id: 'B2', mesh: buildDJIBatteryUnit('B2'), pct: 100.0, role: 'charging' };
-        const b3 = { id: 'B3', mesh: buildDJIBatteryUnit('B3'), pct: 100.0, role: 'resting' };
+        const b3 = { id: 'B3', mesh: buildDJIBatteryUnit('B3'), pct: 100.0, role: 'hand_ready' };
 
         b1.mesh.visible = false; // B1 inicia instalada dentro del dron
-        b2.mesh.position.copy(chargeBayPosLocal);
-        b3.mesh.position.copy(restBayPosLocal);
+        b2.mesh.position.copy(chargeBayPosLocal); // B2 inicia conectada al generador detras del robot
+        b2.mesh.rotation.set(0, 0, 0);
+        b3.mesh.position.copy(chargeBayPosLocal); // B3 se mueve inmediatamente a la mano izquierda del Dron-Bot en createServiceDroneBot()
+        b3.mesh.visible = true;
         dockGroup.add(b1.mesh, b2.mesh, b3.mesh);
         this.stagingGroup.add(dockGroup);
 
@@ -51014,14 +51300,17 @@ shader.fragmentShader = shader.fragmentShader.replace(
             dockGroup,
             dockWorldPos: new THREE.Vector3(dockWorldX, 0.0, dockWorldZ),
             chargeBayLocal: chargeBayPosLocal.clone(),
-            restBayLocal: restBayPosLocal.clone(),
+            restBayLocal: chargeBayPosLocal.clone(),
             boardCanvas,
             boardTex,
             batteries: [b1, b2, b3],
             inDrone: b1,
             charging: b2,
             resting: b3,
+            inHandReady: b3,
             carried: null,
+            carriedLeft: null,
+            carriedRight: null,
             rotationCount: 0,
             _lastBoardDrawMs: 0
         };
@@ -51038,14 +51327,14 @@ shader.fragmentShader = shader.fragmentShader.replace(
         this._defaultGeneratorObstacle = {
             name: 'Generador DJI D14000iE',
             x: genWorldX, y: genH / 2, z: genWorldZ,
-            minX: genWorldX - genL / 2, maxX: genWorldX + genL / 2,
-            minY: 0.0, maxY: genH, minZ: genWorldZ - genW / 2, maxZ: genWorldZ + genW / 2
+            minX: genWorldX - (halfX + 0.075), maxX: genWorldX + (halfX + 0.075),
+            minY: 0.0, maxY: genH, minZ: genWorldZ - halfZ, maxZ: genWorldZ + halfZ
         };
         this._defaultBatteryDockObstacle = {
-            name: 'Estacion de 2 Baterias DJI',
-            x: dockWorldX, y: 0.22, z: dockWorldZ,
-            minX: dockWorldX - 0.56, maxX: dockWorldX + 0.56,
-            minY: 0.0, maxY: 0.45, minZ: dockWorldZ - 0.31, maxZ: dockWorldZ + 0.31
+            name: 'Bateria DJI en Carga (D14000iE)',
+            x: dockWorldX, y: 0.18, z: dockWorldZ,
+            minX: dockWorldX - 0.27, maxX: dockWorldX + 0.27,
+            minY: 0.0, maxY: 0.36, minZ: dockWorldZ - 0.22, maxZ: dockWorldZ + 0.22
         };
         this.groundEquipmentObstacles = [this._defaultDrumObstacle, this._defaultGeneratorObstacle, this._defaultBatteryDockObstacle];
         this.updateBatteryStationBoard(true);
@@ -51126,21 +51415,22 @@ shader.fragmentShader = shader.fragmentShader.replace(
         ctx.textAlign = 'center';
         ctx.fillText('ROTACION DE 3 BATERIAS (D14000iE)', 256, 44);
 
+        const robotBat = bs.inHandReady || bs.carriedLeft || null;
         const rows = [
-            { label: 'EN DRON',  bat: bs.inDrone,  col: '#38bdf8', y: 102 },
-            { label: 'CARGADOR', bat: bs.charging, col: '#facc15', y: 162 },
-            { label: 'REPOSO',   bat: bs.resting,  col: '#4ade80', y: 222 }
+            { label: 'EN DRON',   bat: bs.inDrone,  col: '#38bdf8', y: 102 },
+            { label: 'EN ROBOT',  bat: robotBat,    col: '#4ade80', y: 162 },
+            { label: 'GENERADOR', bat: bs.charging, col: '#facc15', y: 222 }
         ];
         ctx.textAlign = 'left';
-        ctx.font = 'bold 30px Arial, sans-serif';
+        ctx.font = 'bold 28px Arial, sans-serif';
         rows.forEach(r => {
             ctx.fillStyle = '#94a3b8';
-            ctx.fillText(`${r.label}:`, 28, r.y);
+            ctx.fillText(`${r.label}:`, 26, r.y);
             ctx.fillStyle = r.col;
             if (r.bat) {
-                ctx.fillText(`${r.bat.id}  (${Math.round(r.bat.pct)}%)`, 224, r.y);
+                ctx.fillText(`${r.bat.id}  (${Math.round(r.bat.pct)}%)`, 246, r.y);
             } else {
-                ctx.fillText('EN ROBOT', 224, r.y);
+                ctx.fillText('EN CAMBIO', 246, r.y);
             }
         });
         bs.boardTex.needsUpdate = true;
@@ -51170,6 +51460,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         }
         if (this.batteryDockGroup) {
             this.batteryDockGroup.visible = !enabled;
+        }
+        if (this.batteryStation && this.batteryStation.inHandReady && this.batteryStation.inHandReady.mesh) {
+            this.batteryStation.inHandReady.mesh.visible = !enabled;
         }
         if (this.stagingMixerGroup && this._defaultStagingMixerZ !== undefined) {
             this.stagingMixerGroup.position.z = enabled ? 3.05 : this._defaultStagingMixerZ;
@@ -51883,6 +52176,31 @@ shader.fragmentShader = shader.fragmentShader.replace(
             idlePhase: 0,
             bubbleScale: 0
         };
+
+        // Colocar la 3ra bateria (lista al 100%) en la mano izquierda del Dron-Bot desde el inicio
+        this.attachReadyBatteryToBotHand();
+        if (this.serviceBot.briefcaseGroup) this.serviceBot.briefcaseGroup.visible = false;
+    }
+
+    /**
+     * Adjunta la bateria lista (100%) a la mano izquierda del Dron-Bot sujetada por el asa superior
+     */
+    attachReadyBatteryToBotHand() {
+        const sb = this.serviceBot;
+        const bs = this.batteryStation;
+        if (!sb || !bs || !sb.leftHandBatteryAnchor) return;
+        const ready = bs.inHandReady || bs.resting;
+        if (!ready || !ready.mesh) return;
+        const isTFFFF = !!(this.resupplyStationGroup && this.resupplyStationGroup.visible);
+        sb.leftHandBatteryAnchor.add(ready.mesh);
+        ready.mesh.position.set(-0.027, -0.288, -0.095);
+        ready.mesh.rotation.set(0, Math.PI * 0.5, 0);
+        ready.mesh.visible = !isTFFFF;
+        ready.role = 'hand_ready';
+        bs.inHandReady = ready;
+        bs.resting = ready;
+        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
+        this.updateBatteryStationBoard(true);
     }
 
     /**
@@ -51895,6 +52213,18 @@ shader.fragmentShader = shader.fragmentShader.replace(
             return { minX: -24.15, maxX: -15.85, minZ: -1.95, maxZ: 3.55 };
         }
         return { minX: -23.35, maxX: -16.10, minZ: -1.65, maxZ: 2.75 };
+    }
+
+    getServiceBotGeneratorRect() {
+        return { minX: -17.45, maxX: -16.05, minZ: -3.65, maxZ: -1.72 };
+    }
+
+    getServiceBotObstacleRects() {
+        const rects = [this.getServiceBotIslandRect()];
+        if (this.stagingGeneratorGroup && this.stagingGeneratorGroup.visible) {
+            rects.push(this.getServiceBotGeneratorRect());
+        }
+        return rects;
     }
 
     /**
@@ -51973,24 +52303,46 @@ shader.fragmentShader = shader.fragmentShader.replace(
      * Calcula ruta mas corta libre de colision alrededor del conjunto camioneta/estacion (grafo de 6 nodos)
      */
     computeSafeBotWaypoints(startPos, endPos) {
-        const rect = this.getServiceBotIslandRect();
-        const safeStart = this._clampPointOutsideRect(startPos, rect, 0.28);
-        const safeEnd = this._clampPointOutsideRect(endPos, rect, 0.28);
+        const rects = this.getServiceBotObstacleRects();
+        let safeStart = startPos.clone();
+        let safeEnd = endPos.clone();
+        rects.forEach(r => {
+            safeStart = this._clampPointOutsideRect(safeStart, r, 0.28);
+            safeEnd = this._clampPointOutsideRect(safeEnd, r, 0.28);
+        });
 
-        if (!this._segmentHitsRectXZ(safeStart.x, safeStart.z, safeEnd.x, safeEnd.z, rect)) {
+        const hitsAny = (ax, az, bx, bz) => {
+            for (let i = 0; i < rects.length; i++) {
+                if (this._segmentHitsRectXZ(ax, az, bx, bz, rects[i])) return true;
+            }
+            return false;
+        };
+
+        if (!hitsAny(safeStart.x, safeStart.z, safeEnd.x, safeEnd.z)) {
             return [safeEnd];
         }
 
-        const cPad = 0.35;
+        const cPad = 0.34;
         const getY = (x, z) => (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(x, z).groundY
             : 0.0;
-        const corners = [
-            new THREE.Vector3(rect.maxX + cPad, getY(rect.maxX + cPad, rect.maxZ + cPad), rect.maxZ + cPad), // NE
-            new THREE.Vector3(rect.maxX + cPad, getY(rect.maxX + cPad, rect.minZ - cPad), rect.minZ - cPad), // SE
-            new THREE.Vector3(rect.minX - cPad, getY(rect.minX - cPad, rect.maxZ + cPad), rect.maxZ + cPad), // NW
-            new THREE.Vector3(rect.minX - cPad, getY(rect.minX - cPad, rect.minZ - cPad), rect.minZ - cPad)  // SW
-        ];
+        const corners = [];
+        rects.forEach(rect => {
+            const cand = [
+                [rect.maxX + cPad, rect.maxZ + cPad],
+                [rect.maxX + cPad, rect.minZ - cPad],
+                [rect.minX - cPad, rect.maxZ + cPad],
+                [rect.minX - cPad, rect.minZ - cPad]
+            ];
+            cand.forEach(([cx, cz]) => {
+                let insideOther = false;
+                for (let j = 0; j < rects.length; j++) {
+                    const o = rects[j];
+                    if (cx > o.minX && cx < o.maxX && cz > o.minZ && cz < o.maxZ) { insideOther = true; break; }
+                }
+                if (!insideOther) corners.push(new THREE.Vector3(cx, getY(cx, cz), cz));
+            });
+        });
 
         const nodes = [safeStart, ...corners, safeEnd];
         const n = nodes.length;
@@ -52013,7 +52365,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
             for (let v = 0; v < n; v++) {
                 if (visited[v] || u === v) continue;
                 const a = nodes[u], b = nodes[v];
-                if (!this._segmentHitsRectXZ(a.x, a.z, b.x, b.z, rect)) {
+                if (!hitsAny(a.x, a.z, b.x, b.z)) {
                     const w = Math.hypot(b.x - a.x, b.z - a.z);
                     if (distArr[u] + w < distArr[v]) {
                         distArr[v] = distArr[u] + w;
@@ -52042,29 +52394,36 @@ shader.fragmentShader = shader.fragmentShader.replace(
     setServiceBotRoute(destPos) {
         if (!this.serviceBot || !destPos) return;
         const sb = this.serviceBot;
-        const rect = this.getServiceBotIslandRect();
-        const safeDest = this._clampPointOutsideRect(destPos, rect, 0.28);
+        let safeDest = destPos.clone();
+        this.getServiceBotObstacleRects().forEach(r => {
+            safeDest = this._clampPointOutsideRect(safeDest, r, 0.28);
+        });
         sb.targetPos.copy(safeDest);
         sb.waypoints = this.computeSafeBotWaypoints(sb.root.position, safeDest);
     }
 
     /**
-     * Garantia dura anti-penetracion: impide que el robot quede dentro del volumen de la camioneta
+     * Garantia dura anti-penetracion: impide que el robot quede dentro de la camioneta o del generador D14000iE
      */
     _enforceBotOutsideTruck() {
         if (!this.serviceBot) return;
         const p = this.serviceBot.root.position;
-        const trkRect = this.getServiceBotTruckRect();
-        if (p.x > trkRect.minX && p.x < trkRect.maxX && p.z > trkRect.minZ && p.z < trkRect.maxZ) {
-            const dLeft = p.x - trkRect.minX;
-            const dRight = trkRect.maxX - p.x;
-            const dSouth = p.z - trkRect.minZ;
-            const dNorth = trkRect.maxZ - p.z;
-            const m = Math.min(dLeft, dRight, dSouth, dNorth);
-            if (m === dNorth) p.z = trkRect.maxZ + 0.04;
-            else if (m === dSouth) p.z = trkRect.minZ - 0.04;
-            else if (m === dRight) p.x = trkRect.maxX + 0.04;
-            else p.x = trkRect.minX - 0.04;
+        const pushOut = (rect) => {
+            if (p.x > rect.minX && p.x < rect.maxX && p.z > rect.minZ && p.z < rect.maxZ) {
+                const dLeft = p.x - rect.minX;
+                const dRight = rect.maxX - p.x;
+                const dSouth = p.z - rect.minZ;
+                const dNorth = rect.maxZ - p.z;
+                const m = Math.min(dLeft, dRight, dSouth, dNorth);
+                if (m === dNorth) p.z = rect.maxZ + 0.04;
+                else if (m === dSouth) p.z = rect.minZ - 0.04;
+                else if (m === dRight) p.x = rect.maxX + 0.04;
+                else p.x = rect.minX - 0.04;
+            }
+        };
+        pushOut(this.getServiceBotTruckRect());
+        if (this.stagingGeneratorGroup && this.stagingGeneratorGroup.visible) {
+            pushOut(this.getServiceBotGeneratorRect());
         }
     }
 
@@ -52114,6 +52473,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') sb.serviceJob.drone.setTankCapOpen(0);
         this._updateDynamicFillHose(false, null, null);
         if (sb.serviceSprite) sb.serviceSprite.visible = false;
+        if (this.batteryStation && this.batteryStation.inHandReady && this.batteryStation.inHandReady.mesh) {
+            this.batteryStation.inHandReady.mesh.visible = false;
+        }
         if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
         sb.serviceJob = null;
         sb.state = 'walking';
@@ -52248,10 +52610,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const dockPos = (this.batteryStation && this.batteryStation.dockWorldPos)
             ? this.batteryStation.dockWorldPos
-            : new THREE.Vector3(-20.25, 0.0, 1.98);
-        // Frente NORTE despejado de la estacion de baterias (lejos de la camioneta y delante del tablero)
-        const dockStandX = dockPos.x + 0.06;
-        const dockStandZ = dockPos.z + 1.05;
+            : new THREE.Vector3(-16.75, 0.0, -2.18);
+        // Posicion despejada justo delante del pad de carga detras del robot (fuera del rectangulo del generador)
+        const dockStandX = dockPos.x + 1.03;
+        const dockStandZ = dockPos.z;
         const dockStandY = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(dockStandX, dockStandZ).groundY
             : 0.0;
@@ -52277,15 +52639,33 @@ shader.fragmentShader = shader.fragmentShader.replace(
         this._updateDynamicFillHose(false, null, null);
 
         if (isBatteryMode) {
-            sb.state = 'service_walk_to_dock_pickup';
-            this.setServiceBotRoute(sb.serviceJob.dockStandPos);
-            this.setServiceBotStatusText(
-                'CAMBIO DE BATERIA (1 VUELTA)',
-                'Recogiendo bateria llena (100%)',
-                'Mano izq: llena  |  Mano der: agotada'
-            );
-            if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert('Robot recogiendo bateria llena para cambio en una sola vuelta (ambas manos).', 2800, '');
+            const bs = this.batteryStation;
+            if (bs && bs.inHandReady) {
+                const ready = bs.inHandReady;
+                ready.pct = 100.0;
+                ready.role = 'carried_left';
+                bs.inHandReady = null;
+                bs.resting = null;
+                bs.carriedLeft = ready;
+                bs.carried = ready;
+                sb.leftHandBatteryAnchor.add(ready.mesh);
+                ready.mesh.position.set(-0.027, -0.288, -0.095);
+                ready.mesh.rotation.set(0, Math.PI * 0.5, 0);
+                ready.mesh.visible = true;
+                sb.state = 'service_walk_to_drone_swap';
+                this.setServiceBotRoute(sb.serviceJob.batStandPos);
+                this.updateBatteryStationBoard(true);
+                this.setServiceBotStatusText(
+                    'CAMBIO DE BATERIA (1 VUELTA)',
+                    `Llevando ${ready.id} (100%) en mano izq`,
+                    'Directo al dron (sin desvio)'
+                );
+                if (appRef && typeof appRef.showHUDAlert === 'function') {
+                    appRef.showHUDAlert(`Robot saliendo con bateria ${ready.id} (100%) en mano izquierda para cambio directo.`, 2800, '');
+                }
+            } else {
+                sb.state = 'service_walk_to_dock_pickup';
+                this.setServiceBotRoute(sb.serviceJob.dockStandPos);
             }
         } else {
             sb.state = 'service_walk_to_fill';
@@ -52428,11 +52808,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (this.batteryStation) {
             const bs = this.batteryStation;
             if (bs.carriedLeft) {
-                bs.dockGroup.add(bs.carriedLeft.mesh);
-                bs.carriedLeft.mesh.position.copy(bs.restBayLocal);
-                bs.carriedLeft.mesh.rotation.set(0, 0, 0);
-                bs.carriedLeft.mesh.visible = true;
-                bs.carriedLeft.role = 'resting';
+                bs.carriedLeft.role = 'hand_ready';
+                bs.inHandReady = bs.carriedLeft;
                 bs.resting = bs.carriedLeft;
                 bs.carriedLeft = null;
             }
@@ -52444,11 +52821,11 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 bs.carriedRight = null;
             }
             bs.carried = null;
-            this.updateBatteryStationBoard(true);
+            this.attachReadyBatteryToBotHand();
         }
         this._updateDynamicFillHose(false, null, null);
         if (sb.serviceSprite) sb.serviceSprite.visible = false;
-        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
+        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
         sb.serviceJob = null;
         const hy = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(sb.homePos.x, sb.homePos.z).groundY
@@ -52488,7 +52865,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 bs.charging.pct = Math.min(100.0, bs.charging.pct + 4.5 * safeDt);
             }
             const blinkOn = (Math.sin(sb.idlePhase * 7.0) > 0);
-            [bs.charging, bs.resting].forEach(bat => {
+            [bs.charging, bs.inHandReady, bs.carriedLeft, bs.carriedRight].forEach(bat => {
                 if (!bat || !bat.mesh || !bat.mesh.userData.leds) return;
                 const leds = bat.mesh.userData.leds;
                 const litBars = Math.ceil((bat.pct / 100.0) * 4);
@@ -52611,9 +52988,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     bs.carriedLeft = fresh;
                     bs.carried = fresh;
                     sb.leftHandBatteryAnchor.add(fresh.mesh);
-                    fresh.mesh.position.set(0, -0.14, 0);
-                    fresh.mesh.rotation.set(0, 0, 0);
+                    fresh.mesh.position.set(-0.027, -0.288, -0.095);
+                    fresh.mesh.rotation.set(0, Math.PI * 0.5, 0);
                     fresh.mesh.visible = true;
+                    bs.inHandReady = null;
                     this.updateBatteryStationBoard(true);
                     this.setServiceBotStatusText(
                         'CAMBIO DE BATERIA (1 VUELTA)',
@@ -52652,8 +53030,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     bs.inDrone = null;
                     bs.carriedRight = oldBat;
                     sb.rightHandBatteryAnchor.add(oldBat.mesh);
-                    oldBat.mesh.position.set(0, -0.14, 0);
-                    oldBat.mesh.rotation.set(0, 0, 0);
+                    oldBat.mesh.position.set(0.027, -0.288, -0.095);
+                    oldBat.mesh.rotation.set(0, Math.PI * 0.5, 0);
                     oldBat.mesh.visible = true;
 
                     // Breve 0% mientras ambas manos sostienen las dos baterias simultaneamente
@@ -52722,11 +53100,12 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     const depleted = bs.carriedRight;
                     if (wasCharging) {
                         wasCharging.pct = 100.0;
-                        wasCharging.role = 'resting';
-                        bs.dockGroup.add(wasCharging.mesh);
-                        wasCharging.mesh.position.copy(bs.restBayLocal);
-                        wasCharging.mesh.rotation.set(0, 0, 0);
+                        wasCharging.role = 'hand_ready';
+                        sb.leftHandBatteryAnchor.add(wasCharging.mesh);
+                        wasCharging.mesh.position.set(-0.027, -0.288, -0.095);
+                        wasCharging.mesh.rotation.set(0, Math.PI * 0.5, 0);
                         wasCharging.mesh.visible = true;
+                        bs.inHandReady = wasCharging;
                         bs.resting = wasCharging;
                     }
                     if (depleted) {
@@ -52744,8 +53123,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     this.updateBatteryStationBoard(true);
                     this.setServiceBotStatusText(
                         'ROTACION COMPLETADA',
-                        `${bs.charging ? bs.charging.id : ''} cargando  |  ${bs.resting ? bs.resting.id : ''} reposo`,
-                        `En dron: ${bs.inDrone ? bs.inDrone.id : ''} (100%)`
+                        `En robot: ${bs.inHandReady ? bs.inHandReady.id : ''} (100%)`,
+                        `Generador: ${bs.charging ? bs.charging.id : ''} cargando`
                     );
                 }
                 if (job.phaseTimer >= 0.85) {
@@ -52756,7 +53135,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
             // --- FLUJO B: LLENADO DIRECTO DE TANQUE (SIN TOCAR BATERIA, TAPA NARANJA ABIERTA) ---
             } else if (sb.state === 'service_walk_to_fill') {
-                if (walkToward(job.fillStandPos, 6.8, false, false)) {
+                const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
+                if (walkToward(job.fillStandPos, 6.8, holdReadyL, false)) {
                     sb.state = 'service_open_cap';
                     job.phaseTimer = 0;
                     // Actualizar posicion exacta de la boca del tanque al llegar
@@ -52867,15 +53247,16 @@ shader.fragmentShader = shader.fragmentShader.replace(
             } else if (sb.state === 'service_return_home') {
                 this._updateDynamicFillHose(false, null, null);
                 sb.serviceSprite.visible = false;
-                if (walkToward(sb.homePos, 6.5, false, false)) {
+                const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
+                if (walkToward(sb.homePos, 6.5, holdReadyL, false)) {
                     sb.state = 'idle';
                     sb.root.rotation.y = sb.homeYaw;
                     sb.leftLegPivot.rotation.x = 0;
                     sb.rightLegPivot.rotation.x = 0;
-                    sb.leftArmPivot.rotation.set(0, 0, 0);
+                    sb.leftArmPivot.rotation.set(holdReadyL ? -0.22 : 0, 0, holdReadyL ? 0.16 : 0);
                     sb.rightArmPivot.rotation.set(0, 0, 0);
                     sb.headGroup.rotation.set(0, 0, 0);
-                    if (sb.briefcaseGroup) sb.briefcaseGroup.visible = true;
+                    if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
                     sb.serviceJob = null;
                 }
             }
@@ -52961,11 +53342,17 @@ shader.fragmentShader = shader.fragmentShader.replace(
             sb.speechSprite.scale.set(2.85 * sb.bubbleScale, 1.00 * sb.bubbleScale, 1);
             sb.speechSprite.position.y = 2.24 + Math.sin(sb.idlePhase * 2.4) * 0.03;
         } else {
-            // Estado 'idle' en estacion de apoyo junto a la camioneta
+            // Estado 'idle' en estacion de apoyo con la 3ra bateria (100%) en la mano izquierda
+            const hasReadyInHand = !!(this.batteryStation && this.batteryStation.inHandReady && this.batteryStation.inHandReady.mesh && this.batteryStation.inHandReady.mesh.visible);
             sb.bodyGroup.position.y = 0.56 + Math.sin(sb.idlePhase * 2.0) * 0.012;
             sb.headGroup.rotation.y = Math.sin(sb.idlePhase * 0.8) * 0.14;
             sb.rightArmPivot.rotation.z = 0.04;
             sb.rightArmPivot.rotation.x = Math.sin(sb.idlePhase * 1.4) * 0.04;
+            if (hasReadyInHand) {
+                sb.leftArmPivot.rotation.set(-0.22 + Math.sin(sb.idlePhase * 1.4) * 0.02, 0, 0.16);
+            } else {
+                sb.leftArmPivot.rotation.set(0, 0, -0.04);
+            }
         }
     }
 
