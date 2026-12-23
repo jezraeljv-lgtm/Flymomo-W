@@ -12878,7 +12878,11 @@ const CONFIG = {
          */
         calculateSwathWidth: function(altitude, speedMs = 5.5, flowRateLMin = 6.0, droneModel = null) {
             const H = Math.max(0.5, altitude);
-            const spec = this.getModelSwathSpec(droneModel);
+            let modelKey = String(droneModel || ((typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || '')).toUpperCase();
+            const isTFFFFSpreader = (modelKey === 'TFFFF' && typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+            const spec = isTFFFFSpreader
+                ? { minW: 6.0, maxW: 13.0, points: [[1.5, 6.5], [2.5, 9.5], [3.5, 11.6], [4.5, 12.7], [5.5, 13.0]] }
+                : this.getModelSwathSpec(droneModel);
             if (spec && spec.isMultispectral) {
                 // Huella óptica real de cámara multiespectral Mavic 3M (HFOV 61.2° -> W = 2*H*tan(30.6°))
                 const halfRad = ((spec.hfovDeg || 61.2) * 0.5) * (Math.PI / 180.0);
@@ -12909,7 +12913,11 @@ const CONFIG = {
          * Calcula el Ancho de Franja Visual (W_vis) en metros (W_vis = W_eff + 2.0 m)
          */
         calculateVisualSwathWidth: function(effectiveSwathM, droneModel = null) {
-            const spec = this.getModelSwathSpec(droneModel);
+            const modelKey = String(droneModel || ((typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || '')).toUpperCase();
+            const isTFFFFSpreader = (modelKey === 'TFFFF' && typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+            const spec = isTFFFFSpreader
+                ? { minW: 6.0, maxW: 13.0 }
+                : this.getModelSwathSpec(droneModel);
             if (spec && spec.isMultispectral) {
                 return Math.max(spec.minW, Math.min(spec.maxW, effectiveSwathM || 4.0));
             }
@@ -16145,6 +16153,8 @@ class SpraySystem {
         p.splashLife = 0;
         p.canopyTargetY = null;
         p.isUrea = false;
+        p.isUmbrella = false;
+        p.isWideTFFFFUrea = false;
         p.vortexMode = 0;
         p.fallH = 2.0;
         p.washSlopeX = 0.0;
@@ -16218,15 +16228,30 @@ class SpraySystem {
         // Emisión compacta desde el borde del disco atomizador
         p.pos.addScaledVector(this.tempRadDir, 0.04 + Math.random() * 0.03 + fineFactor * (0.03 + Math.random() * 0.04));
 
-        // Velocidades orgánicas equilibradas (descenso firme + apertura progresiva en abanico suave)
-        const exitSpeed = (this.config.exitVelocity || 6.5) * (0.88 + fQ * 0.24) * (0.90 + Math.random() * 0.20);
-        const axialSpeed = exitSpeed * Math.cos(shellAngle) * (0.88 + fD * 0.50);
-        const radialSpeed = exitSpeed * Math.sin(shellAngle) * Math.max(0.45, 0.78 - fD * 0.26);
-        const swirlSpeed = radialSpeed * 0.36;
+        // Deteccion de efecto paraguas de alta descarga en TFFFF (>= 70 L/min)
+        const isTFFFFUmbrella = !isPurge && !!(this.drone && this.drone.currentModel === 'TFFFF' && flow >= 70.0);
+        p.isUmbrella = isTFFFFUmbrella;
 
-        p.vel.copy(nozzleDownDir).multiplyScalar(axialSpeed);
-        p.vel.addScaledVector(this.tempRadDir, radialSpeed);
-        p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
+        if (isTFFFFUmbrella) {
+            const umbK = Math.max(0.0, Math.min(1.0, (flow - 70.0) / 30.0));
+            const radialSpeed = (4.4 + 2.1 * umbK) * (0.68 + Math.random() * 0.44);
+            const swirlSpeed = radialSpeed * 0.22;
+            const velY = (0.10 - Math.random() * 0.46) * (0.80 + 0.30 * umbK);
+            p.umbrellaK = umbK;
+            p.vel.set(0, velY, 0);
+            p.vel.addScaledVector(this.tempRadDir, radialSpeed);
+            p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
+        } else {
+            // Velocidades orgánicas equilibradas (descenso firme + apertura progresiva en abanico suave)
+            const exitSpeed = (this.config.exitVelocity || 6.5) * (0.88 + fQ * 0.24) * (0.90 + Math.random() * 0.20);
+            const axialSpeed = exitSpeed * Math.cos(shellAngle) * (0.88 + fD * 0.50);
+            const radialSpeed = exitSpeed * Math.sin(shellAngle) * Math.max(0.45, 0.78 - fD * 0.26);
+            const swirlSpeed = radialSpeed * 0.36;
+
+            p.vel.copy(nozzleDownDir).multiplyScalar(axialSpeed);
+            p.vel.addScaledVector(this.tempRadDir, radialSpeed);
+            p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
+        }
 
         const dispMag = (0.20 + Math.random() * 0.14) * radialFrac * fineFactor;
         const dispSwirl = dispMag * 0.30;
@@ -16293,9 +16318,11 @@ class SpraySystem {
         p.fallH = fallHVis;
         p.washSlopeX = latX * slopeRaw;
         p.washSlopeZ = latZ * slopeRaw;
-        const initLatKick = isInward ? 0.48 : 0.30;
-        p.vel.x += p.washSlopeX * vDownRef * initLatKick;
-        p.vel.z += p.washSlopeZ * vDownRef * initLatKick;
+        if (!p.isUmbrella) {
+            const initLatKick = isInward ? 0.48 : 0.30;
+            p.vel.x += p.washSlopeX * vDownRef * initLatKick;
+            p.vel.z += p.washSlopeZ * vDownRef * initLatKick;
+        }
         p.latDirX = latX;
         p.latDirZ = latZ;
         p.groundOriginLat = dPos.x * latX + dPos.z * latZ;
@@ -16327,6 +16354,9 @@ class SpraySystem {
         p.splashLife = 0;
         p.canopyTargetY = null;
         p.isUrea = true;
+        p.isUmbrella = false;
+        const isWideTFFFF = !!(this.drone && this.drone.currentModel === 'TFFFF');
+        p.isWideTFFFFUrea = isWideTFFFF;
         p.vortexMode = 0;
         p.pendingDt = (typeof subAge === 'number' && subAge >= 0) ? subAge : 0;
         p.pos.copy(originWorldPos);
@@ -16353,9 +16383,18 @@ class SpraySystem {
         p.pos.addScaledVector(this.tempRadDir, 0.135);
 
         // Velocidad centrifuga + tangencial giratoria (crea 6 brazos espirales continuos en caida parabolica)
-        const radialSpeed = (4.8 + 2.5 * flowNorm) * (0.86 + Math.random() * 0.28);
-        const swirlSpeed  = (3.3 + 1.5 * flowNorm) * (0.88 + Math.random() * 0.24);
-        const axialSpeed  = 1.45 + Math.random() * 1.15;
+        let radialSpeed, swirlSpeed, axialSpeed;
+        if (isWideTFFFF) {
+            // TFFFF: dispersion lateral calibrada hasta ~13 m de ancho (enfasis lateral |cosPhi|)
+            const latBias = 0.76 + 0.30 * Math.abs(cosPhi);
+            radialSpeed = (5.9 + 2.0 * flowNorm) * latBias * (0.90 + Math.random() * 0.20);
+            swirlSpeed  = (2.1 + 0.9 * flowNorm) * (0.90 + Math.random() * 0.20);
+            axialSpeed  = 0.42 + Math.random() * 0.58;
+        } else {
+            radialSpeed = (4.8 + 2.5 * flowNorm) * (0.86 + Math.random() * 0.28);
+            swirlSpeed  = (3.3 + 1.5 * flowNorm) * (0.88 + Math.random() * 0.24);
+            axialSpeed  = 1.45 + Math.random() * 1.15;
+        }
 
         p.vel.copy(droneDownDir).multiplyScalar(axialSpeed);
         p.vel.addScaledVector(this.tempRadDir, radialSpeed);
@@ -16388,20 +16427,28 @@ class SpraySystem {
             const omegaSpiral = 16.5;
             const flowNow = (CONFIG.spray && CONFIG.spray.flowRate) ? CONFIG.spray.flowRate : 150.0;
             const flowNorm = Math.max(0.25, Math.min(1.0, flowNow / 300.0));
-            const burstCount = 180;
+            const isWideTFFFFBurst = !!(this.drone && this.drone.currentModel === 'TFFFF');
+            const burstCount = isWideTFFFFBurst ? 240 : 180;
             const basePhase = this.spreaderSpiralPhase || 0.0;
             for (let b = 0; b < burstCount; b++) {
                 const vaneIdx = b % 6;
-                const age = 0.008 + (b / burstCount) * 0.46;
+                const age = 0.008 + (b / burstCount) * (isWideTFFFFBurst ? 0.68 : 0.46);
                 const theta = (basePhase - age * omegaSpiral) + vaneIdx * (Math.PI / 3.0) + (Math.random() - 0.5) * 0.12;
                 const cosT = Math.cos(theta), sinT = Math.sin(theta);
                 this.tempRadDir.copy(this.cachedDroneRight).multiplyScalar(cosT).addScaledVector(this.cachedDroneForward, sinT);
                 this.tempTanDir.copy(this.cachedDroneRight).multiplyScalar(-sinT).addScaledVector(this.cachedDroneForward, cosT);
-                const rSpd = (4.8 + 2.5 * flowNorm) * (0.90 + Math.random() * 0.20);
-                const tSpd = (3.3 + 1.5 * flowNorm) * (0.90 + Math.random() * 0.20);
-                const aSpd = 1.45 + Math.random() * 0.85;
-                const dragH = Math.exp(-0.62 * age);
-                const travelH = (1.0 - dragH) / 0.62;
+                const latBiasB = isWideTFFFFBurst ? (0.76 + 0.30 * Math.abs(cosT)) : 1.0;
+                const rSpd = isWideTFFFFBurst
+                    ? (5.9 + 2.0 * flowNorm) * latBiasB * (0.90 + Math.random() * 0.20)
+                    : (4.8 + 2.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                const tSpd = isWideTFFFFBurst
+                    ? (2.1 + 0.9 * flowNorm) * (0.90 + Math.random() * 0.20)
+                    : (3.3 + 1.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                const aSpd = isWideTFFFFBurst ? (0.42 + Math.random() * 0.55) : (1.45 + Math.random() * 0.85);
+                const kDragB = isWideTFFFFBurst ? 0.42 : 0.62;
+                const gMultB = isWideTFFFFBurst ? 0.94 : 1.15;
+                const dragH = Math.exp(-kDragB * age);
+                const travelH = (1.0 - dragH) / kDragB;
                 const p = this.getFreeParticle();
                 if (!p) break;
                 p.active = true;
@@ -16409,17 +16456,19 @@ class SpraySystem {
                 p.splashLife = 0;
                 p.canopyTargetY = null;
                 p.isUrea = true;
+                p.isUmbrella = false;
+                p.isWideTFFFFUrea = isWideTFFFFBurst;
                 p.vortexMode = 0;
                 p.pendingDt = -1;
                 p.pos.copy(origin).addScaledVector(this.tempRadDir, 0.135 + rSpd * travelH);
                 p.pos.addScaledVector(this.tempTanDir, tSpd * travelH);
-                p.pos.y -= (aSpd * age + 0.5 * CONFIG.gravity * 1.15 * age * age);
+                p.pos.y -= (aSpd * age + 0.5 * CONFIG.gravity * gMultB * age * age);
                 if (this.drone.velocity) p.pos.addScaledVector(this.drone.velocity, 0.55 * age);
                 p.diameter = 0.0028;
                 p.initialDiameter = 0.0028;
                 p.mass = (Math.PI / 6.0) * Math.pow(0.0028, 3) * 780.0;
                 p.area = (Math.PI / 4.0) * Math.pow(0.0028, 2);
-                p.vel.copy(droneDown).multiplyScalar(aSpd + CONFIG.gravity * 1.15 * age);
+                p.vel.copy(droneDown).multiplyScalar(aSpd + CONFIG.gravity * gMultB * age);
                 p.vel.addScaledVector(this.tempRadDir, rSpd * dragH);
                 p.vel.addScaledVector(this.tempTanDir, tSpd * dragH);
                 if (this.drone.velocity) p.vel.addScaledVector(this.drone.velocity, 0.55);
@@ -16457,6 +16506,8 @@ class SpraySystem {
                 p.splashLife = 0;
                 p.canopyTargetY = null;
                 p.isUrea = false;
+                p.isUmbrella = false;
+                p.isWideTFFFFUrea = false;
                 p.vortexMode = 0;
                 p.pendingDt = -1;
                 p.pos.copy(pos);
@@ -16668,6 +16719,29 @@ class SpraySystem {
             }
         }
 
+        // Actualizar domos de efecto paraguas del TFFFF (>= 70 L/min) incluso al detenerse o cambiar modelo
+        const isTFFFFActiveUmbrella = isSpraying && !isSpreader && !isPurge && modelId === 'TFFFF' && flowRate >= 70.0;
+        const tffffCaps = (this.drone && this.drone.group && this.drone.group.userData && this.drone.group.userData.tffffUmbrellaCaps) || null;
+        if (tffffCaps) {
+            const umbK = isTFFFFActiveUmbrella ? Math.max(0.0, Math.min(1.0, (flowRate - 70.0) / 30.0)) : 0.0;
+            const pulse = 1.0 + 0.03 * Math.sin(performance.now() * 0.018);
+            const capDt = Math.min(0.05, Math.max(0.008, dt || 0.016));
+            for (let ci = 0; ci < tffffCaps.length; ci++) {
+                const cap = tffffCaps[ci];
+                if (!cap) continue;
+                cap.visible = isTFFFFActiveUmbrella;
+                if (isTFFFFActiveUmbrella) {
+                    const sH = (0.86 + 0.28 * umbK) * pulse;
+                    const sV = 0.88 + 0.24 * umbK;
+                    cap.scale.set(sH, sV, sH);
+                    cap.rotation.y += (ci % 2 === 0 ? 1 : -1) * capDt * 6.5;
+                    if (cap.material) {
+                        cap.material.opacity = 0.42 + 0.24 * umbK;
+                    }
+                }
+            }
+        }
+
         // Salida temprana sin costo en reposo (evita iterar 16,000 slots y subir buffers sin partículas)
         if (!isSpraying && !this._hadActiveParticles) {
             this.activeCount = 0;
@@ -16691,8 +16765,8 @@ class SpraySystem {
             const estAvgLife = Math.min(2.6, Math.max(0.42, (Math.max(0.8, alt - 0.35) / estFallSpeed) * (1.15 + fineFactorSpawn * 0.38) + 0.15 + fineFactorSpawn * 0.22));
             const poolSafeRate = (this.maxParticles * 0.82) / estAvgLife;
             const desiredRate = 2500 + activeFlowRate * 115 + speedMs * 210;
-            const rateCap = 6800;
-            const spawnCap = 420;
+            const rateCap = isTFFFFActiveUmbrella ? 9600 : 6800;
+            const spawnCap = isTFFFFActiveUmbrella ? 620 : 420;
             const targetSpawnsPerSec = isPurge
                 ? 240
                 : (activeFlowRate <= 0.01 ? 0 : Math.min(rateCap, poolSafeRate, desiredRate));
@@ -16994,19 +17068,29 @@ class SpraySystem {
                 const effAirX = u_aire.x * windInfluence + dispAirX + washVx;
                 const effAirZ = u_aire.z * windInfluence + dispAirZ + washVz;
 
-                p.vel.x = effAirX + (p.vel.x - effAirX) * decay;
-                const gravMultiplier = 1.0 + fD * 3.5 + colFactor * 2.2;
-                p.vel.y = u_aire.y + (p.vel.y - u_aire.y) * decay + (-CONFIG.gravity * safeTau * gravMultiplier) * oneMinusDecay;
-                p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
-
-                // Velocidad descendente fisica: perlas solidas siguen trayectoria parabolica real en espiral
                 if (p.isUrea) {
-                    const dragH = Math.exp(-0.62 * stepDt);
+                    // Velocidad descendente fisica: perlas solidas siguen trayectoria parabolica real en espiral
+                    const kDragU = p.isWideTFFFFUrea ? 0.42 : 0.62;
+                    const gMultU = p.isWideTFFFFUrea ? 0.94 : 1.15;
+                    const dragH = Math.exp(-kDragU * stepDt);
                     p.vel.x *= dragH;
                     p.vel.z *= dragH;
-                    p.vel.y -= CONFIG.gravity * 1.15 * stepDt;
+                    p.vel.y -= CONFIG.gravity * gMultU * stepDt;
                     if (p.vel.y < -15.5) p.vel.y = -15.5;
+                } else if (p.isUmbrella && p.life < 0.26) {
+                    // Arco balistico del efecto paraguas (>= 70 L/min TFFFF): expansion radial fuerte que curva hacia abajo
+                    const umbK = (p.umbrellaK !== undefined) ? p.umbrellaK : 0.5;
+                    const umbDrag = Math.exp(-3.1 * stepDt);
+                    p.vel.x *= umbDrag;
+                    p.vel.z *= umbDrag;
+                    p.vel.y -= (16.0 + 7.5 * umbK) * stepDt;
+                    if (p.vel.y < -11.5) p.vel.y = -11.5;
                 } else {
+                    p.vel.x = effAirX + (p.vel.x - effAirX) * decay;
+                    const gravMultiplier = 1.0 + fD * 3.5 + colFactor * 2.2;
+                    p.vel.y = u_aire.y + (p.vel.y - u_aire.y) * decay + (-CONFIG.gravity * safeTau * gravMultiplier) * oneMinusDecay;
+                    p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
+
                     const maxAllowedVelY = inForwardWakeVortex ? 3.2 : -minDescendSpeed;
                     if (p.vel.y > maxAllowedVelY) {
                         p.vel.y = maxAllowedVelY;
@@ -27913,8 +27997,11 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
 
     // 3 divisiones radiales simetricas a 120 grados (60°, 180°, 300° respecto a +Z) formando la particion triple
     [Math.PI / 3, Math.PI, -Math.PI / 3].forEach(divAng => {
-        const divRib = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0036, 0.046), matFrameDark);
-        divRib.position.set(Math.sin(divAng) * 0.023, 0.2252, Math.cos(divAng) * 0.023);
+        const isRear = Math.abs(divAng - Math.PI) < 0.05;
+        const ribLen = isRear ? 0.033 : 0.046;
+        const ribDist = isRear ? 0.0165 : 0.023;
+        const divRib = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0036, ribLen), matFrameDark);
+        divRib.position.set(Math.sin(divAng) * ribDist, 0.2252, Math.cos(divAng) * ribDist);
         divRib.rotation.y = divAng;
         towerGroup.add(divRib);
 
@@ -27949,6 +28036,81 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
         eyeLens.position.set(0, 0.200, 0.0565);
         camMount.add(eyeLens);
     });
+
+    // Luz LED verde curva trasera unificada en el bisel superior de la cupula del radar (-Z, theta = PI)
+    const matRadarGreenBezel = new THREE.MeshStandardMaterial({
+        color: 0x0b1713,
+        roughness: 0.45,
+        metalness: 0.30
+    });
+    const matRadarGreenLed = new THREE.MeshBasicMaterial({
+        color: 0x18f582,
+        toneMapped: false
+    });
+    const matRadarGreenHalo = new THREE.MeshBasicMaterial({
+        color: 0x18f582,
+        transparent: true,
+        opacity: 0.32,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+    });
+
+    // Marco oscuro empotrado continuo (envuelve borde superior del bisel trasero sin cortes)
+    const rearLedBezelBevel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0442, 0.0504, 0.0086, 28, 1, true, Math.PI - 0.27, 0.54),
+        matRadarGreenBezel
+    );
+    rearLedBezelBevel.position.set(0, 0.2192, 0);
+    towerGroup.add(rearLedBezelBevel);
+
+    const rearLedBezelTop = new THREE.Mesh(
+        new THREE.RingGeometry(0.0365, 0.0446, 28, 1, Math.PI * 0.5 - 0.27, 0.54),
+        matRadarGreenBezel
+    );
+    rearLedBezelTop.rotation.x = -Math.PI / 2;
+    rearLedBezelTop.position.set(0, 0.2264, 0);
+    towerGroup.add(rearLedBezelTop);
+
+    // Barra LED verde unica y curva (tapa superior + bisel trasero unidos sin grieta)
+    const rearLedBevel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0446, 0.0496, 0.0068, 28, 1, true, Math.PI - 0.23, 0.46),
+        matRadarGreenLed
+    );
+    rearLedBevel.position.set(0, 0.2198, 0);
+    towerGroup.add(rearLedBevel);
+
+    const rearLedTopArc = new THREE.Mesh(
+        new THREE.RingGeometry(0.0384, 0.0449, 28, 1, Math.PI * 0.5 - 0.23, 0.46),
+        matRadarGreenLed
+    );
+    rearLedTopArc.rotation.x = -Math.PI / 2;
+    rearLedTopArc.position.set(0, 0.2268, 0);
+    towerGroup.add(rearLedTopArc);
+
+    const rearLedCornerCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0449, 0.0454, 0.0036, 28, 1, true, Math.PI - 0.23, 0.46),
+        matRadarGreenLed
+    );
+    rearLedCornerCap.position.set(0, 0.2248, 0);
+    towerGroup.add(rearLedCornerCap);
+
+    // Halo verde suave aditivo continuo
+    const rearLedHaloTop = new THREE.Mesh(
+        new THREE.RingGeometry(0.0355, 0.0470, 28, 1, Math.PI * 0.5 - 0.28, 0.56),
+        matRadarGreenHalo
+    );
+    rearLedHaloTop.rotation.x = -Math.PI / 2;
+    rearLedHaloTop.position.set(0, 0.2275, 0);
+    towerGroup.add(rearLedHaloTop);
+
+    const rearLedHaloBevel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0458, 0.0520, 0.0102, 28, 1, true, Math.PI - 0.28, 0.56),
+        matRadarGreenHalo
+    );
+    rearLedHaloBevel.position.set(0, 0.2202, 0);
+    towerGroup.add(rearLedHaloBevel);
 }
 
 function createRealisticAgrasT55() {
@@ -31674,6 +31836,7 @@ function createRealisticAgrasTFFFF() {
     const rotors = [];
     const rotorOrigins = [];
     const nozzleOrigins = [];
+    const tffffUmbrellaCaps = [];
     const armLights = [];
     const armHalos = [tffffLedModule];
     const armPivots = [];
@@ -31906,6 +32069,51 @@ function createRealisticAgrasTFFFF() {
                 atomizerGroups.push(clampG);
             });
 
+            if (typeof droneGroup.userData.tffffUmbrellaCaps === 'undefined' && !window._tffffUmbrellaTexCache) {
+                const uc = document.createElement('canvas');
+                uc.width = 256;
+                uc.height = 256;
+                const uctx = uc.getContext('2d');
+                const ug = uctx.createLinearGradient(0, 0, 0, 256);
+                ug.addColorStop(0.00, 'rgba(255,255,255,0.00)');
+                ug.addColorStop(0.06, 'rgba(255,255,255,0.88)');
+                ug.addColorStop(0.24, 'rgba(248,252,255,0.72)');
+                ug.addColorStop(0.55, 'rgba(240,248,255,0.34)');
+                ug.addColorStop(0.84, 'rgba(235,245,255,0.10)');
+                ug.addColorStop(1.00, 'rgba(235,245,255,0.00)');
+                uctx.fillStyle = ug;
+                uctx.fillRect(0, 0, 256, 256);
+                // Estrias sutiles de atomizacion centrifuga
+                for (let si = 0; si < 24; si++) {
+                    const sx = (si / 24) * 256;
+                    const sg = uctx.createLinearGradient(sx, 0, sx + 10, 0);
+                    sg.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+                    sg.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+                    sg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+                    uctx.fillStyle = sg;
+                    uctx.fillRect(sx, 10, 10, 210);
+                }
+                const utex = new THREE.CanvasTexture(uc);
+                utex.wrapS = THREE.RepeatWrapping;
+                utex.wrapT = THREE.ClampToEdgeWrapping;
+                window._tffffUmbrellaTexCache = utex;
+            }
+            const tffffUmbrellaProfile = [
+                new THREE.Vector2(0.022,  0.000),
+                new THREE.Vector2(0.130,  0.014),
+                new THREE.Vector2(0.285,  0.002),
+                new THREE.Vector2(0.460, -0.068),
+                new THREE.Vector2(0.620, -0.225),
+                new THREE.Vector2(0.735, -0.460)
+            ];
+            const tffffUmbrellaGeo = new THREE.LatheGeometry(tffffUmbrellaProfile, 30);
+            // Invertir V para que v=0 (apex del disco) quede arriba en el gradiente
+            const uvAttr = tffffUmbrellaGeo.attributes.uv;
+            for (let ui = 0; ui < uvAttr.count; ui++) {
+                uvAttr.setY(ui, 1.0 - uvAttr.getY(ui));
+            }
+            uvAttr.needsUpdate = true;
+
             const createTFFFFAtomizer = (bx, by, bz, isOuter) => {
                 const atGroup = new THREE.Group();
                 atGroup.position.set(bx, by, bz);
@@ -31943,6 +32151,23 @@ function createRealisticAgrasTFFFF() {
                 nozzleOrigin.position.set(0, -0.194, isOuter ? 0.010 : -0.006);
                 atGroup.add(nozzleOrigin);
                 nozzleOrigins.push(nozzleOrigin);
+
+                // Domo curvo efecto paraguas (activo desde >= 70 L/min en TFFFF)
+                const umbrellaMat = new THREE.MeshBasicMaterial({
+                    map: window._tffffUmbrellaTexCache,
+                    color: 0xf4fbff,
+                    transparent: true,
+                    opacity: 0.0,
+                    depthWrite: false,
+                    side: THREE.DoubleSide
+                });
+                const umbrellaCap = new THREE.Mesh(tffffUmbrellaGeo, umbrellaMat);
+                umbrellaCap.name = isOuter ? 'TFFFF_Umbrella_Outer' : 'TFFFF_Umbrella_Inner';
+                umbrellaCap.position.set(0, -0.186, isOuter ? 0.010 : -0.006);
+                umbrellaCap.visible = false;
+                umbrellaCap.renderOrder = 14;
+                atGroup.add(umbrellaCap);
+                tffffUmbrellaCaps.push(umbrellaCap);
             };
 
             createTFFFFAtomizer(outerX, outerY, outerZ, true);
@@ -31997,6 +32222,7 @@ function createRealisticAgrasTFFFF() {
         liquidMesh: liquidMesh,
         nozzleOrigins: nozzleOrigins,
         rotorOrigins: rotorOrigins,
+        tffffUmbrellaCaps: tffffUmbrellaCaps,
         frontSpotLight: frontSpotLight,
         bottomSpotLight: bottomSpotLight,
         spreaderGroup: spreaderAssembly.spreaderGroup,
@@ -50255,29 +50481,124 @@ shader.fragmentShader = shader.fragmentShader.replace(
         stDeck.receiveShadow = true;
         stDockGroup.add(stDeck);
 
-        // Zona antideslizante central + rieles para patines (x = +-0.43 m)
-        const centerPad = new THREE.Mesh(createRoundedBox(0.98, 0.014, 0.88, 0.014, 2), stRibDarkMat);
-        centerPad.position.set(0, 1.882, 0);
+        // Zona antideslizante central + rieles exteriores para patines (x = +-0.48 m, libres de marcas visuales)
+        const centerPad = new THREE.Mesh(createRoundedBox(0.92, 0.014, 0.90, 0.014, 2), stRibDarkMat);
+        centerPad.position.set(0, 1.882, -0.02);
         centerPad.receiveShadow = true;
         stDockGroup.add(centerPad);
 
-        [-0.430, 0.430].forEach(rx => {
-            const guideTrack = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.82), stDeckGreyMat);
-            guideTrack.position.set(rx, 1.886, 0);
+        // Textura de aterrizaje de vision: H blanca centrada + flecha a su lado derecho + 4 triangulos en esquinas
+        const padCanvas = document.createElement('canvas');
+        padCanvas.width = 1024;
+        padCanvas.height = 1000;
+        const pctx = padCanvas.getContext('2d');
+        const pW = padCanvas.width;
+        const pH = padCanvas.height;
+
+        // Fondo gris pizarra mate oscuro
+        pctx.fillStyle = '#1d2632';
+        pctx.fillRect(0, 0, pW, pH);
+
+        // Borde sutil de posicionamiento
+        pctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        pctx.lineWidth = 8;
+        pctx.strokeRect(14, 14, pW - 28, pH - 28);
+
+        pctx.fillStyle = '#f8fafc';
+        // 4 triangulos rectos blancos grandes en las 4 esquinas para posicionamiento optico de camara
+        const tMargin = Math.round(pW * 0.032);
+        const tLeg = Math.round(pW * 0.225);
+        // Esquina superior izquierda
+        pctx.beginPath();
+        pctx.moveTo(tMargin, tMargin);
+        pctx.lineTo(tMargin + tLeg, tMargin);
+        pctx.lineTo(tMargin, tMargin + tLeg);
+        pctx.closePath();
+        pctx.fill();
+        // Esquina superior derecha
+        pctx.beginPath();
+        pctx.moveTo(pW - tMargin, tMargin);
+        pctx.lineTo(pW - tMargin - tLeg, tMargin);
+        pctx.lineTo(pW - tMargin, tMargin + tLeg);
+        pctx.closePath();
+        pctx.fill();
+        // Esquina inferior izquierda
+        pctx.beginPath();
+        pctx.moveTo(tMargin, pH - tMargin);
+        pctx.lineTo(tMargin + tLeg, pH - tMargin);
+        pctx.lineTo(tMargin, pH - tMargin - tLeg);
+        pctx.closePath();
+        pctx.fill();
+        // Esquina inferior derecha
+        pctx.beginPath();
+        pctx.moveTo(pW - tMargin, pH - tMargin);
+        pctx.lineTo(pW - tMargin - tLeg, pH - tMargin);
+        pctx.lineTo(pW - tMargin, pH - tMargin - tLeg);
+        pctx.closePath();
+        pctx.fill();
+
+        // Letra H blanca gruesa centrada
+        const hCx = pW * 0.465;
+        const hCy = pH * 0.50;
+        const hTotalW = pW * 0.205;
+        const hTotalH = pH * 0.275;
+        const hStemW = pW * 0.048;
+        const hBarH = pH * 0.046;
+        pctx.fillRect(hCx - hTotalW * 0.5, hCy - hTotalH * 0.5, hStemW, hTotalH);
+        pctx.fillRect(hCx + hTotalW * 0.5 - hStemW, hCy - hTotalH * 0.5, hStemW, hTotalH);
+        pctx.fillRect(hCx - hTotalW * 0.5, hCy - hBarH * 0.5, hTotalW, hBarH);
+
+        // Flecha blanca apuntando hacia el frente (+Z) al lado DERECHO de la H
+        const aCx = pW * 0.665;
+        const aCy = pH * 0.50;
+        const aHalfW = pW * 0.056;
+        const aTopY = aCy - pH * 0.072;
+        const aBotY = aCy + pH * 0.068;
+        const aNotchY = aCy + pH * 0.036;
+        pctx.beginPath();
+        pctx.moveTo(aCx, aTopY);
+        pctx.lineTo(aCx + aHalfW, aBotY);
+        pctx.lineTo(aCx, aNotchY);
+        pctx.lineTo(aCx - aHalfW, aBotY);
+        pctx.closePath();
+        pctx.fill();
+
+        const padTex = new THREE.CanvasTexture(padCanvas);
+        padTex.anisotropy = 8;
+        if (THREE.sRGBEncoding !== undefined) padTex.encoding = THREE.sRGBEncoding;
+        const padMat = new THREE.MeshStandardMaterial({
+            map: padTex,
+            roughness: 0.72,
+            metalness: 0.05
+        });
+        const padGeo = new THREE.PlaneGeometry(0.90, 0.88);
+        padGeo.rotateX(-Math.PI / 2);
+        const padGraphicMesh = new THREE.Mesh(padGeo, padMat);
+        // Rotacion PI en Y: parte superior del canvas -> +Z (frente/cabina) y derecha del canvas -> -X (derecha vista cenital)
+        padGraphicMesh.rotation.y = Math.PI;
+        padGraphicMesh.position.set(0, 1.891, -0.02);
+        padGraphicMesh.receiveShadow = true;
+        stDockGroup.add(padGraphicMesh);
+
+        [-0.482, 0.482].forEach(rx => {
+            const guideTrack = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.016, 0.86), stDeckGreyMat);
+            guideTrack.position.set(rx, 1.886, -0.02);
             stDockGroup.add(guideTrack);
         });
 
-        // Acoplador rapido automatico de liquido de 25 mm + terminales de carga 36 kW
+        // Acoplador rapido automatico de liquido de 25 mm + terminales de carga reubicados al borde frontal (sin obstruir la H)
         const stCouplerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.032, 28), stSteelMat);
-        stCouplerBase.position.set(0, 1.894, -0.02);
+        stCouplerBase.scale.setScalar(0.68);
+        stCouplerBase.position.set(0, 1.892, 0.475);
         stDockGroup.add(stCouplerBase);
         const stCouplerOrange = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.016, 24), stOrangeMat);
-        stCouplerOrange.position.set(0, 1.912, -0.02);
+        stCouplerOrange.scale.setScalar(0.68);
+        stCouplerOrange.position.set(0, 1.906, 0.475);
         stDockGroup.add(stCouplerOrange);
 
-        [-0.18, 0.18].forEach(px => {
-            const chargePad = new THREE.Mesh(createRoundedBox(0.065, 0.018, 0.12, 0.004, 2), stOrangeMat);
-            chargePad.position.set(px, 1.892, 0.24);
+        [-0.25, 0.25].forEach(px => {
+            const chargePad = new THREE.Mesh(createRoundedBox(0.060, 0.014, 0.085, 0.004, 2), stOrangeMat);
+            chargePad.position.set(px, 1.890, 0.475);
             stDockGroup.add(chargePad);
         });
 
