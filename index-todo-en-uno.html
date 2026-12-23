@@ -28059,14 +28059,14 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
 
     // Marco oscuro empotrado continuo (envuelve borde superior del bisel trasero sin cortes)
     const rearLedBezelBevel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0442, 0.0504, 0.0086, 28, 1, true, Math.PI - 0.27, 0.54),
+        new THREE.CylinderGeometry(0.0442, 0.0504, 0.0086, 28, 1, true, Math.PI - 0.40, 0.80),
         matRadarGreenBezel
     );
     rearLedBezelBevel.position.set(0, 0.2192, 0);
     towerGroup.add(rearLedBezelBevel);
 
     const rearLedBezelTop = new THREE.Mesh(
-        new THREE.RingGeometry(0.0365, 0.0446, 28, 1, Math.PI * 0.5 - 0.27, 0.54),
+        new THREE.RingGeometry(0.0365, 0.0446, 28, 1, Math.PI * 0.5 - 0.40, 0.80),
         matRadarGreenBezel
     );
     rearLedBezelTop.rotation.x = -Math.PI / 2;
@@ -28075,14 +28075,14 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
 
     // Barra LED verde unica y curva (tapa superior + bisel trasero unidos sin grieta)
     const rearLedBevel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0446, 0.0496, 0.0068, 28, 1, true, Math.PI - 0.23, 0.46),
+        new THREE.CylinderGeometry(0.0446, 0.0496, 0.0068, 28, 1, true, Math.PI - 0.36, 0.72),
         matRadarGreenLed
     );
     rearLedBevel.position.set(0, 0.2198, 0);
     towerGroup.add(rearLedBevel);
 
     const rearLedTopArc = new THREE.Mesh(
-        new THREE.RingGeometry(0.0384, 0.0449, 28, 1, Math.PI * 0.5 - 0.23, 0.46),
+        new THREE.RingGeometry(0.0384, 0.0449, 28, 1, Math.PI * 0.5 - 0.36, 0.72),
         matRadarGreenLed
     );
     rearLedTopArc.rotation.x = -Math.PI / 2;
@@ -28090,7 +28090,7 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
     towerGroup.add(rearLedTopArc);
 
     const rearLedCornerCap = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0449, 0.0454, 0.0036, 28, 1, true, Math.PI - 0.23, 0.46),
+        new THREE.CylinderGeometry(0.0449, 0.0454, 0.0036, 28, 1, true, Math.PI - 0.36, 0.72),
         matRadarGreenLed
     );
     rearLedCornerCap.position.set(0, 0.2248, 0);
@@ -28098,7 +28098,7 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
 
     // Halo verde suave aditivo continuo
     const rearLedHaloTop = new THREE.Mesh(
-        new THREE.RingGeometry(0.0355, 0.0470, 28, 1, Math.PI * 0.5 - 0.28, 0.56),
+        new THREE.RingGeometry(0.0355, 0.0470, 28, 1, Math.PI * 0.5 - 0.42, 0.84),
         matRadarGreenHalo
     );
     rearLedHaloTop.rotation.x = -Math.PI / 2;
@@ -28106,7 +28106,7 @@ function attachAgrasTripleVisionRadarCap(towerGroup, mats) {
     towerGroup.add(rearLedHaloTop);
 
     const rearLedHaloBevel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0458, 0.0520, 0.0102, 28, 1, true, Math.PI - 0.28, 0.56),
+        new THREE.CylinderGeometry(0.0458, 0.0520, 0.0102, 28, 1, true, Math.PI - 0.42, 0.84),
         matRadarGreenHalo
     );
     rearLedHaloBevel.position.set(0, 0.2202, 0);
@@ -33748,6 +33748,12 @@ class AgriDrone3 {
 
         }
 
+        // 7. Reescalar bateria al cambiar de modelo (evita desbordamientos >100% como M3M -> TFFFF)
+        const newBattDur = Math.max(1.0, this.batteryDuration || 300.0);
+        const prevSafePct = Math.max(0.0, Math.min(100.0, (typeof this.batteryPct === 'number' && !isNaN(this.batteryPct)) ? this.batteryPct : 100.0));
+        this.batteryPct = (!this.isFlying && prevSafePct <= 5.0) ? 100.0 : prevSafePct;
+        this.batteryRemainingSeconds = (this.batteryPct / 100.0) * newBattDur;
+
 
 
         console.log(`Modelo de dron cambiado a: ${modelId} (Tanque: ${this.tankCapacity}L, Rotores: ${this.rotors.length}, Boquillas: ${this.nozzleOrigins ? this.nozzleOrigins.length : 0})`);
@@ -34427,9 +34433,9 @@ class AgriDrone3 {
 
         const totalLoadFactor = baseLoadFactor * (1.0 + this.batteryManeuverPenalty);
 
-        this.batteryRemainingSeconds = Math.max(0, this.batteryRemainingSeconds - (dt * totalLoadFactor));
+        this.batteryRemainingSeconds = Math.max(0, Math.min(this.batteryDuration, this.batteryRemainingSeconds - (dt * totalLoadFactor)));
 
-        this.batteryPct = Math.max(0, (this.batteryRemainingSeconds / this.batteryDuration) * 100.0);
+        this.batteryPct = Math.max(0, Math.min(100.0, (this.batteryRemainingSeconds / this.batteryDuration) * 100.0));
 
     }
 
@@ -34490,6 +34496,14 @@ class AgriDrone3 {
         } else if (this.currentModel === 'T55') {
 
             this.batteryDuration = 360.0;
+
+        } else if (this.currentModel === 'TFFFF') {
+
+            this.batteryDuration = 340.0;
+
+        } else if (this.currentModel === 'TFFF') {
+
+            this.batteryDuration = 390.0;
 
         } else {
 
@@ -36796,13 +36810,13 @@ class AgriDrone3 {
 
                     // Descender con tecla S (mantenida presionada)
 
-                    this.targetAltitude = Math.max(localGroundY + 0.50, this.targetAltitude + manualInputs.throttle * climbSpeed * safeDt);
+                    this.targetAltitude = Math.max(minLandingSkidY - 0.15, this.targetAltitude + manualInputs.throttle * climbSpeed * safeDt);
 
 
 
                     // Si el piloto mantiene comando de descenso fuerte (S / Stick abajo) y el dron ya está tocando el suelo:
 
-                    if (this.position.y <= minLandingSkidY + 0.015 && manualInputs.throttle < -0.35) {
+                    if (this.position.y <= minLandingSkidY + 0.08 && manualInputs.throttle < -0.35) {
 
                         this.isFlying = false;
 
@@ -37897,7 +37911,7 @@ class AgriDrone3 {
 
         }
 
-        const minSkidY = terrainElev + 0.48;
+        const minSkidY = terrainElev + (typeof this.getSkidHalfHeight === 'function' ? this.getSkidHalfHeight() : 0.48);
 
         if (this.position.y < minSkidY) {
 
@@ -40020,8 +40034,8 @@ class AgriDrone2 {
             const nominalMass = 91.0; // Masa intermedia estándar de calibración (kg)
             const currentMass = Math.max(56.0, this.totalMass || 56.0);
             const loadFactor = Math.pow(currentMass / nominalMass, 1.18);
-            this.batteryRemainingSeconds = Math.max(0, this.batteryRemainingSeconds - (dt * loadFactor));
-            this.batteryPct = Math.max(0, (this.batteryRemainingSeconds / this.batteryDuration) * 100.0);
+            this.batteryRemainingSeconds = Math.max(0, Math.min(this.batteryDuration, this.batteryRemainingSeconds - (dt * loadFactor)));
+            this.batteryPct = Math.max(0, Math.min(100.0, (this.batteryRemainingSeconds / this.batteryDuration) * 100.0));
         }
     }
 
@@ -41422,7 +41436,7 @@ class AgriDrone2 {
         if (window.app && window.app.terrain && window.app.terrain.getSurfaceElevationBelow) {
             terrainElev = window.app.terrain.getSurfaceElevationBelow(this.position.x, this.position.z).groundY;
         }
-        const minSkidY = terrainElev + 0.48;
+        const minSkidY = terrainElev + (typeof this.getSkidHalfHeight === 'function' ? this.getSkidHalfHeight() : 0.48);
         if (this.position.y < minSkidY) {
             this.position.y = minSkidY;
             this.velocity.y = Math.max(0, this.velocity.y);
@@ -73006,13 +73020,7 @@ updateCamera(dt = 0.016) {
             }
             return;
         }
-        if (this.drone.currentModel === 'TFFFF') {
-            if (typeof this.showHUDAlert === 'function') {
-                this.showHUDAlert('TFFFF utiliza su Estacion de Reabastecimiento Inteligente sobre la camioneta.', 2800, '');
-            }
-            return;
-        }
-        // Detener motores en ralenti en tierra antes de que el robot se acerque
+        // Detener motores en ralenti en tierra antes de reabastecer o cambiar bateria
         if (this.drone.isArmed) {
             this.drone.isArmed = false;
             if (this.drone.rotors) {
@@ -73020,6 +73028,39 @@ updateCamera(dt = 0.016) {
                     this.drone.rotors[i].targetRPM = 0;
                     this.drone.rotors[i].rpm = 0;
                 }
+            }
+        }
+        if (this.drone.currentModel === 'TFFFF' && this.terrain && typeof this.terrain.getTFFFFResupplyDockWorldPos === 'function') {
+            const dockSrv = this.terrain.getTFFFFResupplyDockWorldPos();
+            const skidH = (typeof this.drone.getSkidHalfHeight === 'function') ? this.drone.getSkidHalfHeight() : 0.438;
+            const onDock = !!(dockSrv && Math.hypot(this.drone.position.x - dockSrv.x, this.drone.position.z - dockSrv.z) <= 2.5 && Math.abs(this.drone.position.y - (dockSrv.y + skidH)) <= 0.85);
+            if (onDock) {
+                if (mode === 'water') {
+                    if (this.drone.payloadType === 'cargo' || (this.drone.tankCapacity || 0) <= 0) {
+                        if (typeof this.showHUDAlert === 'function') {
+                            this.showHUDAlert('Este modo no utiliza tanque de liquido ni solidos.', 2400, '');
+                        }
+                    } else if ((this.drone.waterRemaining || 0) >= (this.drone.tankCapacity || 87) - 0.05) {
+                        if (typeof this.showHUDAlert === 'function') {
+                            this.showHUDAlert('El tanque ya se encuentra al 100%.', 2200, '');
+                        }
+                    } else if (typeof this.showHUDAlert === 'function') {
+                        const unitLbl = (this.drone.payloadType === 'spreader') ? 'kg/min' : 'L/min';
+                        this.showHUDAlert(`Estacion TFFFF: reabasteciendo tanque en plataforma (70 ${unitLbl})...`, 2800, '');
+                    }
+                } else {
+                    const safeBP = Math.max(0.0, Math.min(100.0, (typeof this.drone.batteryPct === 'number' && !isNaN(this.drone.batteryPct)) ? this.drone.batteryPct : 100.0));
+                    this.drone.batteryPct = safeBP;
+                    if (safeBP >= 99.5) {
+                        if (typeof this.showHUDAlert === 'function') {
+                            this.showHUDAlert('La bateria ya se encuentra al 100%.', 2200, '');
+                        }
+                    } else if (typeof this.showHUDAlert === 'function') {
+                        this.showHUDAlert('Estacion TFFFF: carga rapida 36 kW en curso...', 2800, '');
+                    }
+                }
+                if (typeof this.updateHUD === 'function') this.updateHUD();
+                return;
             }
         }
         if (this.terrain && typeof this.terrain.startDroneBotPitStop === 'function') {
@@ -73426,7 +73467,7 @@ updateCamera(dt = 0.016) {
 
         // TelemetrÃ­a de BaterÃ­a Inteligente DB2160 y Barra Superior DJI Agras
 
-        const battPct = (this.drone && this.drone.batteryPct !== undefined) ? this.drone.batteryPct : 100.0;
+        const battPct = Math.max(0.0, Math.min(100.0, (this.drone && typeof this.drone.batteryPct === 'number' && !isNaN(this.drone.batteryPct)) ? this.drone.batteryPct : 100.0));
 
         if (this.ui.valBattery) {
 
@@ -74322,28 +74363,68 @@ updateCamera(dt = 0.016) {
 
             if (this.terrain) this.terrain.update(dt, activeWSpeed, activeWDir);
 
-            // Reabastecimiento automatico en Estacion sobre Camioneta (TFFFF: 70 L/min liquido + 36 kW carga rapida)
+            // Reabastecimiento automatico en Estacion sobre Camioneta (TFFFF: 70 L/min liquido/solidos + 36 kW carga rapida)
             if (this.drone && this.drone.currentModel === 'TFFFF' && this.terrain && this.terrain.resupplyStationGroup && this.terrain.resupplyStationGroup.visible && typeof this.terrain.getTFFFFResupplyDockWorldPos === 'function') {
                 const dockLive = this.terrain.getTFFFFResupplyDockWorldPos();
                 if (dockLive) {
                     const skidH = (typeof this.drone.getSkidHalfHeight === 'function') ? this.drone.getSkidHalfHeight() : 0.438;
                     const hDist = Math.hypot(this.drone.position.x - dockLive.x, this.drone.position.z - dockLive.z);
                     const vDist = Math.abs(this.drone.position.y - (dockLive.y + skidH));
-                    const isDocked = (!this.drone.isFlying && !this.drone.isArmed && hDist <= 1.35 && vDist <= 0.45);
+                    const isDocked = (!this.drone.isFlying && hDist <= 2.35 && vDist <= 0.65);
                     if (isDocked) {
-                        let refillingAny = false;
-                        if (this.drone.payloadType === 'liquid' && this.drone.waterRemaining < this.drone.tankCapacity - 0.001) {
-                            this.drone.waterRemaining = Math.min(this.drone.tankCapacity, this.drone.waterRemaining + (70.0 / 60.0) * dt);
-                            this.drone.totalMass = (this.drone.dryMass || 61.0) + this.drone.waterRemaining;
-                            refillingAny = true;
+                        if (this.drone.isArmed) {
+                            this.drone.isArmed = false;
+                            if (this.drone.rotors) {
+                                for (let ri = 0; ri < this.drone.rotors.length; ri++) {
+                                    this.drone.rotors[ri].targetRPM = 0;
+                                    this.drone.rotors[ri].rpm = 0;
+                                }
+                            }
                         }
+                        let refillingAny = false;
+                        const cap = this.drone.tankCapacity || 0;
+                        if (this.drone.payloadType !== 'cargo' && cap > 0 && (this.drone.waterRemaining || 0) < cap - 0.001) {
+                            const prevW = this.drone.waterRemaining || 0;
+                            this.drone.waterRemaining = Math.min(cap, prevW + (70.0 / 60.0) * dt);
+                            this.drone.totalMass = (this.drone.dryMass || 61.0) + this.drone.waterRemaining;
+                            this.drone._tankEmptyAlertShown = false;
+                            const lMesh = this.drone.liquidMesh || (this.drone.group && this.drone.group.userData && this.drone.group.userData.liquidMesh);
+                            if (lMesh) {
+                                const fr = Math.max(0.01, Math.min(1.0, this.drone.waterRemaining / cap));
+                                lMesh.scale.set(1.0, fr, 1.0);
+                            }
+                            if (this.ui) {
+                                const uLbl = (this.drone.payloadType === 'spreader') ? 'kg' : 'L';
+                                if (this.ui.sliderWaterVol) this.ui.sliderWaterVol.value = this.drone.waterRemaining;
+                                if (this.ui.dispWaterVol) this.ui.dispWaterVol.textContent = `${this.drone.waterRemaining.toFixed(1)} ${uLbl}`;
+                            }
+                            if (this.drone.waterRemaining >= cap - 0.005) {
+                                this.drone.waterRemaining = cap;
+                                this.drone.totalMass = (this.drone.dryMass || 61.0) + cap;
+                                if (lMesh) lMesh.scale.set(1.0, 1.0, 1.0);
+                                if (this.ui) {
+                                    const uLbl = (this.drone.payloadType === 'spreader') ? 'kg' : 'L';
+                                    if (this.ui.sliderWaterVol) this.ui.sliderWaterVol.value = cap;
+                                    if (this.ui.dispWaterVol) this.ui.dispWaterVol.textContent = `${cap.toFixed(1)} ${uLbl}`;
+                                }
+                                if (prevW < cap - 0.005 && window.soundManager && typeof window.soundManager.playTankRefill === 'function') {
+                                    window.soundManager.playTankRefill();
+                                }
+                            } else {
+                                refillingAny = true;
+                            }
+                        }
+                        const safeBatt = Math.max(0.0, Math.min(100.0, (typeof this.drone.batteryPct === 'number' && !isNaN(this.drone.batteryPct)) ? this.drone.batteryPct : 100.0));
+                        this.drone.batteryPct = safeBatt;
                         if (this.drone.batteryPct < 99.95) {
-                            // 36 kW equivalente acelerado en simulador (~5%/s) para recarga visible en pruebas/operacion
-                            this.drone.batteryPct = Math.min(100.0, this.drone.batteryPct + 5.0 * dt);
+                            // 36 kW equivalente acelerado en simulador (10%/s) para recarga visible en operacion
+                            this.drone.batteryPct = Math.min(100.0, this.drone.batteryPct + 10.0 * dt);
                             if (this.drone.batteryDuration) {
                                 this.drone.batteryRemainingSeconds = (this.drone.batteryPct / 100.0) * this.drone.batteryDuration;
                             }
                             refillingAny = true;
+                        } else if (this.drone.batteryDuration) {
+                            this.drone.batteryRemainingSeconds = this.drone.batteryDuration;
                         }
                         if (this.terrain.resupplyStationLedMat) {
                             if (refillingAny) {
