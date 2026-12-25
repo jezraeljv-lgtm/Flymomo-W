@@ -14374,7 +14374,7 @@ class HeatmapSystem {
 
         if (isSpreaderMode) {
             // ESPARCIDOR DE UREA: Cono hacia abajo de 10 m de ancho de franja a 4.5 m de altura
-            const wEffSpreader = 10.0;
+            const wEffSpreader = Math.max(5.0, swathWidthM || 10.0);
             const distToGround = Math.max(0.1, dy - ((this.scene && this.scene.groundY !== undefined) ? this.scene.groundY : 0.0));
             const V_DOWN_UREA = 5.8;
             const tFall = distToGround / V_DOWN_UREA;
@@ -15182,6 +15182,7 @@ class MassPacketAggregator {
 
         const ctx = this._lastEmissionCtx;
         const totalMass = this.pendingMassKg;
+        const flushDt = Math.max(0.008, Math.min(0.25, this.accumDt || 0.05));
         this.pendingMassKg = 0.0;
         this.accumDt = 0.0;
 
@@ -15250,6 +15251,81 @@ class MassPacketAggregator {
         }
         const laneFracs4 = [-0.75, -0.25, 0.25, 0.75];
         const terrainRef = (typeof window !== 'undefined' && window.app && window.app.terrain) ? window.app.terrain : null;
+
+        if (isSpreader) {
+            const origin = nozzles[0];
+            const modelId = (typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || 'T55';
+            const isWideTFFFF = (String(modelId).toUpperCase() === 'TFFFF');
+            const flowNorm = Math.max(0.25, Math.min(1.0, (ctx.flowRateLMin || 150.0) / 300.0));
+            const omegaSpiralDep = -16.5;
+            this._spreaderPhase = ((this._spreaderPhase || 0.0) + omegaSpiralDep * flushDt) % (Math.PI * 2);
+            const rLen = Math.hypot(this._scratchRight.x, this._scratchRight.z) || 1.0;
+            const rX = this._scratchRight.x / rLen;
+            const rZ = this._scratchRight.z / rLen;
+            const fX = -rZ;
+            const fZ = rX;
+            const nVanes = 6;
+            const massPerVane = totalMass / nVanes;
+            const spawnY = Math.max(0.15, origin.y - 0.05);
+            const groundY = (terrainRef && typeof terrainRef.getGroundHeightAt === 'function')
+                ? (terrainRef.getGroundHeightAt(origin.x, origin.z) || 0.0)
+                : 0.0;
+            const fallH = Math.max(0.55, spawnY - groundY);
+            let spawnedSp = 0;
+            for (let vIdx = 0; vIdx < nVanes; vIdx++) {
+                const phi = this._spreaderPhase + vIdx * (Math.PI / 3.0);
+                const cosPhi = Math.cos(phi);
+                const sinPhi = Math.sin(phi);
+                const radX = rX * cosPhi + fX * sinPhi;
+                const radZ = rZ * cosPhi + fZ * sinPhi;
+                const tanX = -rX * sinPhi + fX * cosPhi;
+                const tanZ = -rZ * sinPhi + fZ * cosPhi;
+                let rSpd, tSpd, aSpd;
+                if (isWideTFFFF) {
+                    const latBias = 0.76 + 0.30 * Math.abs(cosPhi);
+                    rSpd = (5.9 + 2.0 * flowNorm) * latBias;
+                    tSpd = 2.1 + 0.9 * flowNorm;
+                    aSpd = 0.72;
+                } else {
+                    rSpd = 4.8 + 2.5 * flowNorm;
+                    tSpd = 3.3 + 1.5 * flowNorm;
+                    aSpd = 1.95;
+                }
+                for (let c = 0; c < classes.length; c++) {
+                    const cls = classes[c];
+                    const pkgMassKg = massPerVane * cls.massFrac;
+                    if (pkgMassKg <= 1e-12) continue;
+                    const diamM = cls.fixedDiamM ? cls.fixedDiamM : ((vmdUm * cls.diamScale) * 1e-6);
+                    transport.spawnPacket({
+                        x: origin.x + radX * 0.135,
+                        y: spawnY,
+                        z: origin.z + radZ * 0.135,
+                        vx: this._scratchDown.x * aSpd + radX * rSpd - tanX * tSpd + velX * 0.55,
+                        vy: this._scratchDown.y * aSpd + velY * 0.25,
+                        vz: this._scratchDown.z * aSpd + radZ * rSpd - tanZ * tSpd + velZ * 0.55,
+                        massKg: pkgMassKg,
+                        initialMassKg: pkgMassKg,
+                        diameterM: diamM,
+                        initialDiameterM: diamM,
+                        diamUm: diamM * 1e6,
+                        sigmaM: isWideTFFFF ? 1.05 : 0.85,
+                        targetSigmaM: isWideTFFFF ? 1.55 : 1.25,
+                        spawnY: spawnY,
+                        fallH: fallH,
+                        washSlopeX: 0.0,
+                        washSlopeZ: 0.0,
+                        isSpreader: true,
+                        isWideTFFFFUrea: isWideTFFFF,
+                        swathWidthM: isWideTFFFF ? 13.0 : swathWidthM,
+                        flowRateLMin: ctx.flowRateLMin || 0.0,
+                        targetDoseLHa: ctx.targetDoseLHa || 70.0,
+                        maxLifeS: 2.8
+                    });
+                    spawnedSp++;
+                }
+            }
+            return spawnedSp;
+        }
 
         let spawned = 0;
         for (let n = 0; n < nNozzles; n++) {
@@ -15420,6 +15496,7 @@ class MassPacketTransport {
         chosen.washSlopeX = spec.washSlopeX || 0.0;
         chosen.washSlopeZ = spec.washSlopeZ || 0.0;
         chosen.isSpreader = !!spec.isSpreader;
+        chosen.isWideTFFFFUrea = !!spec.isWideTFFFFUrea;
         chosen.swathWidthM = spec.swathWidthM;
         chosen.flowRateLMin = spec.flowRateLMin;
         chosen.targetDoseLHa = spec.targetDoseLHa;
@@ -15513,20 +15590,29 @@ class MassPacketTransport {
                 washVx = Math.max(-16.0, Math.min(16.0, p.washSlopeX * vDownAbs * washRamp));
                 washVz = Math.max(-16.0, Math.min(16.0, p.washSlopeZ * vDownAbs * washRamp));
             }
-            const effAirX = airVel.x * windInfluence + washVx;
-            const effAirZ = airVel.z * windInfluence + washVz;
+            if (p.isSpreader) {
+                // Fisica parabolica en espiral identica a SpraySystem.emitUreaGranule
+                const kDragU = p.isWideTFFFFUrea ? 0.42 : 0.62;
+                const gMultU = p.isWideTFFFFUrea ? 0.94 : 1.15;
+                const dragH = Math.exp(-kDragU * subDt);
+                const wEffX = airVel.x * 0.20;
+                const wEffZ = airVel.z * 0.20;
+                p.vel.x = (p.vel.x - wEffX) * dragH + wEffX;
+                p.vel.z = (p.vel.z - wEffZ) * dragH + wEffZ;
+                p.vel.y -= gravity * gMultU * subDt;
+                if (p.vel.y < -15.5) p.vel.y = -15.5;
+            } else {
+                const effAirX = airVel.x * windInfluence + washVx;
+                const effAirZ = airVel.z * windInfluence + washVz;
 
-            p.vel.x = effAirX + (p.vel.x - effAirX) * decay;
-            p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
+                p.vel.x = effAirX + (p.vel.x - effAirX) * decay;
+                p.vel.z = effAirZ + (p.vel.z - effAirZ) * decay;
 
-            const gravMult = p.isSpreader ? 1.8 : (1.0 + fD * 3.0);
-            p.vel.y = airVel.y + (p.vel.y - airVel.y) * decay + (-gravity * safeTau * gravMult) * oneMinusDecay;
+                const gravMult = 1.0 + fD * 3.0;
+                p.vel.y = airVel.y + (p.vel.y - airVel.y) * decay + (-gravity * safeTau * gravMult) * oneMinusDecay;
 
-            if (!p.isSpreader) {
                 const minDescendSpeed = 1.05 + 5.75 * Math.pow(fD, 0.88);
                 if (p.vel.y > -minDescendSpeed) p.vel.y = -minDescendSpeed;
-            } else if (p.vel.y > -5.5) {
-                p.vel.y = -5.5;
             }
 
             p.pos.x += p.vel.x * subDt;
@@ -15535,7 +15621,8 @@ class MassPacketTransport {
 
             // Expansion transversal turbulenta / conica acoplada al targetSigmaM de la franja
             if (p.isSpreader) {
-                p.sigmaM = Math.min(1.6, Math.sqrt(p.sigmaM * p.sigmaM + 1.8 * 1.8 * subDt * 0.35));
+                const tSigSp = p.targetSigmaM || 1.25;
+                p.sigmaM = Math.min(tSigSp, p.sigmaM + Math.max(0.0, tSigSp - p.sigmaM) * Math.min(1.0, subDt * 4.0));
             } else {
                 const targetSig = p.targetSigmaM || 0.99;
                 p.sigmaM = Math.min(targetSig, p.sigmaM + Math.max(0.0, targetSig - p.sigmaM) * Math.min(1.0, subDt * 6.5));
@@ -16398,7 +16485,7 @@ class SpraySystem {
 
         p.vel.copy(droneDownDir).multiplyScalar(axialSpeed);
         p.vel.addScaledVector(this.tempRadDir, radialSpeed);
-        p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
+        p.vel.addScaledVector(this.tempTanDir, -swirlSpeed);
 
         if (this.drone && this.drone.velocity) {
             p.vel.addScaledVector(this.drone.velocity, 0.55);
@@ -16424,7 +16511,7 @@ class SpraySystem {
             const origin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
             if (!this.cachedDroneRight || this.cachedDroneRight.lengthSq() < 0.01) this.cachedDroneRight.set(1, 0, 0);
             if (!this.cachedDroneForward || this.cachedDroneForward.lengthSq() < 0.01) this.cachedDroneForward.set(0, 0, 1);
-            const omegaSpiral = 16.5;
+            const omegaSpiral = -16.5;
             const flowNow = (CONFIG.spray && CONFIG.spray.flowRate) ? CONFIG.spray.flowRate : 150.0;
             const flowNorm = Math.max(0.25, Math.min(1.0, flowNow / 300.0));
             const isWideTFFFFBurst = !!(this.drone && this.drone.currentModel === 'TFFFF');
@@ -16461,7 +16548,7 @@ class SpraySystem {
                 p.vortexMode = 0;
                 p.pendingDt = -1;
                 p.pos.copy(origin).addScaledVector(this.tempRadDir, 0.135 + rSpd * travelH);
-                p.pos.addScaledVector(this.tempTanDir, tSpd * travelH);
+                p.pos.addScaledVector(this.tempTanDir, -tSpd * travelH);
                 p.pos.y -= (aSpd * age + 0.5 * CONFIG.gravity * gMultB * age * age);
                 if (this.drone.velocity) p.pos.addScaledVector(this.drone.velocity, 0.55 * age);
                 p.diameter = 0.0028;
@@ -16470,7 +16557,7 @@ class SpraySystem {
                 p.area = (Math.PI / 4.0) * Math.pow(0.0028, 2);
                 p.vel.copy(droneDown).multiplyScalar(aSpd + CONFIG.gravity * gMultB * age);
                 p.vel.addScaledVector(this.tempRadDir, rSpd * dragH);
-                p.vel.addScaledVector(this.tempTanDir, tSpd * dragH);
+                p.vel.addScaledVector(this.tempTanDir, -tSpd * dragH);
                 if (this.drone.velocity) p.vel.addScaledVector(this.drone.velocity, 0.55);
                 p.life = age;
                 p.maxLife = 2.40;
@@ -16780,7 +16867,7 @@ class SpraySystem {
 
             if (isSpreader) {
                 const sOrigin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
-                const omegaSpiral = 16.5;
+                const omegaSpiral = -16.5;
                 if (this.spreaderSpiralPhase === undefined) this.spreaderSpiralPhase = 0.0;
                 const phaseStart = this.spreaderSpiralPhase;
                 this.spreaderSpiralPhase = phaseStart + omegaSpiral * safeDt;
@@ -21979,16 +22066,40 @@ function createDjiNightLedModule(opts = {}) {
             root.add(new THREE.Mesh(new THREE.TubeGeometry(sideWire, 10, 0.0028, 6, false), matMechDark));
         });
 
-        // 4. Tapa superior rectangular gris mate con panel rebajado y 2 bisagras moldeadas
+        // 4. Boca interior de la tolva + granulados + tapa superior articulada con bisagras traseras
+        const hopperMouthDark = new THREE.Mesh(
+            new THREE.BoxGeometry(0.31, 0.020, 0.29),
+            new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.92, metalness: 0.05 })
+        );
+        hopperMouthDark.position.set(0, 0.228, 0.002);
+        root.add(hopperMouthDark);
+
+        const hopperGranulesFill = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.014, 0.26),
+            new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.85, metalness: 0.02 })
+        );
+        hopperGranulesFill.position.set(0, 0.233, 0.002);
+        root.add(hopperGranulesFill);
+
+        const spreaderFillPortAnchor = new THREE.Object3D();
+        spreaderFillPortAnchor.name = name + '_FillPort_Anchor';
+        spreaderFillPortAnchor.position.set(0, 0.245, 0.002);
+        root.add(spreaderFillPortAnchor);
+
+        const spreaderLidPivot = new THREE.Group();
+        spreaderLidPivot.name = name + '_Lid_Pivot';
+        spreaderLidPivot.position.set(0, 0.250, -0.178);
+        root.add(spreaderLidPivot);
+
         const lidRim = new THREE.Mesh(createRoundedBox(0.395, 0.028, 0.370, 0.018, 4), matLid);
-        lidRim.position.set(0, 0.244, 0.002);
+        lidRim.position.set(0, -0.006, 0.180);
         lidRim.castShadow = true;
         lidRim.receiveShadow = true;
-        root.add(lidRim);
+        spreaderLidPivot.add(lidRim);
 
         const lidInner = new THREE.Mesh(createRoundedBox(0.285, 0.014, 0.265, 0.014, 3), matLid);
-        lidInner.position.set(0, 0.256, 0.002);
-        root.add(lidInner);
+        lidInner.position.set(0, 0.006, 0.180);
+        spreaderLidPivot.add(lidInner);
 
         [-0.105, 0.105].forEach(hx => {
             const hinge = new THREE.Mesh(createRoundedBox(0.048, 0.022, 0.028, 0.005, 2), matLid);
@@ -22136,10 +22247,14 @@ function createDjiNightLedModule(opts = {}) {
 
         root.add(spreaderDiscGroup);
 
+        spreaderGroup.userData.spreaderLidPivot = spreaderLidPivot;
+        spreaderGroup.userData.spreaderFillPortAnchor = spreaderFillPortAnchor;
         return {
             spreaderGroup,
             spreaderDisc: spreaderDiscGroup,
-            spreaderOrigin
+            spreaderOrigin,
+            spreaderLidPivot,
+            spreaderFillPortAnchor
         };
     };
 
@@ -34322,12 +34437,28 @@ class AgriDrone3 {
 
 
     setTankCapOpen(openFraction) {
-        if (!this.tankOrangeCapPivot) return;
         const f = Math.max(0.0, Math.min(1.0, openFraction || 0));
+        if (this.payloadType === 'spreader' && this.group && this.group.userData && this.group.userData.spreaderGroup) {
+            const spPivot = this.group.userData.spreaderGroup.userData && this.group.userData.spreaderGroup.userData.spreaderLidPivot;
+            if (spPivot) {
+                spPivot.rotation.x = -f * 1.65;
+            }
+            return;
+        }
+        if (!this.tankOrangeCapPivot) return;
         this.tankOrangeCapPivot.rotation.z = f * 2.15;
     }
 
     getTankFillPortWorldPos() {
+        if (this.payloadType === 'spreader' && this.group && this.group.userData && this.group.userData.spreaderGroup) {
+            const spAnchor = this.group.userData.spreaderGroup.userData && this.group.userData.spreaderGroup.userData.spreaderFillPortAnchor;
+            if (spAnchor) {
+                this.group.updateMatrixWorld(true);
+                const wp = new THREE.Vector3();
+                spAnchor.getWorldPosition(wp);
+                return wp;
+            }
+        }
         if (this.tankFillPortAnchor && this.group) {
             this.group.updateMatrixWorld(true);
             const wp = new THREE.Vector3();
@@ -34583,9 +34714,11 @@ class AgriDrone3 {
 
         // Poner rotores a girar a velocidad de ralentí en tierra (~1450 RPM)
 
+        this.isLanding = false;
+        this.isEmergencyLanding = false;
         for (let i = 0; i < this.rotors.length; i++) {
 
-            this.rotors[i].rpm = Math.max(this.rotors[i].rpm, 1400);
+            this.rotors[i].rpm = Math.max(this.rotors[i].rpm, 950);
 
             this.rotors[i].targetRPM = 1450;
 
@@ -34630,8 +34763,6 @@ class AgriDrone3 {
         for (let i = 0; i < this.rotors.length; i++) {
 
             this.rotors[i].targetRPM = 0;
-
-            this.rotors[i].rpm = 0;
 
         }
 
@@ -35046,9 +35177,10 @@ class AgriDrone3 {
 
                 this.rotors[i].targetRPM = 0;
 
-                this.rotors[i].rpm += (0 - this.rotors[i].rpm) * Math.min(1.0, safeDt * 12.0);
-
-                if (this.rotors[i].rpm < 5) this.rotors[i].rpm = 0;
+                if (this.rotors[i].rpm > 0) {
+                    const decayStep = (260.0 + this.rotors[i].rpm * 0.52) * safeDt;
+                    this.rotors[i].rpm = Math.max(0, this.rotors[i].rpm - decayStep);
+                }
 
             }
 
@@ -35202,7 +35334,7 @@ class AgriDrone3 {
 
                     this.rotors[i].targetRPM = 0;
 
-                    this.rotors[i].rpm = 0;
+                    this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
 
                 }
 
@@ -35585,7 +35717,7 @@ class AgriDrone3 {
 
                         this.rotors[i].targetRPM = 0;
 
-                        this.rotors[i].rpm = 0;
+                        this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
 
                     }
 
@@ -35709,7 +35841,7 @@ class AgriDrone3 {
 
                         this.rotors[i].targetRPM = 0;
 
-                        this.rotors[i].rpm = 0;
+                        this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
 
                     }
 
@@ -35984,7 +36116,7 @@ class AgriDrone3 {
 
                             this.rotors[i].targetRPM = 0;
 
-                            this.rotors[i].rpm = 0;
+                            this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
 
                         }
 
@@ -36842,7 +36974,7 @@ class AgriDrone3 {
 
                             this.rotors[i].targetRPM = 0;
 
-                            this.rotors[i].rpm = 0;
+                            this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
 
                         }
 
@@ -38617,7 +38749,7 @@ class AgriDrone3 {
         if (this.payloadType === 'spreader' && this.isSpraying) {
             const disc = (this.group && this.group.userData && this.group.userData.spreaderDisc);
             if (disc) {
-                disc.rotation.y += 45.0 * dt;
+                disc.rotation.y -= 45.0 * dt;
             }
         }
 
@@ -40102,7 +40234,6 @@ class AgriDrone2 {
         this.isFlying = false;
         for (let i = 0; i < this.rotors.length; i++) {
             this.rotors[i].targetRPM = 0;
-            this.rotors[i].rpm = 0;
         }
         if (window.app) {
             if (typeof window.app.showHUDAlert === 'function') {
@@ -40306,8 +40437,8 @@ class AgriDrone2 {
         if (!this.isFlying && !this.isArmed) {
             for (let i = 0; i < 4; i++) {
                 this.rotors[i].targetRPM = 0;
-                this.rotors[i].rpm += (0 - this.rotors[i].rpm) * Math.min(1.0, safeDt * 12.0);
-                if (this.rotors[i].rpm < 5) this.rotors[i].rpm = 0;
+                if (this.rotors[i].rpm > 0) { const ds = (260.0 + this.rotors[i].rpm * 0.52) * safeDt; this.rotors[i].rpm = Math.max(0, this.rotors[i].rpm - ds); }
+
             }
             this.pitchAngle = 0;
             this.rollAngle = 0;
@@ -40376,7 +40507,7 @@ class AgriDrone2 {
                 this.rollAngle = 0;
                 for (let i = 0; i < 4; i++) {
                     this.rotors[i].targetRPM = 0;
-                    this.rotors[i].rpm = 0;
+                    this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
                 }
                 if (window.app && typeof window.app.updateTakeoffUI === 'function') {
                     window.app.updateTakeoffUI();
@@ -40556,7 +40687,7 @@ class AgriDrone2 {
                     this.rollAngle = 0;
                     for (let i = 0; i < 4; i++) {
                         this.rotors[i].targetRPM = 0;
-                        this.rotors[i].rpm = 0;
+                        this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
                     }
                     this.targetAltitude = 2.4;
                     if (window.app && typeof window.app.updateTakeoffUI === 'function') {
@@ -40608,7 +40739,7 @@ class AgriDrone2 {
                     this.acceleration.set(0, 0, 0);
                     for (let i = 0; i < 4; i++) {
                         this.rotors[i].targetRPM = 0;
-                        this.rotors[i].rpm = 0;
+                        this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
                     }
                     if (window.app && typeof window.app.updateTakeoffUI === 'function') {
                         window.app.updateTakeoffUI();
@@ -40733,7 +40864,7 @@ class AgriDrone2 {
                         this.acceleration.set(0, 0, 0);
                         for (let i = 0; i < 4; i++) {
                             this.rotors[i].targetRPM = 0;
-                            this.rotors[i].rpm = 0;
+                            this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
                         }
                         if (window.app && typeof window.app.updateTakeoffUI === 'function') {
                             window.app.updateTakeoffUI();
@@ -41067,7 +41198,7 @@ class AgriDrone2 {
                         this.rollAngle = 0;
                         for (let i = 0; i < 4; i++) {
                             this.rotors[i].targetRPM = 0;
-                            this.rotors[i].rpm = 0;
+                            this.rotors[i].rpm = Math.max(this.rotors[i].rpm || 0, 1350);
                         }
                         this.targetAltitude = minLandingSkidY + 2.4;
                         if (window.app) {
@@ -52001,6 +52132,92 @@ shader.fragmentShader = shader.fragmentShader.replace(
             minX: dockWorldX - 0.27, maxX: dockWorldX + 0.27,
             minY: 0.0, maxY: 0.36, minZ: dockWorldZ - 0.22, maxZ: dockWorldZ + 0.22
         };
+        // C. TARIMA CON COSTALES BLANCOS DE FERTILIZANTE GRANULADO JUNTO A LA CAMIONETA
+        const sacksGroup = new THREE.Group();
+        sacksGroup.name = 'Costales_Granulados_Tarima';
+        const sacksBaseX = -19.55;
+        const sacksBaseZ = 2.15;
+        this._defaultSacksX = sacksBaseX;
+        this._defaultSacksZ = sacksBaseZ;
+        sacksGroup.position.set(sacksBaseX, 0.0, sacksBaseZ);
+        this.sacksWorldPos = new THREE.Vector3(sacksBaseX, 0.0, sacksBaseZ);
+
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b623b, roughness: 0.88, metalness: 0.02 });
+        const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x6b492b, roughness: 0.92, metalness: 0.02 });
+        // 3 patines inferiores
+        [-0.32, 0.0, 0.32].forEach(pz => {
+            const runner = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.075, 0.095), woodDarkMat);
+            runner.position.set(0, 0.0375, pz);
+            runner.castShadow = true;
+            runner.receiveShadow = true;
+            sacksGroup.add(runner);
+        });
+        // 6 tablas superiores de tarima
+        for (let ti = 0; ti < 6; ti++) {
+            const tz = -0.375 + ti * 0.15;
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.024, 0.115), woodMat);
+            slat.position.set(0, 0.087, tz);
+            slat.castShadow = true;
+            slat.receiveShadow = true;
+            sacksGroup.add(slat);
+        }
+
+        const sackMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xf2f5f8).convertSRGBToLinear(),
+            roughness: 0.82,
+            metalness: 0.02
+        });
+        const sackBandBlueMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1f6fb2).convertSRGBToLinear(),
+            roughness: 0.65,
+            metalness: 0.04
+        });
+        const sackBandGreenMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x2d8a4e).convertSRGBToLinear(),
+            roughness: 0.65,
+            metalness: 0.04
+        });
+        const buildWhiteSack = (isAltBand) => {
+            const sg = new THREE.Group();
+            const body = new THREE.Mesh(createRoundedBox(0.50, 0.16, 0.34, 0.068, 4), sackMat);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            sg.add(body);
+            const band = new THREE.Mesh(
+                createRoundedBox(0.506, 0.044, 0.352, 0.012, 2),
+                isAltBand ? sackBandGreenMat : sackBandBlueMat
+            );
+            band.position.y = 0.02;
+            sg.add(band);
+            [-0.245, 0.245].forEach(ex => {
+                const crimp = new THREE.Mesh(createRoundedBox(0.032, 0.055, 0.30, 0.012, 2), sackMat);
+                crimp.position.set(ex, 0.0, 0.0);
+                sg.add(crimp);
+            });
+            return sg;
+        };
+
+        // 8 costales blancos apilados (2 capas de 4)
+        const sackOffsets = [
+            [-0.27, 0.18, -0.20, 0.06, false],
+            [ 0.27, 0.18, -0.20, -0.05, true],
+            [-0.27, 0.18,  0.20, -0.04, true],
+            [ 0.27, 0.18,  0.20,  0.07, false],
+            [-0.26, 0.33, -0.19, -0.06, true],
+            [ 0.26, 0.33, -0.19,  0.05, false],
+            [-0.25, 0.33,  0.19,  0.08, false],
+            [ 0.25, 0.33,  0.19, -0.07, true]
+        ];
+        sackOffsets.forEach(([sx, sy, sz, rotY, alt]) => {
+            const sk = buildWhiteSack(alt);
+            sk.position.set(sx, sy, sz);
+            sk.rotation.y = rotY;
+            sacksGroup.add(sk);
+        });
+
+        this.stagingSacksGroup = sacksGroup;
+        this.stagingGroup.add(sacksGroup);
+
         this.groundEquipmentObstacles = [this._defaultDrumObstacle, this._defaultGeneratorObstacle, this._defaultBatteryDockObstacle];
         this.updateBatteryStationBoard(true);
     }
@@ -52146,8 +52363,15 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (this.batteryStation && this.batteryStation.inHandReady && this.batteryStation.inHandReady.mesh) {
             this.batteryStation.inHandReady.mesh.visible = !enabled;
         }
+        if (this.batteryStation && this.batteryStation.parkedAtHome && this.batteryStation.parkedAtHome.mesh) {
+            this.batteryStation.parkedAtHome.mesh.visible = !enabled;
+        }
         if (this.stagingMixerGroup && this._defaultStagingMixerZ !== undefined) {
             this.stagingMixerGroup.position.z = enabled ? 3.05 : this._defaultStagingMixerZ;
+        }
+        if (this.stagingSacksGroup && this._defaultSacksZ !== undefined) {
+            this.stagingSacksGroup.position.z = enabled ? 3.05 : this._defaultSacksZ;
+            if (this.sacksWorldPos) this.sacksWorldPos.z = this.stagingSacksGroup.position.z;
         }
         if (this._enlargedTruckObstacle && this._defaultTruckObstacle) {
             this.truckObstacle = enabled ? this._enlargedTruckObstacle : this._defaultTruckObstacle;
@@ -52824,6 +53048,45 @@ shader.fragmentShader = shader.fragmentShader.replace(
         serviceSprite.renderOrder = 25;
         botRoot.add(serviceSprite);
 
+        // Costal blanco llevado en ambas manos durante llenado de tanque de granulados
+        const carriedSackMesh = new THREE.Group();
+        carriedSackMesh.name = 'Lia_Costal_Blanco_Activo';
+        const cSackMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xf4f7fa).convertSRGBToLinear(),
+            roughness: 0.78,
+            metalness: 0.02
+        });
+        const cBandMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0x1f6fb2).convertSRGBToLinear(),
+            roughness: 0.62,
+            metalness: 0.04
+        });
+        const cBody = new THREE.Mesh(createRoundedBox(0.42, 0.24, 0.24, 0.068, 4), cSackMat);
+        cBody.castShadow = true;
+        carriedSackMesh.add(cBody);
+        const cBand = new THREE.Mesh(createRoundedBox(0.426, 0.052, 0.252, 0.015, 2), cBandMat);
+        carriedSackMesh.add(cBand);
+        carriedSackMesh.position.set(0, 0.36, 0.32);
+        carriedSackMesh.visible = false;
+        bodyGroup.add(carriedSackMesh);
+
+        // Chorro animado de granulos blancos cayendo del costal a la boca abierta de la tolva
+        const pourStreamGroup = new THREE.Group();
+        pourStreamGroup.name = 'Lia_Chorro_Granulos_Blancos';
+        pourStreamGroup.visible = false;
+        const pourMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pourGeo = new THREE.SphereGeometry(0.016, 6, 6);
+        const pourDrops = [];
+        for (let pi = 0; pi < 18; pi++) {
+            const pm = new THREE.Mesh(pourGeo, pourMat);
+            pm.userData.phase = pi / 18;
+            pm.userData.jx = ((pi * 37) % 11 - 5) * 0.010;
+            pm.userData.jz = ((pi * 53) % 11 - 5) * 0.010;
+            pourStreamGroup.add(pm);
+            pourDrops.push(pm);
+        }
+        this.scene.add(pourStreamGroup);
+
         this.serviceBot = {
             root: botRoot,
             bodyGroup,
@@ -52841,6 +53104,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             gunNozzleBaseWorld,
             gunMatMetal,
             portFillRingMesh,
+            carriedSackMesh,
+            pourStreamGroup,
+            pourDrops,
             fillSpoutMesh: null,
             lastSpoutTipWorldPos: null,
             dynamicFillHoseMesh: null,
@@ -52901,12 +53167,71 @@ shader.fragmentShader = shader.fragmentShader.replace(
         return { minX: -17.45, maxX: -16.05, minZ: -3.65, maxZ: -1.72 };
     }
 
-    getServiceBotObstacleRects() {
+    getServiceBotDroneRect(drone = null) {
+        const d = drone || ((typeof window !== 'undefined' && window.app && window.app.drone) ? window.app.drone : null);
+        if (!d || d.isFlying || !d.position) return null;
+        const m = String(d.currentModel || 'T55').toUpperCase();
+        const half = (m === 'TFFFF') ? 1.68 : ((m === 'T25P' || m === 'M3M') ? 1.22 : 1.45);
+        return {
+            minX: d.position.x - half,
+            maxX: d.position.x + half,
+            minZ: d.position.z - half,
+            maxZ: d.position.z + half,
+            half: half
+        };
+    }
+
+    getServiceBotObstacleRects(excludeDrone = false) {
         const rects = [this.getServiceBotIslandRect()];
         if (this.stagingGeneratorGroup && this.stagingGeneratorGroup.visible) {
             rects.push(this.getServiceBotGeneratorRect());
         }
+        if (!excludeDrone) {
+            const dRect = this.getServiceBotDroneRect();
+            if (dRect) rects.push(dRect);
+        }
         return rects;
+    }
+
+    /**
+     * Deja la bateria lista (100%) en el piso exactamente donde estaba parada Lia
+     * para que tenga ambas manos libres durante el llenado de liquido o granulados.
+     */
+    parkReadyBatteryOnGround(spotPos) {
+        const sb = this.serviceBot;
+        const bs = this.batteryStation;
+        if (!sb || !bs) return false;
+        const ready = bs.inHandReady || bs.resting;
+        if (!ready || !ready.mesh || bs.parkedAtHome) return false;
+        const px = (spotPos && typeof spotPos.x === 'number') ? spotPos.x : sb.homePos.x;
+        const pz = (spotPos && typeof spotPos.z === 'number') ? spotPos.z : sb.homePos.z;
+        const py = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(px, pz).groundY
+            : 0.0;
+        const isTFFFF = !!(this.resupplyStationGroup && this.resupplyStationGroup.visible);
+        this.scene.add(ready.mesh);
+        ready.mesh.position.set(px, py + 0.02, pz);
+        ready.mesh.rotation.set(0, sb.homeYaw || 1.38, 0);
+        ready.mesh.visible = !isTFFFF;
+        ready.role = 'parked_home';
+        bs.parkedAtHome = ready;
+        bs.inHandReady = null;
+        this.updateBatteryStationBoard(true);
+        return true;
+    }
+
+    /**
+     * Recoge la bateria que Lia dejo en el piso al terminar el llenado y regresar a su puesto.
+     */
+    pickupParkedBatteryFromGround() {
+        const bs = this.batteryStation;
+        if (!bs || !bs.parkedAtHome) return false;
+        const bat = bs.parkedAtHome;
+        bs.parkedAtHome = null;
+        bs.inHandReady = bat;
+        bs.resting = bat;
+        this.attachReadyBatteryToBotHand();
+        return true;
     }
 
     /**
@@ -53107,6 +53432,16 @@ shader.fragmentShader = shader.fragmentShader.replace(
         if (this.stagingGeneratorGroup && this.stagingGeneratorGroup.visible) {
             pushOut(this.getServiceBotGeneratorRect());
         }
+        const dRect = this.getServiceBotDroneRect();
+        if (dRect) {
+            const innerMargin = 0.04;
+            pushOut({
+                minX: dRect.minX + innerMargin,
+                maxX: dRect.maxX - innerMargin,
+                minZ: dRect.minZ + innerMargin,
+                maxZ: dRect.maxZ - innerMargin
+            });
+        }
     }
 
     /**
@@ -53153,6 +53488,8 @@ shader.fragmentShader = shader.fragmentShader.replace(
         }
 
         if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') sb.serviceJob.drone.setTankCapOpen(0);
+        if (sb.carriedSackMesh) sb.carriedSackMesh.visible = false;
+        if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
         this._updateDynamicFillHose(false, null, null);
         if (sb.serviceSprite) sb.serviceSprite.visible = false;
         if (this.batteryStation && this.batteryStation.inHandReady && this.batteryStation.inHandReady.mesh) {
@@ -53260,35 +53597,68 @@ shader.fragmentShader = shader.fragmentShader.replace(
             }
         }
 
-        // Posicion mundial exacta de la boca del tanque bajo la tapa naranja
+        const isSpreaderFill = (isWaterMode && drone.payloadType === 'spreader');
+        const allObstacles = this.getServiceBotObstacleRects(false);
+        const droneRect = this.getServiceBotDroneRect(drone);
+        const droneHalf = droneRect ? droneRect.half : 1.45;
+        const standOutDist = droneHalf + 0.24;
+
+        // Posicion mundial exacta de la boca del tanque (tapa naranja o tolva de granulados)
         const portPos = (typeof drone.getTankFillPortWorldPos === 'function')
             ? drone.getTankFillPortWorldPos()
             : new THREE.Vector3(drone.position.x, drone.position.y + 0.34, drone.position.z);
 
-        // Posicionar al robot al costado de la boca del tanque (orientado hacia el mezclador SBP)
-        const mixerOut = this.getSBPMixerHoseOutletWorldPos();
-        let sideDx = mixerOut.x - portPos.x;
-        let sideDz = mixerOut.z - portPos.z;
-        let sideLen = Math.hypot(sideDx, sideDz);
-        if (sideLen < 0.2) { sideDx = -1; sideDz = 0; sideLen = 1; }
-        sideDx /= sideLen; sideDz /= sideLen;
-        const islandRect = this.getServiceBotIslandRect();
-        const fillStandX = portPos.x + sideDx * 0.78;
-        const fillStandZ = portPos.z + sideDz * 0.78;
-        const fillStandY = (typeof this.getSurfaceElevationBelow === 'function')
-            ? this.getSurfaceElevationBelow(fillStandX, fillStandZ).groundY
-            : 0.0;
-        const safeFillStand = this._clampPointOutsideRect(new THREE.Vector3(fillStandX, fillStandY, fillStandZ), islandRect, 0.28);
-
         const dx = drone.position.x;
         const dz = drone.position.z;
         const yaw = drone.yawAngle || 0;
-        const batStandX = dx - Math.sin(yaw) * 1.28 - Math.cos(yaw) * 0.42;
-        const batStandZ = dz - Math.cos(yaw) * 1.28 + Math.sin(yaw) * 0.42;
+
+        // Posicionar al robot ESTRICTAMENTE fuera del cuadrado del dron sin importar su rumbo (0..360 deg)
+        const mixerOut = this.getSBPMixerHoseOutletWorldPos();
+        const sacksPos = this.sacksWorldPos ? this.sacksWorldPos.clone() : new THREE.Vector3(-19.55, 0.0, 2.15);
+        const refSrc = isSpreaderFill ? sacksPos : mixerOut;
+
+        let sideDx = portPos.x - dx;
+        let sideDz = portPos.z - dz;
+        let sideLen = Math.hypot(sideDx, sideDz);
+        if (sideLen < 0.25) {
+            sideDx = refSrc.x - dx;
+            sideDz = refSrc.z - dz;
+            sideLen = Math.hypot(sideDx, sideDz);
+        }
+        if (sideLen < 0.2) { sideDx = -1; sideDz = 0; sideLen = 1; }
+        sideDx /= sideLen; sideDz /= sideLen;
+
+        const maxComp = Math.max(Math.abs(sideDx), Math.abs(sideDz)) || 1.0;
+        const fillDist = standOutDist / maxComp;
+        const fillStandX = dx + sideDx * fillDist;
+        const fillStandZ = dz + sideDz * fillDist;
+        const fillStandY = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(fillStandX, fillStandZ).groundY
+            : 0.0;
+        let safeFillStand = new THREE.Vector3(fillStandX, fillStandY, fillStandZ);
+        allObstacles.forEach(r => { safeFillStand = this._clampPointOutsideRect(safeFillStand, r, 0.26); });
+
+        // Posicion segura para cambio de bateria fuera de droneRect desde cualquier rumbo yaw
+        let bDirX = -Math.sin(yaw) * 1.28 - Math.cos(yaw) * 0.42;
+        let bDirZ = -Math.cos(yaw) * 1.28 + Math.sin(yaw) * 0.42;
+        const bLen = Math.hypot(bDirX, bDirZ) || 1.0;
+        bDirX /= bLen; bDirZ /= bLen;
+        const bMaxComp = Math.max(Math.abs(bDirX), Math.abs(bDirZ)) || 1.0;
+        const batDist = Math.max(1.55, standOutDist) / bMaxComp;
+        const batStandX = dx + bDirX * batDist;
+        const batStandZ = dz + bDirZ * batDist;
         const batStandY = (typeof this.getSurfaceElevationBelow === 'function')
             ? this.getSurfaceElevationBelow(batStandX, batStandZ).groundY
             : 0.0;
-        const safeBatStand = this._clampPointOutsideRect(new THREE.Vector3(batStandX, batStandY, batStandZ), islandRect, 0.28);
+        let safeBatStand = new THREE.Vector3(batStandX, batStandY, batStandZ);
+        allObstacles.forEach(r => { safeBatStand = this._clampPointOutsideRect(safeBatStand, r, 0.26); });
+
+        // Punto despejado junto a la tarima de costales blancos
+        let safeSacksStand = new THREE.Vector3(sacksPos.x + 0.05, 0.0, sacksPos.z + 1.05);
+        safeSacksStand.y = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(safeSacksStand.x, safeSacksStand.z).groundY
+            : 0.0;
+        allObstacles.forEach(r => { safeSacksStand = this._clampPointOutsideRect(safeSacksStand, r, 0.26); });
 
         const dockPos = (this.batteryStation && this.batteryStation.dockWorldPos)
             ? this.batteryStation.dockWorldPos
@@ -53317,6 +53687,10 @@ shader.fragmentShader = shader.fragmentShader.replace(
             mode: isBatteryMode ? 'battery' : 'water',
             dronePos: drone.position.clone(),
             portPos: portPos.clone(),
+            isSpreaderFill,
+            sacksPos: sacksPos.clone(),
+            sacksStandPos: safeSacksStand,
+            fillFlowKgMin: 120.0,
             mixerOutPos: mixerOut.clone(),
             mixerStandPos: safeMixerStand,
             batStandPos: safeBatStand,
@@ -53363,10 +53737,20 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 this.setServiceBotRoute(sb.serviceJob.dockStandPos);
             }
         } else {
-            sb.state = 'service_walk_to_mixer';
-            this.setServiceBotRoute(sb.serviceJob.mixerStandPos);
-            if (appRef && typeof appRef.showHUDAlert === 'function') {
-                appRef.showHUDAlert(`Robot yendo al mezclador ${sb.serviceJob.mixerCode} para desenrollar manguera (${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
+            // Dejar bateria lista en el piso donde estaba parada Lia antes de salir a llenar
+            this.parkReadyBatteryOnGround(sb.root.position);
+            if (isSpreaderFill) {
+                sb.state = 'service_walk_to_sacks';
+                this.setServiceBotRoute(sb.serviceJob.sacksStandPos);
+                if (appRef && typeof appRef.showHUDAlert === 'function') {
+                    appRef.showHUDAlert('Lia dejo la bateria en su puesto y va por costales blancos para llenar granulados.', 2800, '');
+                }
+            } else {
+                sb.state = 'service_walk_to_mixer';
+                this.setServiceBotRoute(sb.serviceJob.mixerStandPos);
+                if (appRef && typeof appRef.showHUDAlert === 'function') {
+                    appRef.showHUDAlert(`Lia dejo la bateria en su puesto y va al mezclador ${sb.serviceJob.mixerCode} (${sb.serviceJob.fillFlowLMin} L/min).`, 2800, '');
+                }
             }
         }
         sb.serviceSprite.visible = false;
@@ -53540,6 +53924,9 @@ shader.fragmentShader = shader.fragmentShader.replace(
             bs.carried = null;
             this.attachReadyBatteryToBotHand();
         }
+        this.pickupParkedBatteryFromGround();
+        if (sb.carriedSackMesh) sb.carriedSackMesh.visible = false;
+        if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
         this._updateDynamicFillHose(false, null, null);
         if (sb.serviceSprite) sb.serviceSprite.visible = false;
         if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
@@ -53582,7 +53969,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                 bs.charging.pct = Math.min(100.0, bs.charging.pct + 4.5 * safeDt);
             }
             const blinkOn = (Math.sin(sb.idlePhase * 7.0) > 0);
-            [bs.charging, bs.inHandReady, bs.carriedLeft, bs.carriedRight].forEach(bat => {
+            [bs.charging, bs.inHandReady, bs.parkedAtHome, bs.carriedLeft, bs.carriedRight].forEach(bat => {
                 if (!bat || !bat.mesh || !bat.mesh.userData.leds) return;
                 const leds = bat.mesh.userData.leds;
                 const litBars = Math.ceil((bat.pct / 100.0) * 4);
@@ -53987,16 +54374,164 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     sb.state = 'service_return_home';
                     this.setServiceBotRoute(sb.homePos);
                 }
+            // --- FLUJO C: COSTALES BLANCOS -> ABRIR TOLVA -> VERTER GRANULADOS -> CERRAR -> DEVOLVER COSTAL ---
+            } else if (sb.state === 'service_walk_to_sacks') {
+                if (walkToward(job.sacksStandPos, 6.8, false, false)) {
+                    sb.state = 'service_grab_sack';
+                    job.phaseTimer = 0;
+                }
+            } else if (sb.state === 'service_grab_sack') {
+                const sp = job.sacksPos || this.sacksWorldPos || new THREE.Vector3(-19.55, 0, 2.15);
+                facePoint(sp.x, sp.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const reach = Math.sin(Math.min(1.0, job.phaseTimer / 0.65) * Math.PI);
+                sb.leftArmPivot.rotation.set(-0.92 - reach * 0.35, 0, 0.20);
+                sb.rightArmPivot.rotation.set(-0.92 - reach * 0.35, 0, -0.20);
+                if (job.phaseTimer >= 0.32 && sb.carriedSackMesh) {
+                    sb.carriedSackMesh.visible = true;
+                    sb.carriedSackMesh.position.set(0, 0.36, 0.32);
+                    sb.carriedSackMesh.rotation.set(0, 0, 0);
+                }
+                if (job.phaseTimer >= 0.65) {
+                    sb.state = 'service_walk_to_fill_sack';
+                    this.setServiceBotRoute(job.fillStandPos);
+                }
+            } else if (sb.state === 'service_walk_to_fill_sack') {
+                if (sb.carriedSackMesh) {
+                    sb.carriedSackMesh.visible = true;
+                    sb.carriedSackMesh.position.set(0, 0.36, 0.32);
+                    sb.carriedSackMesh.rotation.set(0, 0, 0);
+                }
+                if (walkToward(job.fillStandPos, 5.8, true, true)) {
+                    sb.state = 'service_open_sack_cap';
+                    job.phaseTimer = 0;
+                    if (typeof drone.getTankFillPortWorldPos === 'function') {
+                        job.portPos = drone.getTankFillPortWorldPos();
+                    }
+                }
+            } else if (sb.state === 'service_open_sack_cap') {
+                facePoint(job.portPos.x, job.portPos.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const openFrac = Math.min(1.0, job.phaseTimer / 0.50);
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(openFrac);
+                }
+                sb.leftArmPivot.rotation.set(-0.98, 0, 0.22);
+                sb.rightArmPivot.rotation.set(-1.18 - openFrac * 0.28, 0, -0.14);
+                if (job.phaseTimer >= 0.50) {
+                    sb.state = 'service_pour_sack';
+                    job.phaseTimer = 0;
+                }
+            } else if (sb.state === 'service_pour_sack') {
+                if (typeof drone.getTankFillPortWorldPos === 'function') {
+                    job.portPos = drone.getTankFillPortWorldPos();
+                }
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(1.0);
+                }
+                facePoint(job.portPos.x, job.portPos.z);
+                sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+                sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+                job.phaseTimer += safeDt;
+                const shake = Math.sin(job.phaseTimer * 7.5) * 0.04;
+                sb.leftArmPivot.rotation.set(-1.42 + shake, 0, 0.20);
+                sb.rightArmPivot.rotation.set(-1.42 - shake, 0, -0.20);
+                sb.bodyGroup.position.y = 0.56 + Math.sin(job.phaseTimer * 4.5) * 0.010;
+                if (sb.carriedSackMesh) {
+                    sb.carriedSackMesh.visible = true;
+                    sb.carriedSackMesh.position.set(0, 0.48, 0.56);
+                    sb.carriedSackMesh.rotation.set(1.08 + shake, 0, 0);
+                }
+                if (sb.pourStreamGroup && sb.pourDrops) {
+                    sb.pourStreamGroup.visible = true;
+                    const sackTop = new THREE.Vector3();
+                    if (sb.carriedSackMesh) {
+                        sb.carriedSackMesh.getWorldPosition(sackTop);
+                    } else {
+                        sackTop.set(job.portPos.x, job.portPos.y + 0.55, job.portPos.z);
+                    }
+                    const mouthPos = sackTop.clone().lerp(job.portPos, 0.35);
+                    mouthPos.y = Math.max(job.portPos.y + 0.30, sackTop.y - 0.04);
+                    for (let pi = 0; pi < sb.pourDrops.length; pi++) {
+                        const pm = sb.pourDrops[pi];
+                        const tFall = (pm.userData.phase + job.phaseTimer * 2.4) % 1.0;
+                        pm.position.set(
+                            THREE.MathUtils.lerp(mouthPos.x, job.portPos.x, tFall) + pm.userData.jx * (0.4 + tFall),
+                            THREE.MathUtils.lerp(mouthPos.y, job.portPos.y, tFall * tFall),
+                            THREE.MathUtils.lerp(mouthPos.z, job.portPos.z, tFall) + pm.userData.jz * (0.4 + tFall)
+                        );
+                    }
+                }
+
+                const rateKgPS = Math.max(0.8, (job.fillFlowKgMin || 120.0) / 60.0);
+                const capKg = drone.tankCapacity || 55.0;
+                drone.waterRemaining = Math.min(capKg, (drone.waterRemaining || 0) + rateKgPS * safeDt);
+                drone.totalMass = (drone.dryMass || 40) + drone.waterRemaining;
+                drone._tankEmptyAlertShown = false;
+                if (appRef && appRef.ui) {
+                    if (appRef.ui.sliderWaterVol) appRef.ui.sliderWaterVol.value = drone.waterRemaining;
+                    if (appRef.ui.dispWaterVol) appRef.ui.dispWaterVol.textContent = `${drone.waterRemaining.toFixed(1)} kg`;
+                }
+                if (drone.waterRemaining >= capKg - 0.005) {
+                    drone.waterRemaining = capKg;
+                    drone.totalMass = (drone.dryMass || 40) + capKg;
+                    if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
+                    if (sb.carriedSackMesh) {
+                        sb.carriedSackMesh.position.set(0, 0.36, 0.32);
+                        sb.carriedSackMesh.rotation.set(0, 0, 0);
+                    }
+                    sb.state = 'service_close_sack_cap';
+                    job.phaseTimer = 0;
+                }
+            } else if (sb.state === 'service_close_sack_cap') {
+                facePoint(job.portPos.x, job.portPos.z);
+                if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
+                job.phaseTimer += safeDt;
+                const closeFrac = Math.max(0.0, 1.0 - job.phaseTimer / 0.45);
+                if (typeof drone.setTankCapOpen === 'function') {
+                    drone.setTankCapOpen(closeFrac);
+                }
+                sb.rightArmPivot.rotation.set(-1.12 - closeFrac * 0.25, 0, -0.14);
+                if (job.phaseTimer >= 0.45) {
+                    if (typeof drone.setTankCapOpen === 'function') drone.setTankCapOpen(0);
+                    if (window.soundManager && typeof window.soundManager.playTankRefill === 'function') {
+                        window.soundManager.playTankRefill();
+                    }
+                    if (appRef && typeof appRef.showHUDAlert === 'function') {
+                        appRef.showHUDAlert(`Tanque de granulados llenado a ${Math.round(drone.tankCapacity || 55)} kg con costales.`, 3000, '');
+                    }
+                    sb.state = 'service_return_sack';
+                    this.setServiceBotRoute(job.sacksStandPos);
+                }
+            } else if (sb.state === 'service_return_sack') {
+                if (sb.carriedSackMesh) {
+                    sb.carriedSackMesh.visible = true;
+                    sb.carriedSackMesh.position.set(0, 0.36, 0.32);
+                    sb.carriedSackMesh.rotation.set(0, 0, 0);
+                }
+                if (walkToward(job.sacksStandPos, 6.6, true, true)) {
+                    if (sb.carriedSackMesh) sb.carriedSackMesh.visible = false;
+                    sb.state = 'service_return_home';
+                    this.setServiceBotRoute(sb.homePos);
+                }
             } else if (sb.state === 'service_return_home') {
                 this._updateDynamicFillHose(false, null, null);
+                if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
                 sb.serviceSprite.visible = false;
                 const holdReadyL = !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
                 if (walkToward(sb.homePos, 6.5, holdReadyL, false)) {
+                    if (sb.carriedSackMesh) sb.carriedSackMesh.visible = false;
+                    const pickedBack = this.pickupParkedBatteryFromGround();
+                    const finalHoldL = pickedBack || !!(bs && bs.inHandReady && bs.inHandReady.mesh && bs.inHandReady.mesh.visible);
                     sb.state = 'idle';
                     sb.root.rotation.y = sb.homeYaw;
                     sb.leftLegPivot.rotation.x = 0;
                     sb.rightLegPivot.rotation.x = 0;
-                    sb.leftArmPivot.rotation.set(holdReadyL ? -0.22 : 0, 0, holdReadyL ? 0.16 : 0);
+                    sb.leftArmPivot.rotation.set(finalHoldL ? -0.22 : 0, 0, finalHoldL ? 0.16 : 0);
                     sb.rightArmPivot.rotation.set(0, 0, 0);
                     sb.headGroup.rotation.set(0, 0, 0);
                     if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
@@ -72165,14 +72700,12 @@ class AgriSimulatorApp3 {
 
             // Despegue / Aterrizaje / Regreso a Casa (Tecla V o Barra Espaciadora)
 
-            if (e.code === 'KeyV' || e.code === 'Space') {
-
+            const isKeyV = (e.code === 'KeyV' || e.code === 'Space' || (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && e.key.toLowerCase() === 'v'));
+            if (isKeyV) {
+                if (e.repeat) return;
                 e.preventDefault();
-
                 this.handleTakeoffOrRTH();
-
                 return;
-
             }
 
 
@@ -74152,14 +74685,15 @@ updateCamera(dt = 0.016) {
                                     if (ud.t55BlurSideMat) ud.t55BlurSideMat.opacity = 0.0;
                                 }
                             }
-                            if (rpm >= 30) {
+                            if (rpm > 1) {
                                 const idleRPM = (CONFIG.drone && CONFIG.drone.idleRPM) || 600;
                                 const modelMaxRPM = (this.drone.currentModel === 'T100' || this.drone.currentModel === 'TFFFF') ? 3800 : ((CONFIG.drone && CONFIG.drone.maxRPM) || 3200);
                                 const rpmRatio = Math.min(1.0, Math.max(0.0, (rpm - idleRPM) / Math.max(1, modelMaxRPM - idleRPM)));
-                                const visualAngularSpeed = (15.0 + (this.drone.isFlying ? 26.0 : 38.0) * rpmRatio) * dir;
+                                const lowScale = Math.min(1.0, rpm / 600.0);
+                                const visualAngularSpeed = (15.0 + (this.drone.isFlying ? 26.0 : 38.0) * rpmRatio) * lowScale * dir;
                                 rHub.rotation.y += visualAngularSpeed * dt;
                             }
-                        } else if (rpm < 30) {
+                        } else if (rpm <= 1) {
                             if (blurDisc) {
                                 blurDisc.visible = false;
                                 blurDisc.material.opacity = 0.0;
@@ -74168,15 +74702,16 @@ updateCamera(dt = 0.016) {
                             const idleRPM = (CONFIG.drone && CONFIG.drone.idleRPM) || 600;
                             const modelMaxRPM = (this.drone.currentModel === 'T100' || this.drone.currentModel === 'TFFFF') ? 3800 : ((CONFIG.drone && CONFIG.drone.maxRPM) || 3200);
                             const rpmRatio = Math.min(1.0, Math.max(0.0, (rpm - idleRPM) / Math.max(1, modelMaxRPM - idleRPM)));
+                            const lowScale = Math.min(1.0, rpm / 600.0);
+                            const blurFade = Math.min(1.0, Math.max(0.0, (rpm - 180.0) / 360.0));
 
                             if (blurDisc) {
-                                blurDisc.visible = true;
-                                blurDisc.material.opacity = THREE.MathUtils.lerp(0.08, 0.56, rpmRatio);
+                                blurDisc.visible = (blurFade > 0.02);
+                                blurDisc.material.opacity = THREE.MathUtils.lerp(0.08, 0.56, rpmRatio) * blurFade;
                             }
 
-                            // Velocidad angular visual continua estrictamente < 60°/frame para garantizar giro fluido sin saltos
-                            // Escala directamente con las RPM reales individuales del motor (visibilidad inmediata en cada maniobra)
-                            const visualAngularSpeed = (14.0 + 42.0 * rpmRatio) * dir;
+                            // Velocidad angular visual continua escalada suavemente hasta detenerse por completo
+                            const visualAngularSpeed = (14.0 + 42.0 * rpmRatio) * lowScale * dir;
                             rHub.rotation.y += visualAngularSpeed * dt;
                         }
                     }
@@ -74370,17 +74905,8 @@ updateCamera(dt = 0.016) {
                     const skidH = (typeof this.drone.getSkidHalfHeight === 'function') ? this.drone.getSkidHalfHeight() : 0.438;
                     const hDist = Math.hypot(this.drone.position.x - dockLive.x, this.drone.position.z - dockLive.z);
                     const vDist = Math.abs(this.drone.position.y - (dockLive.y + skidH));
-                    const isDocked = (!this.drone.isFlying && hDist <= 2.35 && vDist <= 0.65);
+                    const isDocked = (!this.drone.isFlying && !this.drone.isArmed && hDist <= 2.35 && vDist <= 0.65);
                     if (isDocked) {
-                        if (this.drone.isArmed) {
-                            this.drone.isArmed = false;
-                            if (this.drone.rotors) {
-                                for (let ri = 0; ri < this.drone.rotors.length; ri++) {
-                                    this.drone.rotors[ri].targetRPM = 0;
-                                    this.drone.rotors[ri].rpm = 0;
-                                }
-                            }
-                        }
                         let refillingAny = false;
                         const cap = this.drone.tankCapacity || 0;
                         if (this.drone.payloadType !== 'cargo' && cap > 0 && (this.drone.waterRemaining || 0) < cap - 0.001) {
