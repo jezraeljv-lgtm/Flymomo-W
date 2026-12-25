@@ -13327,10 +13327,20 @@ const CONFIG = {
         calculateSwathWidth: function(altitude, speedMs = 5.5, flowRateLMin = 6.0, droneModel = null) {
             const H = Math.max(0.5, altitude);
             let modelKey = String(droneModel || ((typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || '')).toUpperCase();
-            const isTFFFFSpreader = (modelKey === 'TFFFF' && typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
-            const spec = isTFFFFSpreader
-                ? { minW: 6.0, maxW: 13.0, points: [[1.5, 6.5], [2.5, 9.5], [3.5, 11.6], [4.5, 12.7], [5.5, 13.0]] }
-                : this.getModelSwathSpec(droneModel);
+            const isSpreaderMode = (typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+            let spec;
+            if (isSpreaderMode && modelKey !== 'M3M') {
+                if (modelKey === 'TFFFF') {
+                    spec = { minW: 6.0, maxW: 13.0, points: [[1.5, 6.5], [2.5, 9.5], [3.5, 11.6], [4.5, 12.7], [5.5, 13.0]] };
+                } else if (modelKey === 'T25P' || modelKey === 'T25') {
+                    spec = { minW: 3.5, maxW: 8.0, points: [[1.5, 4.0], [2.5, 6.0], [3.5, 7.4], [4.5, 8.0]] };
+                } else {
+                    // T55, T70P, T100, TFFF: franja maxima estricta de 10.0 m en modo granulado
+                    spec = { minW: 4.0, maxW: 10.0, points: [[1.5, 5.0], [2.5, 7.5], [3.5, 9.0], [4.5, 10.0]] };
+                }
+            } else {
+                spec = this.getModelSwathSpec(droneModel);
+            }
             if (spec && spec.isMultispectral) {
                 // Huella óptica real de cámara multiespectral Mavic 3M (HFOV 61.2° -> W = 2*H*tan(30.6°))
                 const halfRad = ((spec.hfovDeg || 61.2) * 0.5) * (Math.PI / 180.0);
@@ -13362,10 +13372,12 @@ const CONFIG = {
          */
         calculateVisualSwathWidth: function(effectiveSwathM, droneModel = null) {
             const modelKey = String(droneModel || ((typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || '')).toUpperCase();
-            const isTFFFFSpreader = (modelKey === 'TFFFF' && typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
-            const spec = isTFFFFSpreader
-                ? { minW: 6.0, maxW: 13.0 }
-                : this.getModelSwathSpec(droneModel);
+            const isSpreaderMode = (typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+            if (isSpreaderMode && modelKey !== 'M3M') {
+                const capW = (modelKey === 'TFFFF') ? 13.0 : ((modelKey === 'T25P' || modelKey === 'T25') ? 8.0 : 10.0);
+                return Math.max(0.5, Math.min(capW, effectiveSwathM || capW));
+            }
+            const spec = this.getModelSwathSpec(droneModel);
             if (spec && spec.isMultispectral) {
                 return Math.max(spec.minW, Math.min(spec.maxW, effectiveSwathM || 4.0));
             }
@@ -15482,7 +15494,8 @@ class HeatmapSystem {
         this.visibleState = !!visible;
         const isDye = !!(CONFIG.spray && CONFIG.spray.dyeEnabled);
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
-        this.mesh.visible = this.visibleState && (waterColorOn || isDye);
+        const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+        this.mesh.visible = this.visibleState && !isSpreaderNow && (waterColorOn || isDye);
         if (typeof window !== 'undefined' && window.app && window.app.spray && typeof window.app.spray.setDepositedGranulesVisible === 'function') {
             window.app.spray.setDepositedGranulesVisible(this.visibleState);
         }
@@ -15494,8 +15507,9 @@ class HeatmapSystem {
     setWaterColorEnabled(enabled) {
         const isDye = !!(CONFIG.spray && CONFIG.spray.dyeEnabled);
         const waterColorOn = !!enabled;
+        const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
         if (this.mesh) {
-            this.mesh.visible = (this.visibleState !== false) && (waterColorOn || isDye);
+            this.mesh.visible = (this.visibleState !== false) && !isSpreaderNow && (waterColorOn || isDye);
         }
     }
 }
@@ -15747,9 +15761,11 @@ class MassPacketAggregator {
         if (isSpreader) {
             const origin = nozzles[0];
             const modelId = (typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.currentModel) || 'T55';
-            const isWideTFFFF = (String(modelId).toUpperCase() === 'TFFFF');
+            const modelUpper = String(modelId).toUpperCase();
+            const isWideTFFFF = (modelUpper === 'TFFFF');
+            const isT25PSp = (modelUpper === 'T25P' || modelUpper === 'T25');
             const flowNorm = Math.max(0.25, Math.min(1.0, (ctx.flowRateLMin || 150.0) / 300.0));
-            const omegaSpiralDep = -16.5;
+            const omegaSpiralDep = 16.5;
             this._spreaderPhase = ((this._spreaderPhase || 0.0) + omegaSpiralDep * flushDt) % (Math.PI * 2);
             const rLen = Math.hypot(this._scratchRight.x, this._scratchRight.z) || 1.0;
             const rX = this._scratchRight.x / rLen;
@@ -15775,12 +15791,16 @@ class MassPacketAggregator {
                 let rSpd, tSpd, aSpd;
                 if (isWideTFFFF) {
                     const latBias = 0.76 + 0.30 * Math.abs(cosPhi);
-                    rSpd = (5.9 + 2.0 * flowNorm) * latBias;
-                    tSpd = 2.1 + 0.9 * flowNorm;
+                    rSpd = (9.6 + 4.4 * flowNorm) * latBias;
+                    tSpd = 3.8 + 1.8 * flowNorm;
                     aSpd = 0.72;
+                } else if (isT25PSp) {
+                    rSpd = (8.8 + 3.6 * flowNorm) * 0.80;
+                    tSpd = (5.0 + 1.8 * flowNorm) * 0.80;
+                    aSpd = 1.95;
                 } else {
-                    rSpd = 4.8 + 2.5 * flowNorm;
-                    tSpd = 3.3 + 1.5 * flowNorm;
+                    rSpd = 8.8 + 3.6 * flowNorm;
+                    tSpd = 5.0 + 1.8 * flowNorm;
                     aSpd = 1.95;
                 }
                 for (let c = 0; c < classes.length; c++) {
@@ -15792,9 +15812,9 @@ class MassPacketAggregator {
                         x: origin.x + radX * 0.135,
                         y: spawnY,
                         z: origin.z + radZ * 0.135,
-                        vx: this._scratchDown.x * aSpd + radX * rSpd - tanX * tSpd + velX * 0.55,
+                        vx: this._scratchDown.x * aSpd + radX * rSpd + tanX * tSpd + velX * 0.55,
                         vy: this._scratchDown.y * aSpd + velY * 0.25,
-                        vz: this._scratchDown.z * aSpd + radZ * rSpd - tanZ * tSpd + velZ * 0.55,
+                        vz: this._scratchDown.z * aSpd + radZ * rSpd + tanZ * tSpd + velZ * 0.55,
                         massKg: pkgMassKg,
                         initialMassKg: pkgMassKg,
                         diameterM: diamM,
@@ -15808,7 +15828,7 @@ class MassPacketAggregator {
                         washSlopeZ: 0.0,
                         isSpreader: true,
                         isWideTFFFFUrea: isWideTFFFF,
-                        swathWidthM: isWideTFFFF ? 13.0 : swathWidthM,
+                        swathWidthM: isWideTFFFF ? 13.0 : (isT25PSp ? Math.min(8.0, swathWidthM) : Math.min(10.0, swathWidthM)),
                         flowRateLMin: ctx.flowRateLMin || 0.0,
                         targetDoseLHa: ctx.targetDoseLHa || 70.0,
                         maxLifeS: 2.8
@@ -16083,8 +16103,8 @@ class MassPacketTransport {
                 washVz = Math.max(-16.0, Math.min(16.0, p.washSlopeZ * vDownAbs * washRamp));
             }
             if (p.isSpreader) {
-                // Fisica parabolica en espiral identica a SpraySystem.emitUreaGranule
-                const kDragU = p.isWideTFFFFUrea ? 0.42 : 0.62;
+                // Fisica parabolica en espiral con arrastre acotado (<=10m general, <=13m TFFFF)
+                const kDragU = p.isWideTFFFFUrea ? 2.40 : 2.85;
                 const gMultU = p.isWideTFFFFUrea ? 0.94 : 1.15;
                 const dragH = Math.exp(-kDragU * subDt);
                 const wEffX = airVel.x * 0.20;
@@ -17054,23 +17074,34 @@ class SpraySystem {
         // Salida exacta del borde de la campana negra giratoria (r ~ 13.5 cm)
         p.pos.addScaledVector(this.tempRadDir, 0.135);
 
-        // Velocidad centrifuga + tangencial giratoria (crea 6 brazos espirales continuos en caida parabolica)
+        // Velocidad centrifuga + tangencial giratoria invertida (<=10m general, <=13m TFFFF, <=8m T25P)
+        const isT25PUrea = !!(this.drone && (this.drone.currentModel === 'T25P' || this.drone.currentModel === 'T25'));
+        p.spreaderMaxRadius = isWideTFFFF ? 6.50 : (isT25PUrea ? 4.00 : 5.00);
+        p.spawnOriginX = originWorldPos.x;
+        p.spawnOriginZ = originWorldPos.z;
+        p.inheritVx = (this.drone && this.drone.velocity) ? (this.drone.velocity.x * 0.55) : 0.0;
+        p.inheritVz = (this.drone && this.drone.velocity) ? (this.drone.velocity.z * 0.55) : 0.0;
+
         let radialSpeed, swirlSpeed, axialSpeed;
         if (isWideTFFFF) {
-            // TFFFF: dispersion lateral calibrada hasta ~13 m de ancho (enfasis lateral |cosPhi|)
+            // TFFFF: dispersion lateral calibrada hasta 13.0 m de ancho (enfasis lateral |cosPhi|)
             const latBias = 0.76 + 0.30 * Math.abs(cosPhi);
-            radialSpeed = (5.9 + 2.0 * flowNorm) * latBias * (0.90 + Math.random() * 0.20);
-            swirlSpeed  = (2.1 + 0.9 * flowNorm) * (0.90 + Math.random() * 0.20);
+            radialSpeed = (9.6 + 4.4 * flowNorm) * latBias * (0.88 + Math.random() * 0.12);
+            swirlSpeed  = (3.8 + 1.8 * flowNorm) * (0.88 + Math.random() * 0.12);
             axialSpeed  = 0.42 + Math.random() * 0.58;
+        } else if (isT25PUrea) {
+            radialSpeed = (8.8 + 3.6 * flowNorm) * 0.80 * (0.88 + Math.random() * 0.12);
+            swirlSpeed  = (5.0 + 1.8 * flowNorm) * 0.80 * (0.88 + Math.random() * 0.12);
+            axialSpeed  = 1.45 + Math.random() * 1.15;
         } else {
-            radialSpeed = (4.8 + 2.5 * flowNorm) * (0.86 + Math.random() * 0.28);
-            swirlSpeed  = (3.3 + 1.5 * flowNorm) * (0.88 + Math.random() * 0.24);
+            radialSpeed = (8.8 + 3.6 * flowNorm) * (0.88 + Math.random() * 0.12);
+            swirlSpeed  = (5.0 + 1.8 * flowNorm) * (0.88 + Math.random() * 0.12);
             axialSpeed  = 1.45 + Math.random() * 1.15;
         }
 
         p.vel.copy(droneDownDir).multiplyScalar(axialSpeed);
         p.vel.addScaledVector(this.tempRadDir, radialSpeed);
-        p.vel.addScaledVector(this.tempTanDir, -swirlSpeed);
+        p.vel.addScaledVector(this.tempTanDir, swirlSpeed);
 
         if (this.drone && this.drone.velocity) {
             p.vel.addScaledVector(this.drone.velocity, 0.55);
@@ -17096,10 +17127,12 @@ class SpraySystem {
             const origin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
             if (!this.cachedDroneRight || this.cachedDroneRight.lengthSq() < 0.01) this.cachedDroneRight.set(1, 0, 0);
             if (!this.cachedDroneForward || this.cachedDroneForward.lengthSq() < 0.01) this.cachedDroneForward.set(0, 0, 1);
-            const omegaSpiral = -16.5;
+            const omegaSpiral = 16.5;
             const flowNow = (CONFIG.spray && CONFIG.spray.flowRate) ? CONFIG.spray.flowRate : 150.0;
             const flowNorm = Math.max(0.25, Math.min(1.0, flowNow / 300.0));
             const isWideTFFFFBurst = !!(this.drone && this.drone.currentModel === 'TFFFF');
+            const isT25PBurst = !!(this.drone && (this.drone.currentModel === 'T25P' || this.drone.currentModel === 'T25'));
+            const maxRadB = isWideTFFFFBurst ? 6.50 : (isT25PBurst ? 4.00 : 5.00);
             const burstCount = isWideTFFFFBurst ? 240 : 180;
             const basePhase = this.spreaderSpiralPhase || 0.0;
             for (let b = 0; b < burstCount; b++) {
@@ -17111,13 +17144,13 @@ class SpraySystem {
                 this.tempTanDir.copy(this.cachedDroneRight).multiplyScalar(-sinT).addScaledVector(this.cachedDroneForward, cosT);
                 const latBiasB = isWideTFFFFBurst ? (0.76 + 0.30 * Math.abs(cosT)) : 1.0;
                 const rSpd = isWideTFFFFBurst
-                    ? (5.9 + 2.0 * flowNorm) * latBiasB * (0.90 + Math.random() * 0.20)
-                    : (4.8 + 2.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                    ? (9.6 + 4.4 * flowNorm) * latBiasB * (0.88 + Math.random() * 0.12)
+                    : (8.8 + 3.6 * flowNorm) * (isT25PBurst ? 0.80 : 1.0) * (0.88 + Math.random() * 0.12);
                 const tSpd = isWideTFFFFBurst
-                    ? (2.1 + 0.9 * flowNorm) * (0.90 + Math.random() * 0.20)
-                    : (3.3 + 1.5 * flowNorm) * (0.90 + Math.random() * 0.20);
+                    ? (3.8 + 1.8 * flowNorm) * (0.88 + Math.random() * 0.12)
+                    : (5.0 + 1.8 * flowNorm) * (isT25PBurst ? 0.80 : 1.0) * (0.88 + Math.random() * 0.12);
                 const aSpd = isWideTFFFFBurst ? (0.42 + Math.random() * 0.55) : (1.45 + Math.random() * 0.85);
-                const kDragB = isWideTFFFFBurst ? 0.42 : 0.62;
+                const kDragB = isWideTFFFFBurst ? 2.40 : 2.85;
                 const gMultB = isWideTFFFFBurst ? 0.94 : 1.15;
                 const dragH = Math.exp(-kDragB * age);
                 const travelH = (1.0 - dragH) / kDragB;
@@ -17130,10 +17163,22 @@ class SpraySystem {
                 p.isUrea = true;
                 p.isUmbrella = false;
                 p.isWideTFFFFUrea = isWideTFFFFBurst;
+                p.spreaderMaxRadius = maxRadB;
+                p.spawnOriginX = origin.x;
+                p.spawnOriginZ = origin.z;
+                p.inheritVx = this.drone.velocity ? (this.drone.velocity.x * 0.55) : 0.0;
+                p.inheritVz = this.drone.velocity ? (this.drone.velocity.z * 0.55) : 0.0;
                 p.vortexMode = 0;
                 p.pendingDt = -1;
                 p.pos.copy(origin).addScaledVector(this.tempRadDir, 0.135 + rSpd * travelH);
-                p.pos.addScaledVector(this.tempTanDir, -tSpd * travelH);
+                p.pos.addScaledVector(this.tempTanDir, tSpd * travelH);
+                const bdx = p.pos.x - origin.x, bdz = p.pos.z - origin.z;
+                const bDist = Math.hypot(bdx, bdz);
+                if (bDist > maxRadB) {
+                    const sc = maxRadB / bDist;
+                    p.pos.x = origin.x + bdx * sc;
+                    p.pos.z = origin.z + bdz * sc;
+                }
                 p.pos.y -= (aSpd * age + 0.5 * CONFIG.gravity * gMultB * age * age);
                 if (this.drone.velocity) p.pos.addScaledVector(this.drone.velocity, 0.55 * age);
                 p.diameter = 0.0028;
@@ -17142,7 +17187,7 @@ class SpraySystem {
                 p.area = (Math.PI / 4.0) * Math.pow(0.0028, 2);
                 p.vel.copy(droneDown).multiplyScalar(aSpd + CONFIG.gravity * gMultB * age);
                 p.vel.addScaledVector(this.tempRadDir, rSpd * dragH);
-                p.vel.addScaledVector(this.tempTanDir, -tSpd * dragH);
+                p.vel.addScaledVector(this.tempTanDir, tSpd * dragH);
                 if (this.drone.velocity) p.vel.addScaledVector(this.drone.velocity, 0.55);
                 p.life = age;
                 p.maxLife = 2.40;
@@ -17452,7 +17497,7 @@ class SpraySystem {
 
             if (isSpreader) {
                 const sOrigin = (nozzlePositions && nozzlePositions.length > 0) ? nozzlePositions[0] : (this.drone.getSpreaderWorldPosition ? this.drone.getSpreaderWorldPosition() : this.drone.position);
-                const omegaSpiral = -16.5;
+                const omegaSpiral = 16.5;
                 if (this.spreaderSpiralPhase === undefined) this.spreaderSpiralPhase = 0.0;
                 const phaseStart = this.spreaderSpiralPhase;
                 this.spreaderSpiralPhase = phaseStart + omegaSpiral * safeDt;
@@ -17741,12 +17786,14 @@ class SpraySystem {
                 const effAirZ = u_aire.z * windInfluence + dispAirZ + washVz;
 
                 if (p.isUrea) {
-                    // Velocidad descendente fisica: perlas solidas siguen trayectoria parabolica real en espiral
-                    const kDragU = p.isWideTFFFFUrea ? 0.42 : 0.62;
+                    // Velocidad descendente fisica con arrastre calibrado (<=10m general, <=13m TFFFF, <=8m T25P)
+                    const kDragU = p.isWideTFFFFUrea ? 2.40 : 2.85;
                     const gMultU = p.isWideTFFFFUrea ? 0.94 : 1.15;
                     const dragH = Math.exp(-kDragU * stepDt);
-                    p.vel.x *= dragH;
-                    p.vel.z *= dragH;
+                    const ivx = p.inheritVx || 0.0;
+                    const ivz = p.inheritVz || 0.0;
+                    p.vel.x = (p.vel.x - ivx) * dragH + ivx;
+                    p.vel.z = (p.vel.z - ivz) * dragH + ivz;
                     p.vel.y -= CONFIG.gravity * gMultU * stepDt;
                     if (p.vel.y < -15.5) p.vel.y = -15.5;
                 } else if (p.isUmbrella && p.life < 0.26) {
@@ -17772,6 +17819,21 @@ class SpraySystem {
                 p.pos.x += p.vel.x * stepDt;
                 p.pos.y += p.vel.y * stepDt;
                 p.pos.z += p.vel.z * stepDt;
+
+                if (p.isUrea && p.spawnOriginX !== undefined && p.spreaderMaxRadius) {
+                    const axisX = p.spawnOriginX + (p.inheritVx || 0.0) * p.life;
+                    const axisZ = p.spawnOriginZ + (p.inheritVz || 0.0) * p.life;
+                    const rdx = p.pos.x - axisX;
+                    const rdz = p.pos.z - axisZ;
+                    const rDist = Math.hypot(rdx, rdz);
+                    if (rDist > p.spreaderMaxRadius) {
+                        const sc = p.spreaderMaxRadius / rDist;
+                        p.pos.x = axisX + rdx * sc;
+                        p.pos.z = axisZ + rdz * sc;
+                        p.vel.x = (p.inheritVx || 0.0) + (p.vel.x - (p.inheritVx || 0.0)) * 0.25;
+                        p.vel.z = (p.inheritVz || 0.0) + (p.vel.z - (p.inheritVz || 0.0)) * 0.25;
+                    }
+                }
 
                 // 5. Evaporación de gota (solo gotas líquidas, urea sólida no se evapora)
                 if (!p.isUrea) {
@@ -19420,9 +19482,18 @@ class MissionPlanner {
 
      */
 
-    recalculate() {
+    recalculate(forceClearCustom = false) {
 
-        this.customMappedMission = null;
+        if (this.customMappedMission && !forceClearCustom) {
+            if (!this.kpis) this.kpis = {};
+            this.kpis.hydro = this.calculateHydraulics();
+            this.updateModalUI();
+            return;
+        }
+
+        if (forceClearCustom) {
+            this.customMappedMission = null;
+        }
 
         this.kpis = this.calculateKPIs();
 
@@ -19863,7 +19934,7 @@ class MissionPlanner {
 
         // Vincular selectores y sliders interactivos con recálculo en tiempo real
 
-        this.bindInput('mp-select-plot', 'selectedPlot', 'change');
+        this.bindInput('mp-select-plot', 'selectedPlot', 'change', null, true);
 
         this.bindInput('mp-slider-dose', 'doseLHa', 'input', (v) => {
 
@@ -19986,7 +20057,7 @@ class MissionPlanner {
 
                 this.syncInputs();
 
-                this.recalculate();
+                this.recalculate(true);
 
             });
 
@@ -20006,7 +20077,7 @@ class MissionPlanner {
 
                 this.syncInputs();
 
-                this.recalculate();
+                this.recalculate(true);
 
             });
 
@@ -20024,7 +20095,7 @@ class MissionPlanner {
 
                 this.syncInputs();
 
-                this.recalculate();
+                this.recalculate(true);
 
             });
 
@@ -20044,7 +20115,7 @@ class MissionPlanner {
 
                 this.syncInputs();
 
-                this.recalculate();
+                this.recalculate(true);
 
             });
 
@@ -20064,7 +20135,7 @@ class MissionPlanner {
                     this.app.setPayloadType('spreader');
                 }
                 this.syncInputs();
-                this.recalculate();
+                this.recalculate(true);
             });
         }
 
@@ -20078,7 +20149,7 @@ class MissionPlanner {
 
      */
 
-    bindInput(elementId, propName, eventType, transformFn) {
+    bindInput(elementId, propName, eventType, transformFn, forceClearCustom = false) {
 
         const el = document.getElementById(elementId);
 
@@ -20092,7 +20163,7 @@ class MissionPlanner {
 
             this[propName] = val;
 
-            this.recalculate();
+            this.recalculate(!!forceClearCustom);
 
         });
 
@@ -22092,7 +22163,13 @@ function attachAgrasEscTopNavLed(parentGroup, opts) {
     }));
     innerFlare.position.set(0, 0.022, 0);
     innerFlare.scale.set(0.20 * glowScale, 0.16 * glowScale, 1);
-    innerFlare.visible = false;
+    innerFlare.userData.isDaySubtleFlare = true;
+    innerFlare.userData.nightOpacity = 0.94;
+    innerFlare.material.opacity = 0.08;
+    innerFlare.scale.set(0.11 * glowScale, 0.09 * glowScale, 1);
+    innerFlare.userData.dayScale = [0.11 * glowScale, 0.09 * glowScale, 1];
+    innerFlare.userData.nightScale = [0.20 * glowScale, 0.16 * glowScale, 1];
+    innerFlare.visible = true;
     grp.add(innerFlare);
     if (armHalos) armHalos.push(innerFlare);
 
@@ -22173,8 +22250,13 @@ function attachT100VerticalEscNavLed(innerEscBox, opts) {
         blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
     }));
     innerFlare.position.set(0, 0, -0.012);
-    innerFlare.scale.set(0.22, 0.30, 1);
-    innerFlare.visible = false;
+    innerFlare.userData.isDaySubtleFlare = true;
+    innerFlare.userData.nightOpacity = 0.95;
+    innerFlare.material.opacity = 0.08;
+    innerFlare.scale.set(0.12, 0.16, 1);
+    innerFlare.userData.dayScale = [0.12, 0.16, 1];
+    innerFlare.userData.nightScale = [0.22, 0.30, 1];
+    innerFlare.visible = true;
     grp.add(innerFlare);
     if (armHalos) armHalos.push(innerFlare);
 
@@ -23186,8 +23268,8 @@ function createRealisticAgrasT70P() {
 
     const matRedBadge = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
     const matEscLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x3a0808 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matNavHaloGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
@@ -25059,9 +25141,9 @@ function createRealisticAgrasT100() {
 
     const matLedMatrixYellow = new THREE.MeshBasicMaterial({ color: 0xbda64e });
 
-    const matLedRed = new THREE.MeshBasicMaterial({ color: 0x3a0808 });
+    const matLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
 
-    const matLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
+    const matLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
 
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
 
@@ -27068,9 +27150,9 @@ function createRealisticAgrasT25P() {
 
     const matEscLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
 
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x3a0808 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
 
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
 
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
 
@@ -29856,8 +29938,8 @@ function createRealisticAgrasT55() {
     const armHalos = [t55LedModule];
     const armPivots = [];
 
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x4a0c12 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0e3818 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
 
     armConfig.forEach(cfg => {
         const rootX = cfg.signX * 0.215;
@@ -30092,9 +30174,7 @@ function createRealisticAgrasT55() {
             armLights,
             glowScale: 1.04
         });
-        escNavGrp.visible = false;
-        armHalos.push(escNavGrp);
-
+        
         // =========================================================================
         // 7. MOTOR DE 55 KV FIEL A LA FOTO 7: BLOQUE INFERIOR NEGRO ACANALADO, ESTATOR GRIS CLARO Y DISCO DENTADO DE 48 RANURAS
         // =========================================================================
@@ -31319,8 +31399,8 @@ function createRealisticAgrasTFFF() {
     const armHalos = [tfffLedModule];
     const armPivots = [];
 
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x4a0c12 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0e3818 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
 
     armConfig.forEach(cfg => {
         const rootX = cfg.signX * 0.258;
@@ -31461,9 +31541,7 @@ function createRealisticAgrasTFFF() {
             armLights,
             glowScale: 1.06
         });
-        escNavGrp.visible = false;
-        armHalos.push(escNavGrp);
-
+        
         // MOTOR 155x24 mm (estator mas alto) + PLATO CENTRIFUGO 48 DIENTES + SISTEMA DE BALANCIN EN HELICE
         const motorGroup = new THREE.Group();
         motorGroup.position.set(mx, my, mz);
@@ -32577,8 +32655,8 @@ function createRealisticAgrasTFFFF() {
     const armHalos = [tffffLedModule];
     const armPivots = [];
 
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x4a0c12 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0e3818 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
     const bladeSpan = 0.8128; // Helices coaxiales 64" modelo 6423 (1.6256 m diametro)
 
     armConfig.forEach(cfg => {
@@ -32659,9 +32737,7 @@ function createRealisticAgrasTFFFF() {
             armLights,
             glowScale: 1.08
         });
-        escNavGrp.visible = false;
-        armHalos.push(escNavGrp);
-
+        
         // NODO COAXIAL X8 EN LA PUNTA DEL BRAZO (MOTOR SUPERIOR + MOTOR INFERIOR INVERTIDO)
         const motorMount = new THREE.Group();
         motorMount.position.set(mx, my, mz);
@@ -34625,24 +34701,29 @@ class AgriDrone3 {
         if (armHalos && armHalos.length > 0) {
 
             armHalos.forEach(halo => {
-
-                halo.visible = !!enabled;
-
+                if (halo.userData && halo.userData.isDaySubtleFlare) {
+                    halo.visible = true;
+                    if (halo.material) halo.material.opacity = enabled ? (halo.userData.nightOpacity || 0.94) : 0.08;
+                    const sc = enabled ? halo.userData.nightScale : halo.userData.dayScale;
+                    if (sc) halo.scale.set(sc[0], sc[1], sc[2]);
+                } else {
+                    halo.visible = !!enabled;
+                }
             });
 
         }
 
 
 
-        // 6. Materiales de lentes, difusores y balizas LED (apagados / oscuros de día, encendidos de noche)
+        // 6. Materiales de lentes, difusores y balizas LED (tenues de dia, brillantes de noche)
 
         const navMats = this.navLedMaterials || uData.navLedMaterials;
 
         if (navMats) {
 
-            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0x4a0c12); }
+            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0xd62839); }
 
-            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x0e3818); }
+            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x1ec85a); }
 
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
 
@@ -35616,6 +35697,10 @@ class AgriDrone3 {
             rthBatteryThreshold: this.rthBatteryThreshold || 20.0,
 
             missionOvershootMargin: this.missionOvershootMargin || 1.0,
+
+            customMappedMission: (window.app && window.app.missionPlanner && window.app.missionPlanner.customMappedMission) ? window.app.missionPlanner.customMappedMission : null,
+
+            selectedPlot: (window.app && window.app.missionPlanner && window.app.missionPlanner.selectedPlot) ? window.app.missionPlanner.selectedPlot : 'sur',
 
             missionWaypoints: this.missionWaypoints.slice(),
 
@@ -39370,7 +39455,7 @@ class AgriDrone3 {
         if (this.payloadType === 'spreader' && this.isSpraying) {
             const disc = (this.group && this.group.userData && this.group.userData.spreaderDisc);
             if (disc) {
-                disc.rotation.y -= 45.0 * dt;
+                disc.rotation.y += 45.0 * dt;
             }
         }
 
@@ -39613,8 +39698,8 @@ function createRealisticAgrasT70P_V2Fallback() {
 
     const matRedBadge = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
     const matEscLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
-    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0x3a0808 });
-    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x0a2a12 });
+    const matNavLedRed = new THREE.MeshBasicMaterial({ color: 0xd62839, toneMapped: true });
+    const matNavLedGreen = new THREE.MeshBasicMaterial({ color: 0x1ec85a, toneMapped: true });
     const matNavHaloRed = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matNavHaloGreen = new THREE.MeshBasicMaterial({ color: 0x22ff66, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
     const matHeadlightLens = new THREE.MeshBasicMaterial({ color: 0x282c34 });
@@ -40666,15 +40751,22 @@ class AgriDrone2 {
         const armHalos = this.armHalos || uData.armHalos;
         if (armHalos && armHalos.length > 0) {
             armHalos.forEach(halo => {
-                halo.visible = !!enabled;
+                if (halo.userData && halo.userData.isDaySubtleFlare) {
+                    halo.visible = true;
+                    if (halo.material) halo.material.opacity = enabled ? (halo.userData.nightOpacity || 0.94) : 0.08;
+                    const sc = enabled ? halo.userData.nightScale : halo.userData.dayScale;
+                    if (sc) halo.scale.set(sc[0], sc[1], sc[2]);
+                } else {
+                    halo.visible = !!enabled;
+                }
             });
         }
 
-        // 6. Materiales de lentes, difusores y balizas LED (apagados / oscuros de día, encendidos de noche)
+        // 6. Materiales de lentes, difusores y balizas LED (tenues de dia, brillantes de noche)
         const navMats = this.navLedMaterials || uData.navLedMaterials;
         if (navMats) {
-            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0x4a0c12); }
-            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x0e3818); }
+            if (navMats.red) { navMats.red.toneMapped = !enabled; navMats.red.color.setHex(enabled ? 0xff2238 : 0xd62839); }
+            if (navMats.green) { navMats.green.toneMapped = !enabled; navMats.green.color.setHex(enabled ? 0x16ff66 : 0x1ec85a); }
             if (navMats.headlight) navMats.headlight.color.setHex(enabled ? 0xfffaea : 0x282c34);
             if (navMats.downlight) navMats.downlight.color.setHex(enabled ? 0xfffbe8 : 0xafa262);
             if (navMats.ledMatrix) navMats.ledMatrix.color.setHex(enabled ? 0xffea00 : 0x221a00);
@@ -40972,6 +41064,8 @@ class AgriDrone2 {
             rthTargetAlt: this.rthTargetAlt || 7.0,
             rthBatteryThreshold: this.rthBatteryThreshold || 20.0,
             missionOvershootMargin: this.missionOvershootMargin || 1.0,
+            customMappedMission: (window.app && window.app.missionPlanner && window.app.missionPlanner.customMappedMission) ? window.app.missionPlanner.customMappedMission : null,
+            selectedPlot: (window.app && window.app.missionPlanner && window.app.missionPlanner.selectedPlot) ? window.app.missionPlanner.selectedPlot : 'sur',
             missionWaypoints: this.missionWaypoints.slice(),
             originalWaypoints: (window.app && window.app.missionPlanner && window.app.missionPlanner.originalWaypoints)
                 ? window.app.missionPlanner.originalWaypoints.slice()
@@ -43412,12 +43506,7 @@ shader.fragmentShader = shader.fragmentShader.replace(
                              bool isSolidGranule = ((wetMaxC - wetMinC) < 0.06) && (wetMaxC > 0.01);
 
                              if (isSolidGranule) {
-                                 // Granulado seco: NO oscurecer suelo/alfalfa ni dibujar cuadros; perlas 3D muestran cada grano
-                                 if (heatmapVisible > 0.5) {
-                                     float gAlpha = clamp(wetPixel.a, 0.0, 1.0);
-                                     float ovBoost = smoothstep(0.54, 0.92, gAlpha) * 0.16;
-                                     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.98, 0.985, 0.95), ovBoost);
-                                 }
+                                 // Granulado seco: NO oscurecer ni pintar velo/mancha blanca; solo perlas 3D individuales
                              } else {
 
                              // Curva de humectación reactiva: respuesta visible inmediata al primer contacto con agua del dron
@@ -49705,35 +49794,39 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
 
+        const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+
         const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : true;
+
+        const allowFlatOverlay = hVis && !isSpreaderNow && (waterColorOn || isDye);
 
         if (this.moundHeatmapMesh) {
 
-            this.moundHeatmapMesh.visible = isNaranjo && hVis && (waterColorOn || isDye);
+            this.moundHeatmapMesh.visible = isNaranjo && allowFlatOverlay;
 
         }
 
         if (this.potreroHeatmapMesh) {
 
-            this.potreroHeatmapMesh.visible = isPotrero && hVis && (waterColorOn || isDye);
+            this.potreroHeatmapMesh.visible = isPotrero && allowFlatOverlay;
 
         }
 
         if (this.bananoArrozHeatmapMesh) {
 
-            this.bananoArrozHeatmapMesh.visible = isBananoArroz && hVis && (waterColorOn || isDye);
+            this.bananoArrozHeatmapMesh.visible = isBananoArroz && allowFlatOverlay;
 
         }
 
         if (this.pinaCanaHeatmapMesh) {
 
-            this.pinaCanaHeatmapMesh.visible = isPinaCana && hVis && (waterColorOn || isDye);
+            this.pinaCanaHeatmapMesh.visible = isPinaCana && allowFlatOverlay;
 
         }
 
         if (this.chayoteHeatmapMesh) {
 
-            this.chayoteHeatmapMesh.visible = isChayote && hVis && (waterColorOn || isDye);
+            this.chayoteHeatmapMesh.visible = isChayote && allowFlatOverlay;
 
         }
 
@@ -49925,33 +50018,37 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
 
+        const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+
+        const allowFlatOverlay = !!visible && !isSpreaderNow && (waterColorOn || isDye);
+
         if (this.moundHeatmapMesh) {
 
-            this.moundHeatmapMesh.visible = !!visible && (this.cropType === 'naranjo') && (waterColorOn || isDye);
+            this.moundHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'naranjo');
 
         }
 
         if (this.potreroHeatmapMesh) {
 
-            this.potreroHeatmapMesh.visible = !!visible && (this.cropType === 'potrero') && (waterColorOn || isDye);
+            this.potreroHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'potrero');
 
         }
 
         if (this.bananoArrozHeatmapMesh) {
 
-            this.bananoArrozHeatmapMesh.visible = !!visible && (this.cropType === 'banano_arroz') && (waterColorOn || isDye);
+            this.bananoArrozHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'banano_arroz');
 
         }
 
         if (this.pinaCanaHeatmapMesh) {
 
-            this.pinaCanaHeatmapMesh.visible = !!visible && (this.cropType === 'pina_cana') && (waterColorOn || isDye);
+            this.pinaCanaHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'pina_cana');
 
         }
 
         if (this.chayoteHeatmapMesh) {
 
-            this.chayoteHeatmapMesh.visible = !!visible && (this.cropType === 'chayote') && (waterColorOn || isDye);
+            this.chayoteHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'chayote');
 
         }
 
@@ -49969,35 +50066,39 @@ shader.fragmentShader = shader.fragmentShader.replace(
 
         const isDye = !!(CONFIG.spray && CONFIG.spray.dyeEnabled);
 
+        const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
+
         const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : true;
+
+        const allowFlatOverlay = hVis && !isSpreaderNow && (enabled || isDye);
 
         if (this.moundHeatmapMesh) {
 
-            this.moundHeatmapMesh.visible = hVis && (this.cropType === 'naranjo') && (enabled || isDye);
+            this.moundHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'naranjo');
 
         }
 
         if (this.potreroHeatmapMesh) {
 
-            this.potreroHeatmapMesh.visible = hVis && (this.cropType === 'potrero') && (enabled || isDye);
+            this.potreroHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'potrero');
 
         }
 
         if (this.bananoArrozHeatmapMesh) {
 
-            this.bananoArrozHeatmapMesh.visible = hVis && (this.cropType === 'banano_arroz') && (enabled || isDye);
+            this.bananoArrozHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'banano_arroz');
 
         }
 
         if (this.pinaCanaHeatmapMesh) {
 
-            this.pinaCanaHeatmapMesh.visible = hVis && (this.cropType === 'pina_cana') && (enabled || isDye);
+            this.pinaCanaHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'pina_cana');
 
         }
 
         if (this.chayoteHeatmapMesh) {
 
-            this.chayoteHeatmapMesh.visible = hVis && (this.cropType === 'chayote') && (enabled || isDye);
+            this.chayoteHeatmapMesh.visible = allowFlatOverlay && (this.cropType === 'chayote');
 
         }
 
@@ -59236,7 +59337,24 @@ class TaskMapWidget {
         if (this.activePlot && this.activePlot !== 'auto') {
             return this.activePlot;
         }
-        // Modo automático permanente
+        // Modo automático permanente: priorizar los tramos reales de la mision activa
+        const path = this._currentPath();
+        const wps = (path && Array.isArray(path.wps)) ? path.wps : [];
+        if (wps.length > 0) {
+            let zMin = Infinity, zMax = -Infinity, hasSpray = false;
+            for (let i = 0; i < wps.length; i++) {
+                const wp = wps[i];
+                if (!wp || !wp.isSpraying) continue;
+                hasSpray = true;
+                if (wp.z < zMin) zMin = wp.z;
+                if (wp.z > zMax) zMax = wp.z;
+            }
+            if (hasSpray) {
+                if (zMin < -5.0 && zMax > 5.0) return 'both';
+                if (zMax > 5.0) return 'norte';
+                if (zMin < -5.0) return 'sur';
+            }
+        }
         const mp = this.app.missionPlanner;
         if (mp && mp.isMissionRunning && mp.selectedPlot) {
             return mp.selectedPlot;
@@ -59640,8 +59758,31 @@ class TaskMapWidget {
         const mp = this.app.missionPlanner;
         const plot = this.getEffectivePlot();
         const b = mp.getPlotBounds(plot);
-        const zlo = Math.min(b.zMin, -3) - 5, zhi = Math.max(b.zMax, 3) + 5;
-        const xlo = b.xMin - 5, xhi = b.xMax + 5;
+        let zMinView = Math.min(b.zMin, -3);
+        let zMaxView = Math.max(b.zMax, 3);
+        let xMinView = b.xMin;
+        let xMaxView = b.xMax;
+        const pLegs = this._planned || [];
+        for (let i = 0; i < pLegs.length; i++) {
+            const lg = pLegs[i];
+            if (lg.x0 < xMinView) xMinView = lg.x0;
+            if (lg.x1 < xMinView) xMinView = lg.x1;
+            if (lg.x0 > xMaxView) xMaxView = lg.x0;
+            if (lg.x1 > xMaxView) xMaxView = lg.x1;
+            if (lg.z0 < zMinView) zMinView = lg.z0;
+            if (lg.z1 < zMinView) zMinView = lg.z1;
+            if (lg.z0 > zMaxView) zMaxView = lg.z0;
+            if (lg.z1 > zMaxView) zMaxView = lg.z1;
+        }
+        const dNow = this.app && this.app.drone;
+        if (dNow && dNow.flightMode === 'mission' && dNow.position) {
+            if (dNow.position.x < xMinView) xMinView = dNow.position.x;
+            if (dNow.position.x > xMaxView) xMaxView = dNow.position.x;
+            if (dNow.position.z < zMinView) zMinView = dNow.position.z;
+            if (dNow.position.z > zMaxView) zMaxView = dNow.position.z;
+        }
+        const zlo = zMinView - 5, zhi = zMaxView + 5;
+        const xlo = xMinView - 5, xhi = xMaxView + 5;
         const sideM = S * 0.05;
         const top = S * 0.15;
         const bottom = this.expanded ? S * 0.19 : S * 0.06;
@@ -70031,7 +70172,7 @@ class AgriSimulatorApp3 {
 
         if (this.missionPlanner && typeof this.missionPlanner.recalculate === 'function') {
 
-            this.missionPlanner.recalculate();
+            this.missionPlanner.recalculate(true);
 
         }
 
@@ -71310,6 +71451,13 @@ class AgriSimulatorApp3 {
                 this.showHUDAlert('Modo T100 Activado: Aspersión Líquida 100L (4 Boquillas Traseras LS100)', 4000,'');
             }
         }
+        if (this.heatmap && typeof this.heatmap.setVisible === 'function') {
+            this.heatmap.setVisible(this.heatmap.visibleState !== false);
+        }
+        if (this.terrain && typeof this.terrain.setHeatmapVisible === 'function') {
+            const hVisNow = this.heatmap ? (this.heatmap.visibleState !== false) : true;
+            this.terrain.setHeatmapVisible(hVisNow);
+        }
         if (typeof this.updateHUD === 'function') this.updateHUD(0);
     }
 
@@ -72201,6 +72349,9 @@ class AgriSimulatorApp3 {
                 this.camera.position.set(0, this.drone.groundY + 2.2, 5.2);
                 this.controls.update();
             }
+        }
+        if (this.drone && typeof this.drone.setHeadlight === 'function') {
+            this.drone.setHeadlight(!!this.isNightMode);
         }
         if (this.missionPlanner && typeof this.missionPlanner.recalculate === 'function') {
             this.missionPlanner.recalculate();
@@ -73463,11 +73614,14 @@ class AgriSimulatorApp3 {
 
             this.missionPlanner.isResumingMission = true;
 
-            if (!this.missionPlanner.originalWaypoints || this.missionPlanner.originalWaypoints.length < originalWps.length) {
-
-                this.missionPlanner.originalWaypoints = originalWps.slice();
-
+            if (bp.customMappedMission) {
+                this.missionPlanner.customMappedMission = bp.customMappedMission;
             }
+            if (bp.selectedPlot) {
+                this.missionPlanner.selectedPlot = bp.selectedPlot;
+            }
+
+            this.missionPlanner.originalWaypoints = originalWps.slice();
 
             this.missionPlanner.waypoints = resumeWaypoints;
 
@@ -73477,12 +73631,16 @@ class AgriSimulatorApp3 {
 
 
 
-        // Preservar en el mapa de tarea las hileras ya recorridas en verde sólido
+        // Preservar en el mapa de tarea las hileras ya recorridas en verde sólido e invalidar caches
 
-        if (this.taskMap && typeof this.taskMap.preserveAndMarkFlownWaypoints === 'function') {
-
-            this.taskMap.preserveAndMarkFlownWaypoints(originalWps, resumeStartIdx, bp.position);
-
+        if (this.taskMap) {
+            this.taskMap._staticKey = '';
+            this.taskMap._plannedPlot = '';
+            this.taskMap._plannedSrc = null;
+            this.taskMap._greenVersion = -1;
+            if (typeof this.taskMap.preserveAndMarkFlownWaypoints === 'function') {
+                this.taskMap.preserveAndMarkFlownWaypoints(originalWps, resumeStartIdx, bp.position);
+            }
         }
 
 
@@ -73862,18 +74020,23 @@ class AgriSimulatorApp3 {
             if (ud.armHalos && ud.armHalos.length > 0) {
 
                 ud.armHalos.forEach(h => {
-
-                    h.visible = this.isNightMode;
-
+                    if (h.userData && h.userData.isDaySubtleFlare) {
+                        h.visible = true;
+                        if (h.material) h.material.opacity = this.isNightMode ? (h.userData.nightOpacity || 0.94) : 0.08;
+                        const sc = this.isNightMode ? h.userData.nightScale : h.userData.dayScale;
+                        if (sc) h.scale.set(sc[0], sc[1], sc[2]);
+                    } else {
+                        h.visible = this.isNightMode;
+                    }
                 });
 
             }
 
             if (ud.navLedMaterials) {
 
-                if (ud.navLedMaterials.red) { ud.navLedMaterials.red.toneMapped = !this.isNightMode; ud.navLedMaterials.red.color.setHex(this.isNightMode ? 0xff2238 : 0x4a0c12); }
+                if (ud.navLedMaterials.red) { ud.navLedMaterials.red.toneMapped = !this.isNightMode; ud.navLedMaterials.red.color.setHex(this.isNightMode ? 0xff2238 : 0xd62839); }
 
-                if (ud.navLedMaterials.green) { ud.navLedMaterials.green.toneMapped = !this.isNightMode; ud.navLedMaterials.green.color.setHex(this.isNightMode ? 0x16ff66 : 0x0e3818); }
+                if (ud.navLedMaterials.green) { ud.navLedMaterials.green.toneMapped = !this.isNightMode; ud.navLedMaterials.green.color.setHex(this.isNightMode ? 0x16ff66 : 0x1ec85a); }
 
                 if (ud.navLedMaterials.headlight) ud.navLedMaterials.headlight.color.setHex(this.isNightMode ? 0xfffaea : 0x282c34);
 
