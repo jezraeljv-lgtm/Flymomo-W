@@ -9473,6 +9473,7 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     <button id="btn-show-plan"class="cam-btn btn-plan"style="display: none !important;"title="Ver Plano Topográfico y Dimensiones Exactas del Terreno">Plano</button>
                     <button id="btn-fullscreen"class="cam-btn btn-fullscreen"title="Alternar Pantalla Completa en el Navegador [Tecla F ó F11]">Pantalla</button>
                     <button id="btn-help"class="cam-btn btn-help"title="Desplegar Guía de Controles y Ayuda (H)">Ayuda</button>
+                    <button id="btn-lia-academy" class="cam-btn btn-lia-academy" title="Abrir Modo Academia interactivo con Lia (DJI Academy)">Academia Lia</button>
 
                     <!-- Control de Zoom Interactivo para Vista Cenital -->
                     <div id="top-zoom-panel" class="top-zoom-panel" style="display: none !important;">
@@ -11244,6 +11245,420 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     Cerrar Ventana
                 </button>
             </div>
+        </div>
+    </div>
+
+    <style>
+    .cam-btn.btn-lia-academy {
+        background: rgba(8, 22, 36, 0.88);
+        border: 1px solid rgba(0, 229, 255, 0.65);
+        color: #7ee8fa;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        box-shadow: 0 2px 10px rgba(0, 229, 255, 0.16);
+    }
+    .cam-btn.btn-lia-academy:hover,
+    .cam-btn.btn-lia-academy.active {
+        background: rgba(0, 180, 216, 0.26);
+        border-color: #00e5ff;
+        color: #ffffff;
+        box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+    body.promo-clean-ui #btn-lia-academy,
+    body.promo-clean-ui #lia-lesson-hud {
+        display: none !important;
+    }
+    #lia-academy-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 3600;
+        background: rgba(4, 10, 18, 0.72);
+        backdrop-filter: blur(6px);
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+    }
+    #lia-academy-modal.open {
+        display: flex;
+    }
+    .lia-modal-card {
+        width: min(760px, 96vw);
+        max-height: 90vh;
+        overflow-y: auto;
+        background: rgba(10, 18, 30, 0.96);
+        border: 1.5px solid rgba(0, 229, 255, 0.55);
+        border-radius: 16px;
+        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.58);
+        color: #f1f5f9;
+        padding: 18px 20px 20px;
+        font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    .lia-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+    }
+    .lia-modal-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .lia-modal-title-wrap h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: 0.4px;
+    }
+    .lia-modal-title-wrap p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: #94a3b8;
+    }
+    .lia-close-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #e2e8f0;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        font-size: 20px;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .lia-close-btn:hover {
+        background: rgba(239, 68, 68, 0.24);
+        border-color: rgba(248, 113, 113, 0.55);
+        color: #fff;
+    }
+    .lia-lessons-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 12px;
+    }
+    .lia-lesson-card {
+        background: rgba(18, 30, 48, 0.86);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 12px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .lia-lesson-card.completed {
+        border-color: rgba(16, 185, 129, 0.6);
+    }
+    .lia-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+    .lia-phase-tag {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: 999px;
+        padding: 2px 8px;
+    }
+    .lia-status-pill {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #cbd5e1;
+        background: rgba(148, 163, 184, 0.14);
+        border-radius: 999px;
+        padding: 2px 8px;
+    }
+    .lia-status-pill.done {
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .lia-lesson-card h3 {
+        margin: 4px 0 0;
+        font-size: 15px;
+        color: #ffffff;
+    }
+    .lia-lesson-card p {
+        margin: 0;
+        font-size: 12.2px;
+        line-height: 1.45;
+        color: #cbd5e1;
+    }
+    .lia-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11px;
+        color: #94a3b8;
+    }
+    .lia-meta-row span {
+        background: rgba(15, 23, 42, 0.8);
+        padding: 2px 7px;
+        border-radius: 6px;
+        border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .lia-btn-primary {
+        background: linear-gradient(135deg, #0284c7, #00b4d8);
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .lia-btn-primary:hover {
+        filter: brightness(1.1);
+    }
+    .lia-roadmap-strip {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.18);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        font-size: 11.5px;
+        color: #94a3b8;
+    }
+    .lia-roadmap-pill {
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px dashed rgba(148, 163, 184, 0.30);
+        color: #cbd5e1;
+    }
+    #lia-lesson-hud {
+        display: none;
+        position: fixed;
+        top: 56px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(460px, calc(100vw - 24px));
+        z-index: 2100;
+        background: rgba(9, 17, 29, 0.90);
+        border: 1.5px solid rgba(0, 229, 255, 0.58);
+        border-radius: 13px;
+        padding: 10px 13px 11px;
+        color: #f8fafc;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    #lia-lesson-hud.open {
+        display: block;
+    }
+    .lia-hud-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .lia-hud-head-text {
+        flex: 1;
+        min-width: 0;
+    }
+    .lia-hud-title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+    #lia-hud-lesson-title {
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #7ee8fa;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #lia-hud-step-badge {
+        font-size: 11px;
+        font-weight: 700;
+        color: #e2e8f0;
+        background: rgba(56, 189, 248, 0.2);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        border-radius: 999px;
+        padding: 1px 8px;
+        flex-shrink: 0;
+    }
+    .lia-progress-track {
+        height: 4px;
+        background: rgba(148, 163, 184, 0.22);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 5px;
+    }
+    #lia-hud-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #00e5ff, #10b981);
+        transition: width 0.25s ease;
+    }
+    #lia-hud-step-title {
+        margin: 8px 0 3px;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #ffffff;
+    }
+    #lia-hud-step-desc {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.4;
+        color: #e2e8f0;
+    }
+    #lia-hud-step-tip {
+        margin: 4px 0 0;
+        font-size: 11px;
+        line-height: 1.35;
+        color: #93c5fd;
+    }
+    #lia-hud-objective {
+        margin-top: 7px;
+        padding: 5px 9px;
+        border-radius: 7px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #fde68a;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.38);
+    }
+    #lia-hud-objective.met {
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.18);
+        border-color: rgba(16, 185, 129, 0.55);
+    }
+    .lia-hud-actions {
+        margin-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+    .lia-hud-btn {
+        font-size: 11.2px;
+        font-weight: 700;
+        padding: 5px 9px;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.32);
+        background: rgba(30, 41, 59, 0.85);
+        color: #e2e8f0;
+        cursor: pointer;
+    }
+    .lia-hud-btn:hover {
+        background: rgba(51, 65, 85, 0.95);
+        color: #ffffff;
+    }
+    .lia-hud-btn.accent {
+        background: rgba(2, 132, 199, 0.32);
+        border-color: rgba(56, 189, 248, 0.65);
+        color: #bae6fd;
+    }
+    .lia-hud-btn.danger {
+        margin-left: auto;
+        background: rgba(127, 29, 29, 0.35);
+        border-color: rgba(248, 113, 113, 0.45);
+        color: #fecaca;
+    }
+    @media (max-width: 640px) {
+        #lia-lesson-hud {
+            top: 48px;
+            width: calc(100vw - 16px);
+            padding: 8px 10px;
+        }
+    }
+    </style>
+
+    <!-- Selector Modo Academia con Lia (Fase 1) -->
+    <div id="lia-academy-modal" role="dialog" aria-modal="true" aria-labelledby="lia-academy-title">
+        <div class="lia-modal-card">
+            <div class="lia-modal-header">
+                <div class="lia-modal-title-wrap">
+                    <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#0d1b2a" stroke="#00e5ff" stroke-width="2"/><rect x="11" y="13" width="26" height="21" rx="9" fill="#f1f5f9"/><rect x="14" y="17" width="20" height="12" rx="5" fill="#09121e"/><path d="M18 23 Q20.5 19.5 23 23" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M25 23 Q27.5 19.5 30 23" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="10.5" cy="23.5" r="3" fill="#334155"/><circle cx="37.5" cy="23.5" r="3" fill="#334155"/><rect x="21" y="8" width="6" height="5" rx="2" fill="#f07a1a"/></svg>
+                    <div>
+                        <h2 id="lia-academy-title">Academia Lia - Capacitacion Interactiva</h2>
+                        <p>Fase 1 basada en el plan DJI Academy con seguimiento en tiempo real dentro del simulador.</p>
+                    </div>
+                </div>
+                <button type="button" id="btn-close-lia-academy" class="lia-close-btn" aria-label="Cerrar Academia Lia">&times;</button>
+            </div>
+
+            <div class="lia-lessons-grid">
+                <div class="lia-lesson-card" id="lia-card-seguridad_despegue">
+                    <div>
+                        <div class="lia-card-top">
+                            <span class="lia-phase-tag">Leccion 1 · Modulos 06 y 10</span>
+                            <span class="lia-status-pill" id="lia-status-seguridad_despegue">Pendiente</span>
+                        </div>
+                        <h3>Seguridad Operativa y Despegue Seguro</h3>
+                        <p>Practica encendido seguro en tierra, despegue estable, deteccion de cables electricos en Potrero con radar activo, regreso RTH y parada total de helices.</p>
+                        <div class="lia-meta-row">
+                            <span>Escenario: Potrero</span>
+                            <span>Dron: T55</span>
+                            <span>5 pasos guiados</span>
+                        </div>
+                    </div>
+                    <button type="button" class="lia-btn-primary" data-lia-start="seguridad_despegue">Iniciar Leccion 1</button>
+                </div>
+
+                <div class="lia-lesson-card" id="lia-card-aspersion_deriva">
+                    <div>
+                        <div class="lia-card-top">
+                            <span class="lia-phase-tag">Leccion 2 · Modulos 04, 05 y 12</span>
+                            <span class="lia-status-pill" id="lia-status-aspersion_deriva">Pendiente</span>
+                        </div>
+                        <h3>Calibracion de Aspersion y Control de Deriva</h3>
+                        <p>Observa como el viento lateral arrastra gota fina (&lt;= 150 um) y aprende a ajustar VMD (&gt;= 250 um), altura optima y dosis D = 600*Q/(V*W).</p>
+                        <div class="lia-meta-row">
+                            <span>Escenario: Alfalfa</span>
+                            <span>Viento: 4.6 m/s</span>
+                            <span>5 pasos guiados</span>
+                        </div>
+                    </div>
+                    <button type="button" class="lia-btn-primary" data-lia-start="aspersion_deriva">Iniciar Leccion 2</button>
+                </div>
+            </div>
+
+            <div class="lia-roadmap-strip">
+                <strong>Proximas fases:</strong>
+                <span class="lia-roadmap-pill">Fase 2: Energia (3 baterias) y Examen Practico</span>
+                <span class="lia-roadmap-pill">Fase 3: M3M / NDVI / VRA y Chayote 3D</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjeta flotante de guia activa de Lia -->
+    <div id="lia-lesson-hud" role="region" aria-label="Guia interactiva Academia Lia">
+        <div class="lia-hud-head">
+            <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#0d1b2a" stroke="#00e5ff" stroke-width="2"/><rect x="11" y="13" width="26" height="21" rx="9" fill="#f1f5f9"/><rect x="14" y="17" width="20" height="12" rx="5" fill="#09121e"/><path d="M18 23 Q20.5 19.5 23 23" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M25 23 Q27.5 19.5 30 23" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="10.5" cy="23.5" r="3" fill="#334155"/><circle cx="37.5" cy="23.5" r="3" fill="#334155"/><rect x="21" y="8" width="6" height="5" rx="2" fill="#f07a1a"/></svg>
+            <div class="lia-hud-head-text">
+                <div class="lia-hud-title-row">
+                    <span id="lia-hud-lesson-title">Academia Lia</span>
+                    <span id="lia-hud-step-badge">Paso 1 / 5</span>
+                </div>
+                <div class="lia-progress-track">
+                    <div id="lia-hud-progress-fill"></div>
+                </div>
+            </div>
+        </div>
+        <div id="lia-hud-step-title"></div>
+        <p id="lia-hud-step-desc"></p>
+        <p id="lia-hud-step-tip"></p>
+        <div id="lia-hud-objective"></div>
+        <div class="lia-hud-actions">
+            <button type="button" id="lia-btn-assist" class="lia-hud-btn accent">Ayuda rapida</button>
+            <button type="button" id="lia-btn-next" class="lia-hud-btn">Siguiente</button>
+            <button type="button" id="lia-btn-menu" class="lia-hud-btn">Lecciones</button>
+            <button type="button" id="lia-btn-exit" class="lia-hud-btn danger">Salir</button>
         </div>
     </div>
 
@@ -53899,6 +54314,44 @@ shader.fragmentShader = shader.fragmentShader.replace(
     /**
      * Regresa al Dron-Bot a su estacion base y devuelve cualquier bateria pendiente a su bahia
      */
+    setServiceBotAcademyMode(active, focusPos = null) {
+        if (!this.serviceBot) return;
+        const sb = this.serviceBot;
+        if (!active) {
+            this.resetServiceBot();
+            return;
+        }
+        if (sb.serviceJob && sb.serviceJob.drone && typeof sb.serviceJob.drone.setTankCapOpen === 'function') {
+            sb.serviceJob.drone.setTankCapOpen(0);
+        }
+        this.parkReadyBatteryOnGround(sb.homePos);
+        if (sb.carriedSackMesh) sb.carriedSackMesh.visible = false;
+        if (sb.pourStreamGroup) sb.pourStreamGroup.visible = false;
+        this._updateDynamicFillHose(false, null, null);
+        if (sb.serviceSprite) sb.serviceSprite.visible = false;
+        if (sb.briefcaseGroup) sb.briefcaseGroup.visible = false;
+        sb.speechSprite.visible = false;
+        sb.bubbleScale = 0;
+        sb.serviceJob = null;
+        sb.waypoints = [];
+        const ix = -3.4;
+        const iz = -2.8;
+        const iy = (typeof this.getSurfaceElevationBelow === 'function')
+            ? this.getSurfaceElevationBelow(ix, iz).groundY
+            : 0.0;
+        sb.root.position.set(ix, iy, iz);
+        const fx = (focusPos && typeof focusPos.x === 'number') ? focusPos.x : 0.0;
+        const fz = (focusPos && typeof focusPos.z === 'number') ? focusPos.z : 0.0;
+        sb.lookAtPos.set(fx, iy, fz);
+        sb.root.rotation.y = Math.atan2(fx - ix, fz - iz);
+        sb.leftLegPivot.rotation.x = 0;
+        sb.rightLegPivot.rotation.x = 0;
+        sb.leftArmPivot.rotation.set(0, 0, 0.06);
+        sb.rightArmPivot.rotation.set(-0.45, 0, -0.18);
+        sb.headGroup.rotation.set(0, 0, 0);
+        sb.state = 'academy_instruct';
+    }
+
     resetServiceBot() {
         if (!this.serviceBot) return;
         const sb = this.serviceBot;
@@ -54538,6 +54991,20 @@ shader.fragmentShader = shader.fragmentShader.replace(
                     sb.serviceJob = null;
                 }
             }
+            return;
+        }
+
+        if (sb.state === 'academy_instruct') {
+            const dRef = (typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.position)
+                ? window.app.drone.position
+                : sb.lookAtPos;
+            facePoint(dRef.x, dRef.z);
+            sb.leftLegPivot.rotation.x = THREE.MathUtils.lerp(sb.leftLegPivot.rotation.x, 0, safeDt * 10);
+            sb.rightLegPivot.rotation.x = THREE.MathUtils.lerp(sb.rightLegPivot.rotation.x, 0, safeDt * 10);
+            sb.bodyGroup.position.y = 0.56 + Math.sin(sb.idlePhase * 2.4) * 0.012;
+            sb.rightArmPivot.rotation.set(-0.55 + Math.sin(sb.idlePhase * 2.2) * 0.16, 0, -0.22 + Math.cos(sb.idlePhase * 1.6) * 0.08);
+            sb.leftArmPivot.rotation.set(-0.10 + Math.sin(sb.idlePhase * 1.8) * 0.05, 0, 0.10);
+            sb.headGroup.rotation.x = Math.sin(sb.idlePhase * 1.5) * 0.04;
             return;
         }
 
@@ -65607,6 +66074,581 @@ class Mapping2DModule {
 
 
 
+
+class LiaAcademyController {
+    constructor(app) {
+        this.app = app;
+        this.storageKey = 'flymomo_lia_academy_progress_v1';
+        this.completedLessons = this._loadProgress();
+        this.activeLesson = null;
+        this.stepIndex = 0;
+        this.stepDone = false;
+        this.autoAdvanceTimer = 0;
+        this.lessonState = {};
+        this._savedWind = null;
+        this._uiBound = false;
+
+        this.lessons = {
+            seguridad_despegue: {
+                id: 'seguridad_despegue',
+                title: 'Leccion 1: Seguridad Operativa y Despegue Seguro',
+                shortTitle: 'Seguridad y Despegue',
+                nextLessonId: 'aspersion_deriva',
+                setup: () => this._setupLesson1(),
+                steps: [
+                    {
+                        title: '1. Encender motores en ralentí',
+                        desc: 'Presiona [V] o Barra Espaciadora para armar el T55 y verificar el giro libre de las 4 helices antes de despegar.',
+                        tip: 'DJI Academy (Mod 06): manten distancia minima de seguridad antes de armar motores.',
+                        assistLabel: 'Armar motores [V]',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (d && !d.isArmed && !d.isFlying) d.armMotors();
+                            if (typeof this.app.updateTakeoffUI === 'function') this.app.updateTakeoffUI();
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const rpm = (d && d.rotors && d.rotors[0]) ? Math.round(d.rotors[0].rpm) : 0;
+                            const met = !!(d && ((d.isArmed && rpm >= 800) || d.isFlying));
+                            return { met, text: `Objetivo: Motores armados >= 800 RPM (actual: ${rpm} RPM)` };
+                        }
+                    },
+                    {
+                        title: '2. Despegar y estabilizar altura',
+                        desc: 'Sube con [W] hasta al menos 2.0 m sobre el helipuerto para confirmar estabilidad y telemetria.',
+                        tip: 'DJI Academy (Mod 10): verifica estacionario limpio antes de iniciar el desplazamiento.',
+                        assistLabel: 'Despegar a 2.4 m',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (!d) return;
+                            if (!d.isFlying) d.takeoff();
+                            d.targetAltitude = Math.max(d.groundY + 2.4, d.targetAltitude || 2.4);
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const gY = (d && d.groundY) ? d.groundY : 0.48;
+                            const altAGL = d ? Math.max(0, d.position.y - gY) : 0;
+                            const met = !!(d && d.isFlying && altAGL >= 2.0);
+                            return { met, text: `Objetivo: Altitud >= 2.0 m en vuelo (actual: ${altAGL.toFixed(1)} m)` };
+                        }
+                    },
+                    {
+                        title: '3. Verificar radar frente a cables electricos',
+                        desc: 'Avanza hacia la parcela norte (z >= 9 m) para observar como el radar detecta los postes y cables aereos en Potrero.',
+                        tip: 'DJI Academy (Mod 06): nunca desactives la evasion de obstaculos cerca de lineas electricas.',
+                        assistLabel: 'Enfocar cables',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (!d) return;
+                            if (!d.isFlying) d.takeoff();
+                            d.position.set(0, Math.max(d.position.y, 4.2), 11.0);
+                            d.targetAltitude = Math.max(4.2, d.targetAltitude || 4.2);
+                            d.velocity.set(0, 0, 0);
+                            if (typeof d.updateTransform === 'function') d.updateTransform();
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const radOn = !(this.app.allRadarsDisabled) && (!d || !d.radar || d.radar.enabled !== false);
+                            const distC = (d && d.radar && isFinite(d.radar.closestDistance)) ? d.radar.closestDistance : 99;
+                            const posZ = d ? d.position.z : 0;
+                            const met = !!(d && d.isFlying && radOn && (posZ >= 9.0 || distC < 6.5));
+                            const warn = !radOn ? 'ALERTA: Radar desactivado - reactivalo.' : `z=${posZ.toFixed(1)} m | obstaculo=${distC > 40 ? 'libre' : distC.toFixed(1) + ' m'}`;
+                            return { met, text: `Objetivo: Radar activo y z >= 9.0 m (${warn})` };
+                        }
+                    },
+                    {
+                        title: '4. Activar Regreso a Casa (RTH)',
+                        desc: 'Presiona [V] en vuelo para activar RTH y volver de forma controlada hacia el helipuerto.',
+                        tip: 'DJI Academy (Mod 03): define siempre una altitud de retorno superior a arboles y cables.',
+                        assistLabel: 'Activar RTH',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (d && d.isFlying && (!d.rthState || d.rthState === 'idle')) {
+                                d.startRTH();
+                            }
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const dHome = d ? Math.hypot(d.position.x, d.position.z) : 0;
+                            const rthActive = !!(d && d.rthState && d.rthState !== 'idle');
+                            const landedHome = !!(d && !d.isFlying && dHome < 2.5);
+                            const met = (rthActive || landedHome);
+                            return { met, text: `Objetivo: Activar RTH (estado: ${d ? d.rthState : 'idle'})` };
+                        }
+                    },
+                    {
+                        title: '5. Aterrizaje y parada total de helices',
+                        desc: 'Espera a que el dron toque tierra y las helices desaceleren por completo (2-3 s) antes de acercarte.',
+                        tip: 'DJI Academy (Mod 06): nunca te acerques al dron mientras las helices sigan girando.',
+                        assistLabel: 'Completar aterrizaje',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (!d) return;
+                            const gY = (this.app.terrain && typeof this.app.terrain.getSurfaceElevationBelow === 'function')
+                                ? (this.app.terrain.getSurfaceElevationBelow(0, 0).groundY + (d.getSkidHalfHeight ? d.getSkidHalfHeight() : 0.48))
+                                : 0.48;
+                            d.isFlying = false;
+                            d.isLanding = false;
+                            d.isArmed = false;
+                            d.rthState = 'idle';
+                            d.groundY = gY;
+                            d.position.set(0, gY, 0);
+                            d.velocity.set(0, 0, 0);
+                            if (d.rotors) d.rotors.forEach(r => { r.targetRPM = 0; r.rpm = 0; });
+                            if (typeof d.updateTransform === 'function') d.updateTransform();
+                            if (typeof this.app.updateTakeoffUI === 'function') this.app.updateTakeoffUI();
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const rpm = (d && d.rotors && d.rotors[0]) ? Math.round(d.rotors[0].rpm) : 0;
+                            const met = !!(d && !d.isFlying && !d.isArmed && rpm < 15);
+                            return { met, text: `Objetivo: En tierra y 0 RPM (actual: ${rpm} RPM, ${d && d.isFlying ? 'en vuelo' : 'en tierra'})` };
+                        }
+                    }
+                ]
+            },
+            aspersion_deriva: {
+                id: 'aspersion_deriva',
+                title: 'Leccion 2: Calibracion de Aspersion y Deriva',
+                shortTitle: 'Aspersion y Deriva',
+                nextLessonId: null,
+                setup: () => this._setupLesson2(),
+                steps: [
+                    {
+                        title: '1. Entrar a la parcela de alfalfa',
+                        desc: 'Despega y situate sobre la parcela (altitud >= 1.8 m, z >= 8.0 m) con viento lateral de 4.6 m/s.',
+                        tip: 'DJI Academy (Mod 12): evalua direccion e intensidad del viento antes de abrir boquillas.',
+                        assistLabel: 'Posicionar sobre parcela',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (!d) return;
+                            if (!d.isFlying) d.takeoff();
+                            d.position.set(0, 3.0, 12.0);
+                            d.targetAltitude = 3.0;
+                            d.velocity.set(0, 0, 0);
+                            if (typeof d.updateTransform === 'function') d.updateTransform();
+                        },
+                        check: () => {
+                            const d = this.app.drone;
+                            const gY = (d && d.groundY) ? d.groundY : 0.48;
+                            const altAGL = d ? Math.max(0, d.position.y - gY) : 0;
+                            const posZ = d ? d.position.z : 0;
+                            const met = !!(d && d.isFlying && altAGL >= 1.8 && posZ >= 8.0);
+                            return { met, text: `Objetivo: Altura >= 1.8 m y z >= 8.0 m (actual: ${altAGL.toFixed(1)} m, z=${posZ.toFixed(1)} m)` };
+                        }
+                    },
+                    {
+                        title: '2. Observar deriva con gota fina (100 um)',
+                        desc: 'Activa aspersion con [P] durante 1.8 s para ver como el viento lateral desplaza la neblina fina.',
+                        tip: 'DJI Academy (Mod 05): gotas <= 150 um aumentan el riesgo de fitotoxicidad por deriva.',
+                        assistLabel: 'Activar aspersion [P]',
+                        assist: () => {
+                            this.app.isSpraying = true;
+                            if (this.app.drone) this.app.drone.isSpraying = true;
+                            if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.active = true;
+                            if (this.app.spray && this.app.spray.config) this.app.spray.config.active = true;
+                        },
+                        check: (dt) => {
+                            const vmd = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.dropletSize) ? CONFIG.spray.dropletSize : 200;
+                            const spraying = !!(this.app.isSpraying || (this.app.drone && this.app.drone.isSpraying));
+                            if (spraying && vmd <= 150) {
+                                this.lessonState.fineSpraySec = (this.lessonState.fineSpraySec || 0) + dt;
+                            }
+                            const t = this.lessonState.fineSpraySec || 0;
+                            return { met: (t >= 1.8), text: `Objetivo: Asperjar 1.8 s con VMD <= 150 um (${t.toFixed(1)}/1.8 s | VMD=${vmd} um)` };
+                        }
+                    },
+                    {
+                        title: '3. Aumentar tamano de gota (VMD >= 250 um)',
+                        desc: 'Abre el panel lateral ([Tab]) y sube el deslizador de gota a 250 um o mas para reducir la deriva.',
+                        tip: 'DJI Academy (Mod 04): mayor VMD incrementa inercia y mantiene el producto dentro del cultivo.',
+                        assistLabel: 'Ajustar VMD a 300 um',
+                        assist: () => {
+                            this._setDropletVMD(300);
+                        },
+                        check: () => {
+                            const vmd = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.dropletSize) ? CONFIG.spray.dropletSize : 200;
+                            return { met: (vmd >= 250), text: `Objetivo: VMD >= 250 um (actual: ${vmd} um)` };
+                        }
+                    },
+                    {
+                        title: '4. Asperjar franja limpia a altura optima',
+                        desc: 'Manten altura de 1.8 a 3.8 m y asperja 2.5 s con gota >= 250 um revisando la dosis D = 600*Q/(V*W).',
+                        tip: 'Formula oficial DJI: D (L/ha) = [600 x Q (L/min)] / [V (km/h) x W (m)].',
+                        assistLabel: 'Fijar altura 2.6 m',
+                        assist: () => {
+                            const d = this.app.drone;
+                            if (!d) return;
+                            if (!d.isFlying) d.takeoff();
+                            d.position.y = (d.groundY || 0.48) + 2.6;
+                            d.targetAltitude = d.position.y;
+                            this.app.isSpraying = true;
+                            d.isSpraying = true;
+                            if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.active = true;
+                            if (this.app.spray && this.app.spray.config) this.app.spray.config.active = true;
+                        },
+                        check: (dt) => {
+                            const d = this.app.drone;
+                            const vmd = (typeof CONFIG !== 'undefined' && CONFIG.spray && CONFIG.spray.dropletSize) ? CONFIG.spray.dropletSize : 200;
+                            const gY = (d && d.groundY) ? d.groundY : 0.48;
+                            const altAGL = d ? Math.max(0, d.position.y - gY) : 0;
+                            const spraying = !!(this.app.isSpraying || (d && d.isSpraying));
+                            if (spraying && vmd >= 250 && altAGL >= 1.8 && altAGL <= 3.8) {
+                                this.lessonState.cleanSpraySec = (this.lessonState.cleanSpraySec || 0) + dt;
+                            }
+                            const t = this.lessonState.cleanSpraySec || 0;
+                            const Q = (CONFIG.spray && CONFIG.spray.flowRate) || 18;
+                            const W = (this.app.spray && this.app.spray.currentSwathWidth) || 7.2;
+                            const V = d ? ((d.currentHorizontalSpeed || 0) * 3.6) : 0.0;
+                            const doseTxt = (V >= 1.5) ? `D=${((600.0 * Q) / Math.max(1.0, V * W)).toFixed(0)} L/ha` : 'D=en estacionario';
+                            return { met: (t >= 2.5), text: `Franja limpia: ${t.toFixed(1)}/2.5 s | VMD=${vmd} um | ${doseTxt}` };
+                        }
+                    },
+                    {
+                        title: '5. Revision de cobertura completada',
+                        desc: 'Excelente calibracion. Observa en el mapa superior como las gotas gruesas se depositan con menor deriva lateral.',
+                        tip: 'Leccion completada y guardada en tu progreso local de Academia Lia.',
+                        assistLabel: 'Ir a Academia',
+                        assist: () => {
+                            this.openModal();
+                        },
+                        check: () => {
+                            const ha = (this.app.heatmap && this.app.heatmap.totalAreaHa) ? this.app.heatmap.totalAreaHa : 0;
+                            const vmd = (CONFIG.spray && CONFIG.spray.dropletSize) || 300;
+                            return { met: true, text: `Completada | Cobertura: ${ha.toFixed(4)} ha | VMD final: ${vmd} um` };
+                        }
+                    }
+                ]
+            }
+        };
+
+        this.bindUI();
+    }
+
+    _loadProgress() {
+        try {
+            const raw = localStorage.getItem(this.storageKey);
+            const arr = raw ? JSON.parse(raw) : [];
+            return new Set(Array.isArray(arr) ? arr : []);
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    _saveProgress() {
+        try {
+            localStorage.setItem(this.storageKey, JSON.stringify(Array.from(this.completedLessons)));
+        } catch (e) {}
+    }
+
+    _setDropletVMD(um) {
+        const val = Math.max(50, Math.min(500, Math.round(um)));
+        if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.dropletSize = val;
+        if (this.app.spray) this.app.spray.currentVMD = val;
+        if (this.app.ui && this.app.ui.sliderDropletSize) this.app.ui.sliderDropletSize.value = String(val);
+        const disp = document.getElementById('disp-droplet-size');
+        if (disp) disp.textContent = `${val} um`;
+    }
+
+    _setupLesson1() {
+        const a = this.app;
+        if (typeof a.setNightMode === 'function') a.setNightMode(false);
+        if (typeof a.switchCropMap === 'function') a.switchCropMap('potrero');
+        if (typeof a.setDroneModel === 'function') a.setDroneModel('T55');
+        if (a.drone) {
+            if (typeof a.drone.setPayloadType === 'function') a.drone.setPayloadType('liquid');
+            if (typeof a.drone.rechargeBattery === 'function') a.drone.rechargeBattery();
+            if (typeof a.drone.refillTank === 'function') a.drone.refillTank();
+            const gY = (a.terrain && typeof a.terrain.getSurfaceElevationBelow === 'function')
+                ? (a.terrain.getSurfaceElevationBelow(0, 0).groundY + (a.drone.getSkidHalfHeight ? a.drone.getSkidHalfHeight() : 0.48))
+                : 0.48;
+            a.drone.isFlying = false;
+            a.drone.isArmed = false;
+            a.drone.isLanding = false;
+            a.drone.rthState = 'idle';
+            a.drone.groundY = gY;
+            a.drone.position.set(0, gY, 0);
+            a.drone.yawAngle = 0;
+            a.drone.velocity.set(0, 0, 0);
+            if (a.drone.rotors) a.drone.rotors.forEach(r => { r.rpm = 0; r.targetRPM = 0; });
+            if (a.drone.radar) a.drone.radar.enabled = true;
+            if (typeof a.drone.updateTransform === 'function') a.drone.updateTransform();
+        }
+        a.allRadarsDisabled = false;
+        if (a.ui && a.ui.toggleRadarActive) {
+            a.ui.toggleRadarActive.disabled = false;
+            a.ui.toggleRadarActive.checked = true;
+        }
+        if (typeof CONFIG !== 'undefined' && CONFIG.wind) {
+            CONFIG.wind.speed = 0.0;
+            CONFIG.wind.currentSpeed = 0.0;
+            CONFIG.wind.randomizeSpeed = false;
+            if (typeof a.updateWindUI === 'function') a.updateWindUI();
+        }
+        if (a.terrain && typeof a.terrain.setServiceBotAcademyMode === 'function') {
+            a.terrain.setServiceBotAcademyMode(true, { x: 0, z: 0 });
+        }
+        if (typeof a.updateTakeoffUI === 'function') a.updateTakeoffUI();
+    }
+
+    _setupLesson2() {
+        const a = this.app;
+        if (typeof a.setNightMode === 'function') a.setNightMode(false);
+        if (typeof a.switchCropMap === 'function') a.switchCropMap('default');
+        if (typeof a.setDroneModel === 'function') a.setDroneModel('T55');
+        if (a.drone) {
+            if (typeof a.drone.setPayloadType === 'function') a.drone.setPayloadType('liquid');
+            if (typeof a.drone.rechargeBattery === 'function') a.drone.rechargeBattery();
+            if (typeof a.drone.refillTank === 'function') a.drone.refillTank();
+            const gY = (a.terrain && typeof a.terrain.getSurfaceElevationBelow === 'function')
+                ? (a.terrain.getSurfaceElevationBelow(0, 0).groundY + (a.drone.getSkidHalfHeight ? a.drone.getSkidHalfHeight() : 0.48))
+                : 0.48;
+            a.drone.isFlying = false;
+            a.drone.isArmed = false;
+            a.drone.isLanding = false;
+            a.drone.rthState = 'idle';
+            a.drone.groundY = gY;
+            a.drone.position.set(0, gY, 0);
+            a.drone.yawAngle = 0;
+            a.drone.velocity.set(0, 0, 0);
+            if (a.drone.rotors) a.drone.rotors.forEach(r => { r.rpm = 0; r.targetRPM = 0; });
+            if (typeof a.drone.updateTransform === 'function') a.drone.updateTransform();
+        }
+        if (a.heatmap && typeof a.heatmap.clear === 'function') a.heatmap.clear();
+        if (typeof CONFIG !== 'undefined' && CONFIG.wind) {
+            this._savedWind = {
+                speed: CONFIG.wind.speed,
+                direction: CONFIG.wind.direction,
+                randomizeSpeed: CONFIG.wind.randomizeSpeed
+            };
+            CONFIG.wind.speed = 4.6;
+            CONFIG.wind.currentSpeed = 4.6;
+            CONFIG.wind.direction = 90;
+            CONFIG.wind.currentDirection = 90;
+            CONFIG.wind.randomizeSpeed = false;
+            if (a.ui && a.ui.sliderWindSpeed) a.ui.sliderWindSpeed.value = '4.6';
+            if (a.ui && a.ui.sliderWindDir) a.ui.sliderWindDir.value = '90';
+            if (typeof a.updateWindUI === 'function') a.updateWindUI();
+        }
+        a.sprayControlMode = 'flow';
+        if (typeof a.syncFlowRateSliderLimit === 'function') a.syncFlowRateSliderLimit(50, false);
+        if (a.ui && a.ui.sliderFlowRate) a.ui.sliderFlowRate.value = '18';
+        if (typeof CONFIG !== 'undefined' && CONFIG.spray) CONFIG.spray.flowRate = 18;
+        if (a.drone) a.drone.flowRate = 18;
+        this._setDropletVMD(100);
+        if (a.terrain && typeof a.terrain.setServiceBotAcademyMode === 'function') {
+            a.terrain.setServiceBotAcademyMode(true, { x: 0, z: 0 });
+        }
+    }
+
+    bindUI() {
+        if (this._uiBound) return;
+        this._uiBound = true;
+        const btnOpen = document.getElementById('btn-lia-academy');
+        const btnClose = document.getElementById('btn-close-lia-academy');
+        const modal = document.getElementById('lia-academy-modal');
+        const btnAssist = document.getElementById('lia-btn-assist');
+        const btnNext = document.getElementById('lia-btn-next');
+        const btnMenu = document.getElementById('lia-btn-menu');
+        const btnExit = document.getElementById('lia-btn-exit');
+
+        if (btnOpen) btnOpen.addEventListener('click', (e) => { e.stopPropagation(); this.openModal(); });
+        if (btnClose) btnClose.addEventListener('click', (e) => { e.stopPropagation(); this.closeModal(); });
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) this.closeModal();
+            });
+        }
+        document.querySelectorAll('[data-lia-start]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = btn.getAttribute('data-lia-start');
+                this.startLesson(id);
+            });
+        });
+        if (btnAssist) {
+            btnAssist.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.runAssist();
+            });
+        }
+        if (btnNext) {
+            btnNext.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.nextStep();
+            });
+        }
+        if (btnMenu) {
+            btnMenu.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.openModal();
+            });
+        }
+        if (btnExit) {
+            btnExit.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.exit();
+            });
+        }
+        this.refreshModalBadges();
+    }
+
+    refreshModalBadges() {
+        Object.keys(this.lessons).forEach(id => {
+            const done = this.completedLessons.has(id);
+            const card = document.getElementById('lia-card-' + id);
+            const pill = document.getElementById('lia-status-' + id);
+            if (card) card.classList.toggle('completed', done);
+            if (pill) {
+                pill.textContent = done ? 'Completada' : 'Pendiente';
+                pill.classList.toggle('done', done);
+            }
+        });
+    }
+
+    openModal() {
+        this.refreshModalBadges();
+        const modal = document.getElementById('lia-academy-modal');
+        if (modal) modal.classList.add('open');
+        const btnOpen = document.getElementById('btn-lia-academy');
+        if (btnOpen) btnOpen.classList.add('active');
+    }
+
+    closeModal() {
+        const modal = document.getElementById('lia-academy-modal');
+        if (modal) modal.classList.remove('open');
+        const btnOpen = document.getElementById('btn-lia-academy');
+        if (btnOpen && !this.activeLesson) btnOpen.classList.remove('active');
+    }
+
+    startLesson(lessonId) {
+        const lesson = this.lessons[lessonId];
+        if (!lesson) return;
+        this.closeModal();
+        this.activeLesson = lesson;
+        this.stepIndex = 0;
+        this.stepDone = false;
+        this.autoAdvanceTimer = 0;
+        this.lessonState = {};
+        lesson.setup();
+        const hud = document.getElementById('lia-lesson-hud');
+        if (hud) hud.classList.add('open');
+        const btnOpen = document.getElementById('btn-lia-academy');
+        if (btnOpen) btnOpen.classList.add('active');
+        this._renderStepUI();
+    }
+
+    runAssist() {
+        if (!this.activeLesson) return;
+        const step = this.activeLesson.steps[this.stepIndex];
+        if (step && typeof step.assist === 'function') step.assist();
+        this.update(0.05);
+    }
+
+    nextStep() {
+        if (!this.activeLesson) return;
+        if (this.stepIndex < this.activeLesson.steps.length - 1) {
+            this.stepIndex++;
+            this.stepDone = false;
+            this.autoAdvanceTimer = 0;
+            this._renderStepUI();
+        } else {
+            this.completedLessons.add(this.activeLesson.id);
+            this._saveProgress();
+            this.refreshModalBadges();
+            if (this.activeLesson.nextLessonId) {
+                this.startLesson(this.activeLesson.nextLessonId);
+            } else {
+                this.exit();
+            }
+        }
+    }
+
+    exit() {
+        if (this._savedWind && typeof CONFIG !== 'undefined' && CONFIG.wind) {
+            CONFIG.wind.speed = this._savedWind.speed || 0.0;
+            CONFIG.wind.currentSpeed = this._savedWind.speed || 0.0;
+            CONFIG.wind.direction = this._savedWind.direction || 45;
+            CONFIG.wind.currentDirection = this._savedWind.direction || 45;
+            CONFIG.wind.randomizeSpeed = !!this._savedWind.randomizeSpeed;
+            if (this.app.ui && this.app.ui.sliderWindSpeed) this.app.ui.sliderWindSpeed.value = String(CONFIG.wind.speed);
+            if (typeof this.app.updateWindUI === 'function') this.app.updateWindUI();
+        }
+        this._savedWind = null;
+        this.activeLesson = null;
+        this.stepIndex = 0;
+        this.stepDone = false;
+        this.autoAdvanceTimer = 0;
+        this.lessonState = {};
+        const hud = document.getElementById('lia-lesson-hud');
+        if (hud) hud.classList.remove('open');
+        this.closeModal();
+        if (this.app.terrain && typeof this.app.terrain.setServiceBotAcademyMode === 'function') {
+            this.app.terrain.setServiceBotAcademyMode(false);
+        }
+        this.refreshModalBadges();
+    }
+
+    _renderStepUI() {
+        if (!this.activeLesson) return;
+        const total = this.activeLesson.steps.length;
+        const step = this.activeLesson.steps[this.stepIndex];
+        const elTitle = document.getElementById('lia-hud-lesson-title');
+        const elBadge = document.getElementById('lia-hud-step-badge');
+        const elFill = document.getElementById('lia-hud-progress-fill');
+        const elSTitle = document.getElementById('lia-hud-step-title');
+        const elSDesc = document.getElementById('lia-hud-step-desc');
+        const elSTip = document.getElementById('lia-hud-step-tip');
+        const elAssist = document.getElementById('lia-btn-assist');
+        const elNext = document.getElementById('lia-btn-next');
+
+        if (elTitle) elTitle.textContent = this.activeLesson.shortTitle;
+        if (elBadge) elBadge.textContent = `Paso ${this.stepIndex + 1} / ${total}`;
+        if (elFill) elFill.style.width = `${Math.round(((this.stepIndex + 1) / total) * 100)}%`;
+        if (elSTitle) elSTitle.textContent = step.title;
+        if (elSDesc) elSDesc.textContent = step.desc;
+        if (elSTip) elSTip.textContent = step.tip;
+        if (elAssist) elAssist.textContent = step.assistLabel || 'Ayuda rapida';
+        if (elNext) {
+            elNext.textContent = (this.stepIndex === total - 1)
+                ? (this.activeLesson.nextLessonId ? 'Siguiente leccion' : 'Finalizar')
+                : 'Siguiente';
+        }
+        this.update(0.0);
+    }
+
+    update(dt) {
+        if (!this.activeLesson) return;
+        const safeDt = Math.max(0, Math.min(0.1, dt || 0));
+        const step = this.activeLesson.steps[this.stepIndex];
+        if (!step || typeof step.check !== 'function') return;
+        const res = step.check(safeDt);
+        const elObj = document.getElementById('lia-hud-objective');
+        if (elObj) {
+            elObj.textContent = res.text || '';
+            elObj.classList.toggle('met', !!res.met);
+        }
+        const isLast = (this.stepIndex === this.activeLesson.steps.length - 1);
+        if (res.met) {
+            if (isLast && !this.completedLessons.has(this.activeLesson.id)) {
+                this.completedLessons.add(this.activeLesson.id);
+                this._saveProgress();
+                this.refreshModalBadges();
+            }
+            if (!isLast) {
+                this.autoAdvanceTimer += safeDt;
+                if (this.autoAdvanceTimer >= 0.75) {
+                    this.autoAdvanceTimer = 0;
+                    this.nextStep();
+                }
+            }
+        } else {
+            this.autoAdvanceTimer = 0;
+        }
+    }
+}
+window.LiaAcademyController = LiaAcademyController;
+
 class AgriSimulatorApp3 {
 
     constructor() {
@@ -66034,6 +67076,11 @@ class AgriSimulatorApp3 {
 
             this.epidemiology = new EpidemiologySimulation(this);
 
+        }
+
+        // Modo Academia interactivo con Lia (Fase 1)
+        if (typeof LiaAcademyController !== 'undefined') {
+            this.liaAcademy = new LiaAcademyController(this);
         }
 
     }
@@ -74978,6 +76025,8 @@ updateCamera(dt = 0.016) {
                 if (this.cenitalWidget) this.cenitalWidget.update(dt);
 
                 if (this.epidemiology && this.epidemiology.active) this.epidemiology.update(dt);
+
+                if (this.liaAcademy && this.liaAcademy.activeLesson) this.liaAcademy.update(dt);
             }
 
 
