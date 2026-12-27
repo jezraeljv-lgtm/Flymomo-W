@@ -4767,8 +4767,8 @@ body.sidebar-collapsed #bottom-toolbar {
     padding: 8px 14px;
     gap: 16px;
     box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     min-height: 60px;
     box-sizing: border-box;
 }
@@ -4829,6 +4829,95 @@ body.sidebar-collapsed .dji-bottom-telemetry-bar {
     font-weight: 600;
     color: #cbd5e1;
     margin-left: 1px;
+}
+
+/* Indicador de Teclas Presionadas (Keycaster para grabacion de pantalla, toggle 2-2-2) */
+.dji-keycaster-box {
+    position: fixed;
+    bottom: 18px;
+    left: 1120px;
+    z-index: 95;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    background: rgba(14, 19, 28, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 11px;
+    padding: 8px 13px;
+    min-height: 60px;
+    min-width: 82px;
+    max-width: 340px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+    user-select: none;
+    overflow: hidden;
+}
+
+.dji-keycaster-box.visible {
+    display: flex;
+}
+
+.dji-keycaster-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.55px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    line-height: 1.1;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+
+.dji-keycaster-keys {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    flex-wrap: nowrap;
+}
+
+.dji-key-idle {
+    font-family: var(--font-mono);
+    font-size: 17px;
+    font-weight: 700;
+    color: rgba(203, 213, 225, 0.45);
+    line-height: 1;
+    padding: 0 4px;
+}
+
+.dji-keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 14.5px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    background: rgba(56, 189, 248, 0.24);
+    border: 1px solid rgba(56, 189, 248, 0.88);
+    border-bottom-width: 2px;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.32);
+    transition: opacity 0.16s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.dji-keycap.linger {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.30);
+    color: #e2e8f0;
+    box-shadow: none;
+    opacity: 0.80;
 }
 
 .dji-bottom-actions-col {
@@ -10590,6 +10679,14 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                 <div class="dji-btm-val-row">
                     <span id="dji-btm-flow" class="dji-btm-num">15.0</span><span id="dji-btm-flow-unit" class="dji-btm-unit">L/min</span>
                 </div>
+            </div>
+        </div>
+
+        <!-- Recuadro Indicador de Teclas Presionadas (Triple pulsacion 2-2-2) -->
+        <div id="dji-keycaster-box" class="dji-keycaster-box" aria-live="polite" aria-label="Teclas presionadas">
+            <div class="dji-keycaster-label">Tecla</div>
+            <div id="dji-keycaster-keys" class="dji-keycaster-keys">
+                <span class="dji-key-idle">&mdash;</span>
             </div>
         </div>
 
@@ -70539,6 +70636,174 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
 
         }
 
+        if (typeof this.trackKeycasterDuringTransition === 'function') {
+            this.trackKeycasterDuringTransition(420);
+        }
+
+    }
+
+    formatKeycasterLabel(e) {
+        const map = {
+            ArrowUp: '\u2191',
+            ArrowDown: '\u2193',
+            ArrowLeft: '\u2190',
+            ArrowRight: '\u2192',
+            Space: 'ESPACIO',
+            Enter: 'ENTER',
+            NumpadEnter: 'ENTER',
+            Escape: 'ESC',
+            Tab: 'TAB',
+            ShiftLeft: 'SHIFT',
+            ShiftRight: 'SHIFT',
+            ControlLeft: 'CTRL',
+            ControlRight: 'CTRL',
+            AltLeft: 'ALT',
+            AltRight: 'ALT',
+            Backspace: 'BORRAR',
+            PageUp: 'RePag',
+            PageDown: 'AvPag',
+            NumpadAdd: '+',
+            NumpadSubtract: '-',
+            Minus: '-'
+        };
+        const code = e && e.code ? String(e.code) : '';
+        if (Object.prototype.hasOwnProperty.call(map, code)) return map[code];
+        if (code === 'Equal') return (e && e.key === '+') ? '+' : '=';
+        if (code.startsWith('Key') && code.length === 4) {
+            return (e && e.key && e.key.length === 1) ? e.key.toUpperCase() : code.slice(3);
+        }
+        if (/^(Digit|Numpad)\d$/.test(code)) {
+            return code.slice(-1);
+        }
+        if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+        if (e && e.key && e.key.length === 1) return e.key.toUpperCase();
+        return code || '?';
+    }
+
+    positionKeycaster() {
+        const box = document.getElementById('dji-keycaster-box');
+        const bar = document.getElementById('dji-bottom-telemetry-bar');
+        if (!box || !bar || !this.keycasterEnabled) return;
+        const rect = bar.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        box.style.left = Math.round(rect.right + 10) + 'px';
+        box.style.bottom = Math.max(8, Math.round(window.innerHeight - rect.bottom)) + 'px';
+        box.style.minHeight = Math.round(rect.height) + 'px';
+        const actionsCol = document.querySelector('.dji-bottom-actions-col');
+        if (actionsCol) {
+            const actionsRect = actionsCol.getBoundingClientRect();
+            if (actionsRect.width > 0 && actionsRect.left > rect.right + 90) {
+                const maxW = Math.max(82, Math.min(340, Math.floor(actionsRect.left - rect.right - 22)));
+                box.style.maxWidth = maxW + 'px';
+            }
+        }
+    }
+
+    trackKeycasterDuringTransition(durationMs = 420) {
+        if (!this.keycasterEnabled) return;
+        if (this._keycasterTrackRaf) {
+            cancelAnimationFrame(this._keycasterTrackRaf);
+            this._keycasterTrackRaf = null;
+        }
+        const start = performance.now();
+        const step = (now) => {
+            if (!this.keycasterEnabled) {
+                this._keycasterTrackRaf = null;
+                return;
+            }
+            this.positionKeycaster();
+            if (now - start < durationMs) {
+                this._keycasterTrackRaf = requestAnimationFrame(step);
+            } else {
+                this._keycasterTrackRaf = null;
+            }
+        };
+        this._keycasterTrackRaf = requestAnimationFrame(step);
+    }
+
+    renderKeycaster() {
+        const keysEl = document.getElementById('dji-keycaster-keys');
+        if (!keysEl || !this.keycasterEnabled) return;
+        keysEl.textContent = '';
+        if (this._keycasterPressed && this._keycasterPressed.size > 0) {
+            const active = Array.from(this._keycasterPressed.values()).slice(0, 5);
+            for (const label of active) {
+                const kbd = document.createElement('kbd');
+                kbd.className = 'dji-keycap';
+                kbd.textContent = label;
+                keysEl.appendChild(kbd);
+            }
+        } else if (this._keycasterLingerLabels && this._keycasterLingerLabels.length > 0) {
+            const linger = this._keycasterLingerLabels.slice(0, 5);
+            for (const label of linger) {
+                const kbd = document.createElement('kbd');
+                kbd.className = 'dji-keycap linger';
+                kbd.textContent = label;
+                keysEl.appendChild(kbd);
+            }
+        } else {
+            const idle = document.createElement('span');
+            idle.className = 'dji-key-idle';
+            idle.textContent = '\u2014';
+            keysEl.appendChild(idle);
+        }
+        this.positionKeycaster();
+    }
+
+    toggleKeycaster(forceState) {
+        const next = (typeof forceState === 'boolean') ? forceState : !this.keycasterEnabled;
+        this.keycasterEnabled = next;
+        this._keycasterPressed = new Map();
+        this._keycasterLingerLabels = [];
+        if (this._keycasterLingerTimer) {
+            clearTimeout(this._keycasterLingerTimer);
+            this._keycasterLingerTimer = null;
+        }
+        if (this._keycasterTrackRaf) {
+            cancelAnimationFrame(this._keycasterTrackRaf);
+            this._keycasterTrackRaf = null;
+        }
+        const box = document.getElementById('dji-keycaster-box');
+        if (box) {
+            box.classList.toggle('visible', next);
+        }
+        if (next) {
+            this.renderKeycaster();
+            this.positionKeycaster();
+        }
+    }
+
+    onKeycasterKeyDown(e) {
+        if (!this.keycasterEnabled) return;
+        const code = e && e.code ? e.code : '';
+        if (!code || code === 'Unidentified') return;
+        if (!this._keycasterPressed) this._keycasterPressed = new Map();
+        if (this._keycasterLingerTimer) {
+            clearTimeout(this._keycasterLingerTimer);
+            this._keycasterLingerTimer = null;
+        }
+        this._keycasterPressed.set(code, this.formatKeycasterLabel(e));
+        this._keycasterLingerLabels = Array.from(this._keycasterPressed.values());
+        this.renderKeycaster();
+    }
+
+    onKeycasterKeyUp(e) {
+        if (!this.keycasterEnabled || !this._keycasterPressed) return;
+        const code = e && e.code ? e.code : '';
+        if (code && this._keycasterPressed.has(code)) {
+            const snapshot = Array.from(this._keycasterPressed.values());
+            this._keycasterPressed.delete(code);
+            if (this._keycasterPressed.size === 0 && snapshot.length > 0) {
+                this._keycasterLingerLabels = snapshot;
+                if (this._keycasterLingerTimer) clearTimeout(this._keycasterLingerTimer);
+                this._keycasterLingerTimer = setTimeout(() => {
+                    this._keycasterLingerLabels = [];
+                    this._keycasterLingerTimer = null;
+                    this.renderKeycaster();
+                }, 650);
+            }
+            this.renderKeycaster();
+        }
     }
 
 
@@ -72502,6 +72767,11 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
 
 
 
+            // Indicador de teclas presionadas (Keycaster HUD): registrar todas las teclas excepto '2' (manejada en su bloque triple-tap)
+            if (this.keycasterEnabled && e.code !== 'Digit2' && e.code !== 'Numpad2') {
+                this.onKeycasterKeyDown(e);
+            }
+
             // Desenfocar sliders y botones si se presiona una tecla de vuelo o camara para evitar que capturen eventos
 
             if (document.activeElement && document.activeElement !== document.body) {
@@ -72646,7 +72916,61 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
 
                 e.preventDefault();
 
-                if (typeof this.setCameraMode === 'function') this.setCameraMode('follow');
+                if (e.repeat) return;
+
+                const now2 = performance.now();
+
+                if (!this._key2LastTime || (now2 - this._key2LastTime) > 550) {
+
+                    this._key2TapCount = 0;
+
+                }
+
+                this._key2TapCount = (this._key2TapCount || 0) + 1;
+
+                this._key2LastTime = now2;
+
+                if (this._key2FollowTimer) {
+
+                    clearTimeout(this._key2FollowTimer);
+
+                    this._key2FollowTimer = null;
+
+                }
+
+                if (this._key2TapCount >= 3) {
+
+                    this._key2TapCount = 0;
+
+                    this._key2LastTime = 0;
+
+                    this.toggleKeycaster();
+
+                } else {
+
+                    if (this.keycasterEnabled) {
+
+                        this.onKeycasterKeyDown(e);
+
+                    }
+
+                    if (this._key2TapCount === 1) {
+
+                        this._key2FollowTimer = setTimeout(() => {
+
+                            this._key2FollowTimer = null;
+
+                            if (this._key2TapCount === 1 && typeof this.setCameraMode === 'function') {
+
+                                this.setCameraMode('follow');
+
+                            }
+
+                        }, 340);
+
+                    }
+
+                }
 
                 return;
 
@@ -72858,6 +73182,28 @@ window.addEventListener('keyup', (e) => {
 
             }
 
+            if (this.keycasterEnabled) {
+
+                this.onKeycasterKeyUp(e);
+
+            }
+
+        });
+
+        window.addEventListener('blur', () => {
+            if (this.keycasterEnabled && this._keycasterPressed) {
+                this._keycasterPressed.clear();
+                this._keycasterLingerLabels = [];
+                if (this._keycasterLingerTimer) {
+                    clearTimeout(this._keycasterLingerTimer);
+                    this._keycasterLingerTimer = null;
+                }
+                this.renderKeycaster();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (this.keycasterEnabled) this.positionKeycaster();
         });
 
 
