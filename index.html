@@ -4920,6 +4920,308 @@ body.sidebar-collapsed .dji-bottom-telemetry-bar {
     opacity: 0.80;
 }
 
+/* ==========================================================================
+   MAVIC 3 MULTIESPECTRAL (M3M): MISION FOTOGRAMETRICA & MODELO 3D + DSM
+   ========================================================================== */
+.dji-btn-m3m-survey {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(110, 231, 183, 0.75) !important;
+    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.45) !important;
+}
+.dji-btn-m3m-survey:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+}
+
+.m3m-flight-hud {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 96;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 15px;
+    border-radius: 11px;
+    background: rgba(11, 18, 30, 0.82);
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+}
+.m3m-flight-hud.visible {
+    display: inline-flex;
+}
+.m3m-flight-hud.shutter-flash {
+    border-color: #ffffff;
+    box-shadow: 0 0 22px rgba(255, 255, 255, 0.75), 0 8px 26px rgba(0, 0, 0, 0.45);
+}
+.m3m-hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(16, 185, 129, 0.65);
+    color: #6ee7b7;
+}
+.m3m-hud-counter {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffffff;
+}
+.m3m-hud-meta {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+}
+.m3m-band-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.m3m-band-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #ffffff;
+}
+
+.m3m-processing-card {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 120;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    width: 390px;
+    max-width: calc(100vw - 32px);
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.50);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #f8fafc;
+    font-family: var(--font-sans);
+}
+.m3m-processing-card.visible {
+    display: flex;
+}
+.m3m-proc-bar-bg {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.22);
+    overflow: hidden;
+}
+.m3m-proc-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981 0%, #38bdf8 100%);
+    transition: width 0.12s linear;
+}
+
+.m3m-result-dock {
+    position: fixed;
+    top: 104px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 98;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 13px;
+    min-width: 520px;
+    max-width: min(860px, calc(100vw - 28px));
+    background: rgba(11, 17, 29, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    user-select: none;
+}
+.m3m-result-dock.visible {
+    display: flex;
+}
+.m3m-dock-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.m3m-dock-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #e2e8f0;
+    text-transform: uppercase;
+}
+.m3m-dock-modes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+.m3m-mode-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.36);
+    background: rgba(30, 41, 59, 0.82);
+    color: #f1f5f9 !important;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+    outline: none;
+}
+.m3m-mode-btn:hover {
+    background: rgba(51, 65, 85, 0.95);
+    color: #ffffff !important;
+}
+.m3m-mode-btn.active {
+    background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important;
+    border-color: rgba(125, 211, 252, 0.95) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(14, 165, 233, 0.38);
+}
+.m3m-mode-btn.active-dsm {
+    background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #38bdf8 100%) !important;
+    border-color: #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(96, 165, 250, 0.55);
+}
+.m3m-dock-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.m3m-legend-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 260px;
+}
+.m3m-legend-bar {
+    flex: 1 1 140px;
+    height: 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: linear-gradient(90deg, #b91c1c 0%, #ea580c 26%, #eab308 48%, #65a30d 74%, #059669 100%);
+}
+.m3m-legend-bar.dsm {
+    background: linear-gradient(90deg, #09206b 0%, #1854bd 28%, #52abf2 56%, #cae9ff 82%, #ffffff 100%);
+}
+.m3m-legend-lbl {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    white-space: nowrap;
+}
+.m3m-dock-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.m3m-action-pill {
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(14, 116, 144, 0.32);
+    color: #e0f2fe;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.m3m-action-pill:hover {
+    background: rgba(14, 165, 233, 0.48);
+    color: #ffffff;
+}
+.m3m-action-pill.vra-send {
+    border-color: rgba(16, 185, 129, 0.65);
+    background: rgba(5, 150, 105, 0.35);
+    color: #a7f3d0;
+}
+.m3m-action-pill.vra-send:hover {
+    background: rgba(5, 150, 105, 0.65);
+    color: #ffffff;
+}
+.m3m-close-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(30, 41, 59, 0.75);
+    color: #cbd5e1;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.m3m-close-btn:hover {
+    background: rgba(239, 68, 68, 0.35);
+    border-color: #f87171;
+    color: #ffffff;
+}
+.m3m-ortho-drawer {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.20);
+}
+.m3m-ortho-drawer.open {
+    display: flex;
+}
+#m3m-ortho-canvas {
+    width: 124px;
+    height: 124px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: #0f172a;
+    flex-shrink: 0;
+}
+@media (max-width: 760px) {
+    .m3m-result-dock {
+        min-width: 0;
+        width: calc(100vw - 20px);
+        top: 56px;
+        padding: 8px 10px;
+    }
+}
+
 .dji-bottom-actions-col {
     position: fixed;
     bottom: 18px;
@@ -9959,6 +10261,29 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     <button type="button" id="btn-model-tffff" class="btn-model-pill" data-model="TFFFF" style="flex: 1 1 48%; padding: 6px 4px; font-size: 9.5px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid #0f766e; background: #ffffff; color: #115e59; display: none; transition: all 0.2s;">TFFFF (87L · Privado)</button>
                 </div>
                 <button type="button" id="btn-secret-model-access" style="width: 100%; padding: 4px 6px; margin-top: 2px; font-size: 9px; font-weight: 700; border-radius: 5px; cursor: pointer; border: 1px dashed #64748b; background: rgba(15, 23, 42, 0.05); color: #334155; letter-spacing: 0.3px; transition: all 0.2s;">Acceso Privado · Ingresar Clave</button>
+                <!-- Tarjeta de Mision Fotogrametrica 3D para DJI Mavic 3 Multispectral -->
+                <div id="m3m-sidebar-mission-card" style="display: none; margin-top: 5px; padding: 7px 9px; background: rgba(5, 150, 105, 0.10); border: 1px solid rgba(5, 150, 105, 0.40); border-radius: 7px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <span style="font-size: 9.5px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.4px;">Mapeo 3D Mavic 3M (4B + DSM)</span>
+                        <span id="m3m-card-est-badge" style="font-size: 8.5px; font-weight: 700; color: #065f46; background: #d1fae5; padding: 1px 5px; border-radius: 4px;">Gimbal -90&deg;</span>
+                    </div>
+                    <div style="display: flex; gap: 4px; margin-bottom: 5px;">
+                        <select id="m3m-survey-plot-select" aria-label="Parcela a escanear con Mavic 3M" style="flex: 1; font-size: 9.5px; font-weight: 700; padding: 4px 5px; border-radius: 5px; border: 1px solid #a7f3d0; background: #ffffff; color: #0f172a; cursor: pointer;">
+                            <option value="norte" selected>Parcela Norte (1.0 ha)</option>
+                            <option value="sur">Parcela Sur (1.0 ha)</option>
+                            <option value="both">Campo Completo (2.0 ha)</option>
+                        </select>
+                        <select id="m3m-survey-alt-select" aria-label="Altura de vuelo fotogrametrico Mavic 3M" style="width: 108px; font-size: 9.5px; font-weight: 700; padding: 4px 5px; border-radius: 5px; border: 1px solid #a7f3d0; background: #ffffff; color: #0f172a; cursor: pointer;">
+                            <option value="12">Alt: 12 m (Detalle)</option>
+                            <option value="15" selected>Alt: 15 m (Demo)</option>
+                            <option value="24">Alt: 24 m (Rapido)</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 4px;">
+                        <button type="button" id="btn-m3m-start-survey" style="flex: 1.4; padding: 6px 6px; font-size: 9.5px; font-weight: 800; border-radius: 5px; border: 1px solid #059669; background: #059669; color: #ffffff; cursor: pointer;">Iniciar Misi&#243;n Fotos 3D</button>
+                        <button type="button" id="btn-m3m-instant-3d" title="Generar vista 3D multiespectral y capa de elevacion inmediatamente sobre la parcela seleccionada" style="flex: 1; padding: 6px 5px; font-size: 9px; font-weight: 700; border-radius: 5px; border: 1px solid #0284c7; background: #ffffff; color: #0369a1; cursor: pointer;">Ver Modelo 3D</button>
+                    </div>
+                </div>
                 <!-- Conmutador de Carga Agrícola DJI (Aspersión Líquida vs Esparcidor vs Sistema de Carga) -->
                 <div id="t100-payload-toggle-wrap" style="display: none; margin-top: 4px; padding: 5px 8px; background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
@@ -10690,8 +11015,16 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
             </div>
         </div>
 
-        <!-- Columna Derecha de Botones Blancos DJI Agras: Mapeo 2D + Rumbo Fijo + Iniciar -->
+        <!-- Columna Derecha de Botones Blancos DJI Agras: Mision M3M + Mapeo 2D + Rumbo Fijo + Iniciar -->
         <div class="dji-bottom-actions-col">
+            <button type="button" id="dji-btn-m3m-survey" class="dji-white-action-btn dji-btn-m3m-survey" style="display: none;" title="Ejecutar Mision Fotogrametrica Mavic 3M (Ruta zig-zag + Fotos individuales + Modelo 3D al aterrizar)">
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="5" width="15" height="11" rx="2"/>
+                    <circle cx="10" cy="10.5" r="3"/>
+                    <path d="M6.5 5L7.8 3.2h4.4L13.5 5"/>
+                </svg>
+                <span>Misi&#243;n Fotos 3D</span>
+            </button>
             <button type="button" id="dji-btn-map-2d" class="dji-white-action-btn dji-btn-map2d" title="Abrir Modulo de Mapeo 2D y Planificacion con Boton C1 [C]">
                 <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="3 5 8 3 12 5 17 3 17 15 12 17 8 15 3 17"/>
@@ -10716,6 +11049,69 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                 </svg>
                 <span id="dji-btn-iniciar-text">Iniciar</span>
             </button>
+        </div>
+    </div>
+
+    <!-- HUD en Vuelo de Fotogrametria Discreta DJI Mavic 3 Multispectral -->
+    <div id="m3m-flight-hud" class="m3m-flight-hud" aria-live="polite">
+        <span id="m3m-hud-gimbal-pill" class="m3m-hud-pill">GIMBAL -90&deg; NADIR</span>
+        <span id="m3m-hud-photo-counter" class="m3m-hud-counter">Foto 0 / 0</span>
+        <span id="m3m-hud-footprint" class="m3m-hud-meta">Huella 17.8 &times; 13.3 m &bull; GSD 0.7 cm/px</span>
+        <span class="m3m-band-dots" title="4 Bandas Multiespectrales + RGB 20 MP">
+            <span class="m3m-band-tag" style="background:#16a34a;">G</span>
+            <span class="m3m-band-tag" style="background:#dc2626;">R</span>
+            <span class="m3m-band-tag" style="background:#c026d3;">RE</span>
+            <span class="m3m-band-tag" style="background:#2563eb;">NIR</span>
+        </span>
+    </div>
+
+    <!-- Tarjeta de Ensamblaje Fotogrametrico al Aterrizar -->
+    <div id="m3m-processing-card" class="m3m-processing-card" role="status" aria-live="polite">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:12.5px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.4px;">Reconstrucci&#243;n Fotogram&#233;trica 3D RTK</span>
+            <span id="m3m-proc-pct" style="font-family:var(--font-mono); font-size:13px; font-weight:800; color:#6ee7b7;">0%</span>
+        </div>
+        <div id="m3m-proc-step" style="font-size:12px; color:#cbd5e1;">Alineando fotograf&#237;as individuales y bandas G / R / RE / NIR...</div>
+        <div class="m3m-proc-bar-bg">
+            <div id="m3m-proc-bar-fill" class="m3m-proc-bar-fill"></div>
+        </div>
+    </div>
+
+    <!-- Panel Interactivo del Modelo 3D Multiespectral + Capa de Elevacion (DSM) -->
+    <div id="m3m-result-dock" class="m3m-result-dock" role="region" aria-label="Modelo 3D Multiespectral y Capa de Elevacion Mavic 3M">
+        <div class="m3m-dock-header">
+            <div class="m3m-dock-title">
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
+                <span id="m3m-dock-title-text">Modelo 3D Mavic 3M &bull; 0 Fotos RTK</span>
+            </div>
+            <div class="m3m-dock-actions">
+                <button type="button" id="btn-m3m-toggle-pins" class="m3m-action-pill" title="Mostrar u ocultar en el aire los puntos donde se tomo cada foto individual">Pines Fotos: S&#205;</button>
+                <button type="button" id="btn-m3m-toggle-ortho" class="m3m-action-pill" title="Ver miniatura 2D del ortomosaico / DSM ensamblado">Mapa 2D</button>
+                <button type="button" id="btn-m3m-send-vra" class="m3m-action-pill vra-send" title="Cargar prescripcion variable VRA en un dron Agras T55 para aplicar sobre los focos rojos detectados">Enviar VRA a Agras</button>
+                <button type="button" id="btn-m3m-close-dock" class="m3m-close-btn" title="Cerrar modelo multiespectral y volver a vista normal" aria-label="Cerrar panel de modelo 3D multiespectral">&times;</button>
+            </div>
+        </div>
+        <div class="m3m-dock-modes" role="tablist" aria-label="Capas del modelo 3D">
+            <button type="button" class="m3m-mode-btn" data-m3m-mode="0" title="Colores naturales del entorno tal como los ve el ojo humano">Ojo Humano (RGB)</button>
+            <button type="button" class="m3m-mode-btn active" data-m3m-mode="1" title="Indice de Vigor Vegetativo NDVI sobre plantas 3D (Variaciones de verde = vigor, rojo/ambar = estres oculto)">NDVI (Vigor 3D)</button>
+            <button type="button" class="m3m-mode-btn" data-m3m-mode="2" title="Indice de Borde Rojo NDRE sensible a clorofila profunda del dosel">NDRE (Borde Rojo)</button>
+            <button type="button" class="m3m-mode-btn" data-m3m-mode="3" title="Indice GNDVI sensible a absorcion foliar de nitrogeno">GNDVI (Nitr&#243;geno)</button>
+            <button type="button" class="m3m-mode-btn" data-m3m-mode="4" title="Modelo Digital de Superficie (DSM): Azul profundo para zonas bajas y Blanco puro para las copas y puntos mas altos">Elevaci&#243;n 3D (DSM)</button>
+        </div>
+        <div class="m3m-dock-footer">
+            <div class="m3m-legend-wrap">
+                <span id="m3m-legend-min" class="m3m-legend-lbl">Estr&#233;s (Rojo)</span>
+                <div id="m3m-legend-bar" class="m3m-legend-bar"></div>
+                <span id="m3m-legend-max" class="m3m-legend-lbl">Vigor Alto (Verde)</span>
+            </div>
+            <div id="m3m-dock-stats" style="font-size:11px; font-weight:700; color:#94a3b8; white-space:nowrap;">Vigor &#211;ptimo: 78% &bull; Focos Estr&#233;s: 22%</div>
+        </div>
+        <div id="m3m-ortho-drawer" class="m3m-ortho-drawer">
+            <canvas id="m3m-ortho-canvas" width="160" height="160"></canvas>
+            <div style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:#cbd5e1; line-height:1.35;">
+                <div id="m3m-ortho-caption" style="font-weight:800; color:#f8fafc;">Ortomosaico / Modelo 3D Ensamblado</div>
+                <div id="m3m-ortho-detail">Cada punto blanco marca el centro RTK de una fotograf&#237;a individual tomada con la c&#225;mara a -90&deg; (nadir). Las variaciones rojas revelan estr&#233;s invisible al ojo humano sin cubrir el suelo natural.</div>
+            </div>
         </div>
     </div>
 
@@ -33610,6 +34006,12 @@ function createRealisticMavic3M() {
         gimbalGroup.add(pitchDrum);
     }
 
+    // Pivote articulado de cabeceo (Pitch) del cabezal optico: permite girar fisicamente 90 grados hacia abajo (nadir)
+    const camPitchPivot = new THREE.Group();
+    camPitchPivot.name = 'M3M_Gimbal_PitchPivot';
+    camPitchPivot.position.set(0, -0.001, 0.002);
+    gimbalGroup.add(camPitchPivot);
+
     // Carcasa principal redondeada del cabezal óptico multiespectral + RGB
     const camShape = new THREE.Shape();
     camShape.moveTo(-0.019, -0.019);
@@ -33630,14 +34032,14 @@ function createRealisticMavic3M() {
     });
     camGeo.translate(0, 0, -0.012);
     const camHousing = new THREE.Mesh(camGeo, matGimbalMetal);
-    camHousing.position.set(0, 0, 0.002);
+    camHousing.position.set(0, 0.001, 0.0);
     camHousing.castShadow = true;
-    gimbalGroup.add(camHousing);
+    camPitchPivot.add(camHousing);
 
     // Barra superior de 4 lentes multiespectrales (G, R, RE, NIR) con aros metálicos sutiles
     const msBar = new THREE.Mesh(new THREE.BoxGeometry(0.043, 0.0115, 0.0035), matMatteBlack);
-    msBar.position.set(0, 0.0102, 0.0155);
-    gimbalGroup.add(msBar);
+    msBar.position.set(0, 0.0112, 0.0135);
+    camPitchPivot.add(msBar);
 
     const lensXs = [-0.0152, -0.0051, 0.0051, 0.0152];
     const bandTints = [0x22c55e, 0xef4444, 0xd946ef, 0x3b82f6];
@@ -33646,28 +34048,28 @@ function createRealisticMavic3M() {
             new THREE.TorusGeometry(0.0036, 0.00055, 8, 16),
             new THREE.MeshStandardMaterial({ color: bandTints[i], roughness: 0.24, metalness: 0.78 })
         );
-        ring.position.set(lensXs[i], 0.0102, 0.0176);
-        gimbalGroup.add(ring);
+        ring.position.set(lensXs[i], 0.0112, 0.0156);
+        camPitchPivot.add(ring);
 
         const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0025, 14), matLensGlass);
         glass.rotation.x = Math.PI / 2;
-        glass.position.set(lensXs[i], 0.0102, 0.0170);
-        gimbalGroup.add(glass);
+        glass.position.set(lensXs[i], 0.0112, 0.0150);
+        camPitchPivot.add(glass);
     }
 
     // Cámara inferior 20 MP RGB (4/3 CMOS) con marco cuadrado biselado
     const rgbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.020, 0.0038), matMatteBlack);
-    rgbFrame.position.set(0, -0.0082, 0.0155);
-    gimbalGroup.add(rgbFrame);
+    rgbFrame.position.set(0, -0.0072, 0.0135);
+    camPitchPivot.add(rgbFrame);
 
     const rgbRing = new THREE.Mesh(new THREE.TorusGeometry(0.0070, 0.00085, 10, 22), matFilterRing);
-    rgbRing.position.set(0, -0.0082, 0.0178);
-    gimbalGroup.add(rgbRing);
+    rgbRing.position.set(0, -0.0072, 0.0158);
+    camPitchPivot.add(rgbRing);
 
     const rgbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.003, 20), matLensGlass);
     rgbLens.rotation.x = Math.PI / 2;
-    rgbLens.position.set(0, -0.0082, 0.0172);
-    gimbalGroup.add(rgbLens);
+    rgbLens.position.set(0, -0.0072, 0.0152);
+    camPitchPivot.add(rgbLens);
 
     // -------------------------------------------------------------------------
     // 4. 4 BRAZOS AERODINÁMICOS TRAPEZOIDALES + PATAS ESCULPIDAS + HÉLICES SCIMITAR 9.4"
@@ -33958,6 +34360,8 @@ function createRealisticMavic3M() {
             headlight: matHeadlightLens,
             downlight: matHeadlightLens
         },
+        gimbalGroup: gimbalGroup,
+        camPitchPivot: camPitchPivot,
         scanBeamGroup: scanBeamGroup,
         scanConeMesh: scanConeMesh,
         scanFrameLines: scanFrameLines,
@@ -41329,6 +41733,20 @@ class AgriTerrain {
         dummyCanvas.height = 2;
         const dummyTex = new THREE.CanvasTexture(dummyCanvas);
 
+        // Mascara 256x256 de cobertura fotografica reconstruida del Mavic 3M (inmune a dispose de drones)
+        this.m3mMaskCanvas = document.createElement('canvas');
+        this.m3mMaskCanvas.width = 256;
+        this.m3mMaskCanvas.height = 256;
+        this.m3mMaskCtx = this.m3mMaskCanvas.getContext('2d');
+        this.m3mMaskCtx.fillStyle = '#000000';
+        this.m3mMaskCtx.fillRect(0, 0, 256, 256);
+        this.m3mMaskTexture = new THREE.CanvasTexture(this.m3mMaskCanvas);
+        this.m3mMaskTexture.minFilter = THREE.LinearFilter;
+        this.m3mMaskTexture.magFilter = THREE.LinearFilter;
+        this.m3mMaskTexture.wrapS = THREE.ClampToEdgeWrapping;
+        this.m3mMaskTexture.wrapT = THREE.ClampToEdgeWrapping;
+        this.m3mMaskTexture.userData = { __flymomoShared: true };
+
         this.wetUniforms = {
             wetMap: { value: dummyTex },
             heatmapVisible: { value: 0.0 },
@@ -41339,7 +41757,89 @@ class AgriTerrain {
             uNightMix: { value: 0.0 },
             uCloudShadowStrength: { value: 0.14 },
             uEnvTime: { value: 0.0 },
-            uCloudWindVec: { value: new THREE.Vector2(1.4, 0.8) }
+            uCloudWindVec: { value: new THREE.Vector2(1.4, 0.8) },
+            uM3MMaskMap: { value: this.m3mMaskTexture },
+            uM3MViewMode: { value: 0.0 },
+            uM3MElevMin: { value: 0.0 },
+            uM3MElevMax: { value: 1.5 }
+        };
+
+        this.clearM3MMask = () => {
+            if (!this.m3mMaskCtx) return;
+            this.m3mMaskCtx.fillStyle = '#000000';
+            this.m3mMaskCtx.fillRect(0, 0, 256, 256);
+            if (this.m3mMaskTexture) this.m3mMaskTexture.needsUpdate = true;
+        };
+
+        this.stampM3MPhotoFootprint = (wx, wz, wScan, lScan, yawRad = 0) => {
+            if (!this.m3mMaskCtx) return;
+            const ctx = this.m3mMaskCtx;
+            const u = ((wx + this.fieldWidth * 0.5) / this.fieldWidth) * 256.0;
+            const v = ((this.fieldLength * 0.5 - wz) / this.fieldLength) * 256.0;
+            const pw = Math.max(4.0, (wScan / this.fieldWidth) * 256.0);
+            const pl = Math.max(4.0, (lScan / this.fieldLength) * 256.0);
+            ctx.save();
+            ctx.translate(u, v);
+            ctx.rotate(-yawRad);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-pw * 0.5, -pl * 0.5, pw, pl);
+            ctx.restore();
+            if (this.m3mMaskTexture) this.m3mMaskTexture.needsUpdate = true;
+        };
+
+        this.fillM3MParcelMask = (plotId = 'norte') => {
+            if (!this.m3mMaskCtx) return;
+            const ctx = this.m3mMaskCtx;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, 256, 256);
+            const drawRectWorld = (x0, x1, z0, z1) => {
+                const u0 = ((Math.min(x0, x1) + this.fieldWidth * 0.5) / this.fieldWidth) * 256.0;
+                const u1 = ((Math.max(x0, x1) + this.fieldWidth * 0.5) / this.fieldWidth) * 256.0;
+                const v0 = ((this.fieldLength * 0.5 - Math.max(z0, z1)) / this.fieldLength) * 256.0;
+                const v1 = ((this.fieldLength * 0.5 - Math.min(z0, z1)) / this.fieldLength) * 256.0;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(u0, v0, Math.max(2, u1 - u0), Math.max(2, v1 - v0));
+            };
+            if (plotId === 'norte' || plotId === 'both') drawRectWorld(-53.5, 53.5, 6.0, 109.0);
+            if (plotId === 'sur' || plotId === 'both') drawRectWorld(-53.5, 53.5, -109.0, -6.0);
+            if (this.m3mMaskTexture) this.m3mMaskTexture.needsUpdate = true;
+        };
+
+        this.sampleM3MVigorJS = (wx, wz, mode = 1) => {
+            // Misma funcion determinista que el shader GLSL para coherencia 1:1 entre plantas 3D y mapa 2D
+            const micro = 0.065 * Math.sin(wx * 0.23 + Math.cos(wz * 0.19))
+                        + 0.045 * Math.cos(wz * 0.31 - Math.sin(wx * 0.27))
+                        + 0.030 * Math.sin((wx + wz) * 0.62);
+            let v = 0.77 + micro;
+            const spots = [
+                [-24.0,  36.0, 14.5, 10.5, 0.63],
+                [ 21.0,  64.0, 12.0,  9.5, 0.59],
+                [  2.0,  86.0, 18.0,  7.8, 0.49],
+                [-22.0, -38.0, 14.0, 10.5, 0.62],
+                [ 23.0, -67.0, 14.5, 11.0, 0.58],
+                [ -3.0, -87.0, 17.0,  7.5, 0.47]
+            ];
+            for (let i = 0; i < spots.length; i++) {
+                const s = spots[i];
+                const dx = (wx - s[0]) / s[2];
+                const dz = (wz - s[1]) / s[3];
+                const d2 = dx * dx + dz * dz;
+                if (d2 < 3.2) {
+                    v -= s[4] * Math.exp(-d2 * 1.15);
+                }
+            }
+            if (Math.abs(wz) < 6.5) v *= 0.42;
+            v = Math.max(0.06, Math.min(0.96, v));
+            if (mode === 2) {
+                // NDRE: mayor sensibilidad en estres interno del dosel
+                const inner = 0.05 * Math.sin(wx * 0.48 - wz * 0.41);
+                v = Math.max(0.05, Math.min(0.95, Math.pow(v, 1.22) + inner));
+            } else if (mode === 3) {
+                // GNDVI: gradiente foliar de nitrogeno por franjas de surco
+                const rowBand = 0.075 * Math.sin(wz * 0.42 + 0.7);
+                v = Math.max(0.06, Math.min(0.96, v * 0.94 + rowBand));
+            }
+            return v;
         };
 
         this.downwashUniforms = {
@@ -41473,9 +41973,117 @@ class AgriTerrain {
          * Shader ligero solo para oscilación de follaje por aire del dron (árboles de Potrero y rompevientos).
          */
         this.setupDownwashOnlyShader = (material, vegScale = 0.55, vegMode = 'canopy') => {
-            material.customProgramCacheKey = () => `downwashOnly_${vegMode}_${Number(vegScale).toFixed(3)}`;
+            material.customProgramCacheKey = () => `downwashOnlyM3M_${vegMode}_${Number(vegScale).toFixed(3)}`;
             material.onBeforeCompile = (shader) => {
+                shader.uniforms.uM3MMaskMap = this.wetUniforms.uM3MMaskMap;
+                shader.uniforms.uM3MViewMode = this.wetUniforms.uM3MViewMode;
+                shader.uniforms.uM3MElevMin = this.wetUniforms.uM3MElevMin;
+                shader.uniforms.uM3MElevMax = this.wetUniforms.uM3MElevMax;
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <common>',
+                    `#include <common>
+                     varying vec3 vAgriWorldPos;`
+                );
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                     #ifdef USE_INSTANCING
+                         vec4 agriWorldPos4 = modelMatrix * (instanceMatrix * vec4(transformed, 1.0));
+                     #else
+                         vec4 agriWorldPos4 = modelMatrix * vec4(transformed, 1.0);
+                     #endif
+                     vAgriWorldPos = agriWorldPos4.xyz;`
+                );
                 this.injectDownwashVertexShader(shader, vegScale, vegMode);
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <common>',
+                    `#include <common>
+                     varying vec3 vAgriWorldPos;
+                     
+                     uniform sampler2D uM3MMaskMap;
+                     uniform float uM3MViewMode;
+                     uniform float uM3MElevMin;
+                     uniform float uM3MElevMax;
+
+                     float m3mEvalVigor(vec2 wp, float mode) {
+                         float micro = 0.065 * sin(wp.x * 0.23 + cos(wp.y * 0.19))
+                                     + 0.045 * cos(wp.y * 0.31 - sin(wp.x * 0.27))
+                                     + 0.030 * sin((wp.x + wp.y) * 0.62);
+                         float v = 0.77 + micro;
+                         vec2 d0 = (wp - vec2(-24.0,  36.0)) / vec2(14.5, 10.5);
+                         vec2 d1 = (wp - vec2( 21.0,  64.0)) / vec2(12.0,  9.5);
+                         vec2 d2 = (wp - vec2(  2.0,  86.0)) / vec2(18.0,  7.8);
+                         vec2 d3 = (wp - vec2(-22.0, -38.0)) / vec2(14.0, 10.5);
+                         vec2 d4 = (wp - vec2( 23.0, -67.0)) / vec2(14.5, 11.0);
+                         vec2 d5 = (wp - vec2( -3.0, -87.0)) / vec2(17.0,  7.5);
+                         v -= 0.63 * exp(-dot(d0, d0) * 1.15);
+                         v -= 0.59 * exp(-dot(d1, d1) * 1.15);
+                         v -= 0.49 * exp(-dot(d2, d2) * 1.15);
+                         v -= 0.62 * exp(-dot(d3, d3) * 1.15);
+                         v -= 0.58 * exp(-dot(d4, d4) * 1.15);
+                         v -= 0.47 * exp(-dot(d5, d5) * 1.15);
+                         v = clamp(v, 0.06, 0.96);
+                         if (mode > 1.5 && mode < 2.5) {
+                             v = clamp(pow(v, 1.22) + 0.05 * sin(wp.x * 0.48 - wp.y * 0.41), 0.05, 0.95);
+                         } else if (mode >= 2.5 && mode < 3.5) {
+                             v = clamp(v * 0.94 + 0.075 * sin(wp.y * 0.42 + 0.7), 0.06, 0.96);
+                         }
+                         return v;
+                     }
+
+                     vec3 m3mVigorPalette(float v, float mode) {
+                         // Variaciones organicas de rojo/ambar (estres oculto) y variaciones de verde (vigor foliar)
+                         vec3 cDeepRed   = (mode > 1.5 && mode < 2.5) ? vec3(0.64, 0.05, 0.14) : vec3(0.70, 0.07, 0.08);
+                         vec3 cBrightRed = vec3(0.90, 0.17, 0.12);
+                         vec3 cAmber     = vec3(0.93, 0.52, 0.12);
+                         vec3 cLimeGreen = (mode >= 2.5) ? vec3(0.46, 0.78, 0.22) : vec3(0.55, 0.80, 0.17);
+                         vec3 cMidGreen  = (mode > 1.5 && mode < 2.5) ? vec3(0.10, 0.62, 0.32) : vec3(0.14, 0.64, 0.22);
+                         vec3 cDeepGreen = (mode >= 2.5) ? vec3(0.03, 0.42, 0.26) : vec3(0.04, 0.45, 0.18);
+                         if (v < 0.22) return mix(cDeepRed, cBrightRed, clamp(v / 0.22, 0.0, 1.0));
+                         if (v < 0.42) return mix(cBrightRed, cAmber, (v - 0.22) / 0.20);
+                         if (v < 0.62) return mix(cAmber, cLimeGreen, (v - 0.42) / 0.20);
+                         if (v < 0.82) return mix(cLimeGreen, cMidGreen, (v - 0.62) / 0.20);
+                         return mix(cMidGreen, cDeepGreen, clamp((v - 0.82) / 0.16, 0.0, 1.0));
+                     }
+
+                     vec3 m3mElevationPalette(float hNorm) {
+                         // DSM: Azules profundos en lo mas bajo -> Azul cobalto -> Cian hielo -> Blanco puro (#ffffff) en lo mas alto
+                         vec3 c0 = vec3(0.035, 0.125, 0.420);
+                         vec3 c1 = vec3(0.095, 0.330, 0.740);
+                         vec3 c2 = vec3(0.320, 0.670, 0.950);
+                         vec3 c3 = vec3(0.800, 0.920, 1.000);
+                         vec3 c4 = vec3(1.000, 1.000, 1.000);
+                         if (hNorm < 0.26) return mix(c0, c1, hNorm / 0.26);
+                         if (hNorm < 0.54) return mix(c1, c2, (hNorm - 0.26) / 0.28);
+                         if (hNorm < 0.80) return mix(c2, c3, (hNorm - 0.54) / 0.26);
+                         return mix(c3, c4, clamp((hNorm - 0.80) / 0.20, 0.0, 1.0));
+                     }
+`
+                );
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <dithering_fragment>',
+                    `if (uM3MViewMode > 0.5) {
+                         vec2 m3mUv = vec2((vAgriWorldPos.x + 0.5 * ${this.fieldWidth.toFixed(2)}) / ${this.fieldWidth.toFixed(2)}, (0.5 * ${this.fieldLength.toFixed(2)} - vAgriWorldPos.z) / ${this.fieldLength.toFixed(2)});
+                         if (m3mUv.x >= 0.0 && m3mUv.x <= 1.0 && m3mUv.y >= 0.0 && m3mUv.y <= 1.0) {
+                             float m3mCov = texture2D(uM3MMaskMap, m3mUv).r;
+                             if (m3mCov > 0.02) {
+                                 float baseLuma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+                                 if (uM3MViewMode > 3.5) {
+                                     float hN = clamp((vAgriWorldPos.y - uM3MElevMin) / max(0.30, uM3MElevMax - uM3MElevMin), 0.0, 1.0);
+                                     vec3 dsmC = m3mElevationPalette(hN);
+                                     float hill = mix(clamp(0.74 + baseLuma * 0.95, 0.68, 1.06), 1.0, smoothstep(0.78, 0.98, hN));
+                                     gl_FragColor.rgb = mix(gl_FragColor.rgb, clamp(dsmC * hill, 0.0, 1.0), m3mCov);
+                                 } else {
+                                     float vig = m3mEvalVigor(vAgriWorldPos.xz, uM3MViewMode);
+                                     vec3 specC = m3mVigorPalette(vig, uM3MViewMode);
+                                     float shade3D = clamp(0.34 + baseLuma * 2.15, 0.28, 1.38);
+                                     gl_FragColor.rgb = mix(gl_FragColor.rgb, specC * shade3D, m3mCov * 0.86);
+                                 }
+                             }
+                         }
+                     }
+                     #include <dithering_fragment>`
+                );
             };
         };
 
@@ -41501,6 +42109,10 @@ class AgriTerrain {
                 shader.uniforms.uCloudShadowStrength = this.wetUniforms.uCloudShadowStrength;
                 shader.uniforms.uEnvTime = this.wetUniforms.uEnvTime;
                 shader.uniforms.uCloudWindVec = this.wetUniforms.uCloudWindVec;
+                shader.uniforms.uM3MMaskMap = this.wetUniforms.uM3MMaskMap;
+                shader.uniforms.uM3MViewMode = this.wetUniforms.uM3MViewMode;
+                shader.uniforms.uM3MElevMin = this.wetUniforms.uM3MElevMin;
+                shader.uniforms.uM3MElevMax = this.wetUniforms.uM3MElevMax;
                 shader.vertexShader = shader.vertexShader.replace(
                     '#include <common>',
                     `#include <common>
@@ -41533,7 +42145,67 @@ shader.fragmentShader = shader.fragmentShader.replace(
                      uniform float uCloudShadowStrength;
                      uniform float uEnvTime;
                      uniform vec2 uCloudWindVec;
-                     varying vec3 vAgriWorldPos;`
+                     varying vec3 vAgriWorldPos;
+                     
+                     uniform sampler2D uM3MMaskMap;
+                     uniform float uM3MViewMode;
+                     uniform float uM3MElevMin;
+                     uniform float uM3MElevMax;
+
+                     float m3mEvalVigor(vec2 wp, float mode) {
+                         float micro = 0.065 * sin(wp.x * 0.23 + cos(wp.y * 0.19))
+                                     + 0.045 * cos(wp.y * 0.31 - sin(wp.x * 0.27))
+                                     + 0.030 * sin((wp.x + wp.y) * 0.62);
+                         float v = 0.77 + micro;
+                         vec2 d0 = (wp - vec2(-24.0,  36.0)) / vec2(14.5, 10.5);
+                         vec2 d1 = (wp - vec2( 21.0,  64.0)) / vec2(12.0,  9.5);
+                         vec2 d2 = (wp - vec2(  2.0,  86.0)) / vec2(18.0,  7.8);
+                         vec2 d3 = (wp - vec2(-22.0, -38.0)) / vec2(14.0, 10.5);
+                         vec2 d4 = (wp - vec2( 23.0, -67.0)) / vec2(14.5, 11.0);
+                         vec2 d5 = (wp - vec2( -3.0, -87.0)) / vec2(17.0,  7.5);
+                         v -= 0.63 * exp(-dot(d0, d0) * 1.15);
+                         v -= 0.59 * exp(-dot(d1, d1) * 1.15);
+                         v -= 0.49 * exp(-dot(d2, d2) * 1.15);
+                         v -= 0.62 * exp(-dot(d3, d3) * 1.15);
+                         v -= 0.58 * exp(-dot(d4, d4) * 1.15);
+                         v -= 0.47 * exp(-dot(d5, d5) * 1.15);
+                         v = clamp(v, 0.06, 0.96);
+                         if (mode > 1.5 && mode < 2.5) {
+                             v = clamp(pow(v, 1.22) + 0.05 * sin(wp.x * 0.48 - wp.y * 0.41), 0.05, 0.95);
+                         } else if (mode >= 2.5 && mode < 3.5) {
+                             v = clamp(v * 0.94 + 0.075 * sin(wp.y * 0.42 + 0.7), 0.06, 0.96);
+                         }
+                         return v;
+                     }
+
+                     vec3 m3mVigorPalette(float v, float mode) {
+                         // Variaciones organicas de rojo/ambar (estres oculto) y variaciones de verde (vigor foliar)
+                         vec3 cDeepRed   = (mode > 1.5 && mode < 2.5) ? vec3(0.64, 0.05, 0.14) : vec3(0.70, 0.07, 0.08);
+                         vec3 cBrightRed = vec3(0.90, 0.17, 0.12);
+                         vec3 cAmber     = vec3(0.93, 0.52, 0.12);
+                         vec3 cLimeGreen = (mode >= 2.5) ? vec3(0.46, 0.78, 0.22) : vec3(0.55, 0.80, 0.17);
+                         vec3 cMidGreen  = (mode > 1.5 && mode < 2.5) ? vec3(0.10, 0.62, 0.32) : vec3(0.14, 0.64, 0.22);
+                         vec3 cDeepGreen = (mode >= 2.5) ? vec3(0.03, 0.42, 0.26) : vec3(0.04, 0.45, 0.18);
+                         if (v < 0.22) return mix(cDeepRed, cBrightRed, clamp(v / 0.22, 0.0, 1.0));
+                         if (v < 0.42) return mix(cBrightRed, cAmber, (v - 0.22) / 0.20);
+                         if (v < 0.62) return mix(cAmber, cLimeGreen, (v - 0.42) / 0.20);
+                         if (v < 0.82) return mix(cLimeGreen, cMidGreen, (v - 0.62) / 0.20);
+                         return mix(cMidGreen, cDeepGreen, clamp((v - 0.82) / 0.16, 0.0, 1.0));
+                     }
+
+                     vec3 m3mElevationPalette(float hNorm) {
+                         // DSM: Azules profundos en lo mas bajo -> Azul cobalto -> Cian hielo -> Blanco puro (#ffffff) en lo mas alto
+                         vec3 c0 = vec3(0.035, 0.125, 0.420);
+                         vec3 c1 = vec3(0.095, 0.330, 0.740);
+                         vec3 c2 = vec3(0.320, 0.670, 0.950);
+                         vec3 c3 = vec3(0.800, 0.920, 1.000);
+                         vec3 c4 = vec3(1.000, 1.000, 1.000);
+                         if (hNorm < 0.26) return mix(c0, c1, hNorm / 0.26);
+                         if (hNorm < 0.54) return mix(c1, c2, (hNorm - 0.26) / 0.28);
+                         if (hNorm < 0.80) return mix(c2, c3, (hNorm - 0.54) / 0.26);
+                         return mix(c3, c4, clamp((hNorm - 0.80) / 0.20, 0.0, 1.0));
+                     }
+`
                 );
 
                 shader.fragmentShader = shader.fragmentShader.replace(
@@ -41620,6 +42292,38 @@ shader.fragmentShader = shader.fragmentShader.replace(
                          float cField = clamp(0.50 + 0.34 * cw1 + 0.22 * cw2, 0.0, 1.0);
                          float cMask = smoothstep(0.56, 0.82, cField);
                          gl_FragColor.rgb *= (1.0 - cMask * uCloudShadowStrength);
+                     }
+
+                     // Modelo 3D Multiespectral (NDVI / NDRE / GNDVI) y Capa de Elevacion DSM del Mavic 3M
+                     if (uM3MViewMode > 0.5 && wetUv.x >= 0.0 && wetUv.x <= 1.0 && wetUv.y >= 0.0 && wetUv.y <= 1.0) {
+                         float m3mCov = texture2D(uM3MMaskMap, wetUv).r;
+                         if (m3mCov > 0.02) {
+                             float baseLuma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+                             if (uM3MViewMode > 3.5) {
+                                 // Capa de Elevacion 3D (DSM): Azul profundo en suelo/surcos bajos -> Blanco puro en copas altas
+                                 float hN = clamp((vAgriWorldPos.y - uM3MElevMin) / max(0.30, uM3MElevMax - uM3MElevMin), 0.0, 1.0);
+                                 vec3 dsmC = m3mElevationPalette(hN);
+                                 float hill = mix(clamp(0.74 + baseLuma * 0.95, 0.66, 1.05), 1.0, smoothstep(0.76, 0.98, hN));
+                                 gl_FragColor.rgb = mix(gl_FragColor.rgb, clamp(dsmC * hill, 0.0, 1.0), m3mCov);
+                             } else {
+                                 float vig = m3mEvalVigor(vAgriWorldPos.xz, uM3MViewMode);
+                                 ${isVegetation ? `
+                                 // Vegetacion 3D: variaciones ricas de verde (vigor) y rojo/ambar (estres oculto) conservando sombreado 3D
+                                 vec3 specC = m3mVigorPalette(vig, uM3MViewMode);
+                                 float shade3D = clamp(0.36 + baseLuma * 2.15, 0.28, 1.40);
+                                 gl_FragColor.rgb = mix(gl_FragColor.rgb, specC * shade3D, m3mCov * 0.86);
+                                 ` : `
+                                 // Suelo marron vs pradera verde (Alfalfa / Potrero):
+                                 // Si el pixel base ya es follaje verde (g > r * 1.08), revelar variaciones 3D de verde y rojo conservando textura;
+                                 // si es tierra marron (surcos de maiz/nopal/naranjo), conservar 90% su color natural de tierra sin plasta encima.
+                                 float greenDom = clamp((gl_FragColor.g - max(gl_FragColor.r, gl_FragColor.b) * 1.04) * 9.0, 0.0, 1.0);
+                                 vec3 specMeadow = m3mVigorPalette(vig, uM3MViewMode) * clamp(0.36 + baseLuma * 2.10, 0.28, 1.38);
+                                 vec3 subtleSoil = gl_FragColor.rgb * mix(vec3(1.05, 0.94, 0.91), vec3(0.95, 1.03, 0.96), vig);
+                                 vec3 targetGround = mix(mix(gl_FragColor.rgb, subtleSoil, 0.14), mix(gl_FragColor.rgb, specMeadow, 0.80), greenDom);
+                                 gl_FragColor.rgb = mix(gl_FragColor.rgb, targetGround, m3mCov);
+                                 `}
+                             }
+                         }
                      }
 
                      #include <dithering_fragment>`
@@ -68096,6 +68800,10 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
             this.terrain.setCropType(this.activeCropMap);
 
         }
+        if (this.m3mSurvey && this.m3mSurvey.reconstructed) {
+            this.computeM3MElevationBounds(this.m3mSurvey.plotId || 'norte');
+            this.setM3MViewMode(this.m3mSurvey.viewMode || 1);
+        }
 
         // Limpiar automáticamente el rastro de agua y reiniciar métricas al cambiar de mapa
         if (this.heatmap && typeof this.heatmap.clear === 'function') {
@@ -70025,7 +70733,9 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
 
             this.drone.rechargeBattery();
 
-            this.showHUDAlert('Aeronave activada: DJI Mavic 3 Multiespectral (951 g · RTK · Escaneo NDVI 4 Bandas)', 3800, '');
+            this.syncM3MUIForModel('M3M');
+
+            this.showHUDAlert('Aeronave activada: DJI Mavic 3 Multiespectral (951 g · RTK · Fotos 3D + DSM)', 3800, '');
 
         } else {
 
@@ -70223,6 +70933,10 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
             if (typeof this.drone.setPayloadType === 'function') {
                 this.drone.setPayloadType('liquid');
             }
+        }
+
+        if (modelId !== 'M3M' && typeof this.syncM3MUIForModel === 'function') {
+            this.syncM3MUIForModel(modelId);
         }
 
         // Sincronizar Camioneta Ampliada + Estacion de Reabastecimiento sobre batea para TFFFF
@@ -70785,6 +71499,730 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
         this._keycasterPressed.set(code, this.formatKeycasterLabel(e));
         this._keycasterLingerLabels = Array.from(this._keycasterPressed.values());
         this.renderKeycaster();
+    }
+
+    // =========================================================================
+    // SISTEMA FOTOGRAMETRICO 3D DJI MAVIC 3 MULTIESPECTRAL (M3M)
+    // =========================================================================
+    ensureM3MSurveyInitialized() {
+        if (this.m3mSurvey) return this.m3mSurvey;
+        const markersGroup = new THREE.Group();
+        markersGroup.name = 'M3M_Photo_Markers_3D';
+        if (this.scene) this.scene.add(markersGroup);
+
+        this.m3mSurvey = {
+            activeMission: false,
+            plotId: 'norte',
+            surveyAlt: 15.0,
+            photos: [],
+            expectedPhotos: 32,
+            lastShotX: null,
+            lastShotZ: null,
+            shutterFlashTimer: 0.0,
+            gimbalPitchRad: 0.0,
+            reconstructed: false,
+            processing: false,
+            viewMode: 0,
+            pinsVisible: true,
+            orthoOpen: false,
+            markersGroup: markersGroup,
+            savedAgrasPlanner: null
+        };
+
+        // Enlazar eventos UI una sola vez
+        const btnSideStart = document.getElementById('btn-m3m-start-survey');
+        if (btnSideStart && !btnSideStart._m3mBound) {
+            btnSideStart._m3mBound = true;
+            btnSideStart.addEventListener('click', () => {
+                const plotSel = document.getElementById('m3m-survey-plot-select');
+                const altSel = document.getElementById('m3m-survey-alt-select');
+                const plot = plotSel ? plotSel.value : 'norte';
+                const alt = altSel ? parseFloat(altSel.value) || 15.0 : 15.0;
+                this.startM3MSurveyMission(plot, alt);
+            });
+        }
+
+        const btnInstant = document.getElementById('btn-m3m-instant-3d');
+        if (btnInstant && !btnInstant._m3mBound) {
+            btnInstant._m3mBound = true;
+            btnInstant.addEventListener('click', () => {
+                const plotSel = document.getElementById('m3m-survey-plot-select');
+                const altSel = document.getElementById('m3m-survey-alt-select');
+                const plot = plotSel ? plotSel.value : 'norte';
+                const alt = altSel ? parseFloat(altSel.value) || 15.0 : 15.0;
+                this.generateInstantM3MModel3D(plot, alt);
+            });
+        }
+
+        const btnHudQuick = document.getElementById('dji-btn-m3m-survey');
+        if (btnHudQuick && !btnHudQuick._m3mBound) {
+            btnHudQuick._m3mBound = true;
+            btnHudQuick.addEventListener('click', () => {
+                const plotSel = document.getElementById('m3m-survey-plot-select');
+                const altSel = document.getElementById('m3m-survey-alt-select');
+                const plot = plotSel ? plotSel.value : 'norte';
+                const alt = altSel ? parseFloat(altSel.value) || 15.0 : 15.0;
+                this.startM3MSurveyMission(plot, alt);
+            });
+        }
+
+        const modeBtns = document.querySelectorAll('#m3m-result-dock .m3m-mode-btn');
+        modeBtns.forEach((btn) => {
+            if (btn._m3mBound) return;
+            btn._m3mBound = true;
+            btn.addEventListener('click', () => {
+                const mode = parseInt(btn.getAttribute('data-m3m-mode') || '0', 10);
+                this.setM3MViewMode(mode);
+            });
+        });
+
+        const btnPins = document.getElementById('btn-m3m-toggle-pins');
+        if (btnPins && !btnPins._m3mBound) {
+            btnPins._m3mBound = true;
+            btnPins.addEventListener('click', () => {
+                const st = this.ensureM3MSurveyInitialized();
+                st.pinsVisible = !st.pinsVisible;
+                if (st.markersGroup) st.markersGroup.visible = st.pinsVisible;
+                btnPins.textContent = st.pinsVisible ? 'Pines Fotos: S\u00cd' : 'Pines Fotos: NO';
+            });
+        }
+
+        const btnOrtho = document.getElementById('btn-m3m-toggle-ortho');
+        if (btnOrtho && !btnOrtho._m3mBound) {
+            btnOrtho._m3mBound = true;
+            btnOrtho.addEventListener('click', () => {
+                const st = this.ensureM3MSurveyInitialized();
+                st.orthoOpen = !st.orthoOpen;
+                const dr = document.getElementById('m3m-ortho-drawer');
+                if (dr) dr.classList.toggle('open', st.orthoOpen);
+                if (st.orthoOpen) this.renderM3MOrthoPreviewCanvas();
+            });
+        }
+
+        const btnSendVra = document.getElementById('btn-m3m-send-vra');
+        if (btnSendVra && !btnSendVra._m3mBound) {
+            btnSendVra._m3mBound = true;
+            btnSendVra.addEventListener('click', () => {
+                const vraSel = document.getElementById('vra-mode-select');
+                if (vraSel) {
+                    vraSel.value = 'ndvi';
+                    vraSel.dispatchEvent(new Event('change'));
+                } else if (this.vraPrescription) {
+                    this.vraPrescription.enabled = true;
+                    this.vraPrescription.mode = 'ndvi';
+                }
+                this.setDroneModel('T55');
+                this.showHUDAlert('Prescripcion NDVI del Mavic 3M cargada en DJI Agras T55 (VRA Activo sobre focos rojos)', 4500, '');
+            });
+        }
+
+        const btnClose = document.getElementById('btn-m3m-close-dock');
+        if (btnClose && !btnClose._m3mBound) {
+            btnClose._m3mBound = true;
+            btnClose.addEventListener('click', () => {
+                this.closeM3MResultDock();
+            });
+        }
+
+        return this.m3mSurvey;
+    }
+
+    syncM3MUIForModel(modelId) {
+        const st = this.ensureM3MSurveyInitialized();
+        const isM3M = (modelId === 'M3M');
+        const card = document.getElementById('m3m-sidebar-mission-card');
+        if (card) card.style.display = isM3M ? 'block' : 'none';
+        const quickBtn = document.getElementById('dji-btn-m3m-survey');
+        if (quickBtn) quickBtn.style.display = isM3M ? 'inline-flex' : 'none';
+        const flightHud = document.getElementById('m3m-flight-hud');
+        if (!isM3M && flightHud) flightHud.classList.remove('visible');
+
+        // Si habiamos ajustado el MissionPlanner para fotogrametria M3M y volvemos a un Agras, restaurar parametros Agras
+        if (!isM3M && st.savedAgrasPlanner && this.missionPlanner) {
+            const sp = st.savedAgrasPlanner;
+            this.missionPlanner.flightSpeed = sp.flightSpeed;
+            this.missionPlanner.swathSpacing = sp.swathSpacing;
+            this.missionPlanner.relativeHeight = sp.relativeHeight;
+            this.missionPlanner.takeoffAltitude = sp.takeoffAltitude;
+            st.savedAgrasPlanner = null;
+            this.missionPlanner.recalculate();
+        }
+    }
+
+    clearM3MPhotoMarkers() {
+        const st = this.ensureM3MSurveyInitialized();
+        if (st.markersGroup) {
+            while (st.markersGroup.children.length > 0) {
+                const child = st.markersGroup.children[0];
+                st.markersGroup.remove(child);
+                if (window.__FLYMOMO_DISPOSE_OBJECT3D) {
+                    window.__FLYMOMO_DISPOSE_OBJECT3D(child);
+                }
+            }
+        }
+        st.photos = [];
+        st.lastShotX = null;
+        st.lastShotZ = null;
+        st.reconstructed = false;
+        if (this.terrain && typeof this.terrain.clearM3MMask === 'function') {
+            this.terrain.clearM3MMask();
+        }
+    }
+
+    computeM3MElevationBounds(plotId = 'norte') {
+        if (!this.terrain) return { minY: 0.0, maxY: 1.5 };
+        let minY = Infinity;
+        let maxY = -Infinity;
+        const zRanges = [];
+        if (plotId === 'norte' || plotId === 'both') zRanges.push([10.0, 105.0]);
+        if (plotId === 'sur' || plotId === 'both') zRanges.push([-105.0, -10.0]);
+        if (zRanges.length === 0) zRanges.push([-105.0, 105.0]);
+
+        for (const [z0, z1] of zRanges) {
+            for (let z = z0; z <= z1; z += 7.5) {
+                for (let x = -48.0; x <= 48.0; x += 8.0) {
+                    let gY = 0.0;
+                    let topY = 0.0;
+                    if (typeof this.terrain.getSurfaceElevationBelow === 'function') {
+                        const s = this.terrain.getSurfaceElevationBelow(x, z);
+                        gY = Number(s.groundY || 0.0);
+                        topY = Math.max(gY, Number(s.obstacleTopY || gY));
+                    } else if (typeof this.terrain.getGroundHeightAt === 'function') {
+                        gY = Number(this.terrain.getGroundHeightAt(x, z) || 0.0);
+                        topY = gY;
+                    }
+                    if (gY < minY) minY = gY;
+                    if (topY > maxY) maxY = topY;
+                }
+            }
+        }
+
+        // Altura real de dosel para cultivos herbaceos cuyo mesh 3D sobresale sobre groundY
+        const cropMap = this.activeCropMap || (this.terrain && this.terrain.cropType) || 'default';
+        let minCanopySpan = 0.88; // Alfalfa (~0.75-0.90 m)
+        if (cropMap === 'nopal') minCanopySpan = 2.15;
+        else if (cropMap === 'pina_cana') minCanopySpan = (plotId === 'norte') ? 1.15 : 3.75;
+        else if (cropMap === 'banano_arroz') minCanopySpan = (plotId === 'sur') ? 1.05 : 4.20;
+        else if (cropMap === 'naranjo') minCanopySpan = 4.50;
+        else if (cropMap === 'potrero') minCanopySpan = 5.50;
+
+        if (!isFinite(minY)) minY = 0.0;
+        if (!isFinite(maxY)) maxY = minY + minCanopySpan;
+        maxY = Math.max(maxY, minY + minCanopySpan);
+
+        if (this.terrain.wetUniforms) {
+            this.terrain.wetUniforms.uM3MElevMin.value = minY - 0.04;
+            this.terrain.wetUniforms.uM3MElevMax.value = maxY;
+        }
+        return { minY: minY - 0.04, maxY };
+    }
+
+    startM3MSurveyMission(plotId = 'norte', altMeters = 15.0) {
+        if (!this.drone || !this.missionPlanner) return false;
+        if (this.drone.currentModel !== 'M3M') {
+            this.setDroneModel('M3M');
+        }
+        const st = this.ensureM3MSurveyInitialized();
+        this.closeM3MResultDock();
+        this.clearM3MPhotoMarkers();
+
+        if (!st.savedAgrasPlanner) {
+            st.savedAgrasPlanner = {
+                flightSpeed: this.missionPlanner.flightSpeed,
+                swathSpacing: this.missionPlanner.swathSpacing,
+                relativeHeight: this.missionPlanner.relativeHeight,
+                takeoffAltitude: this.missionPlanner.takeoffAltitude
+            };
+        }
+
+        const safeAlt = Math.max(8.0, Math.min(36.0, Number(altMeters) || 15.0));
+        const wOpt = CONFIG.spray.calculateSwathWidth(safeAlt, 0, 0, 'M3M');
+        const lOpt = Math.max(1.2, wOpt * 0.75);
+        const lateralSpacing = Math.max(6.5, Math.min(24.0, parseFloat((wOpt * 0.62).toFixed(2))));
+        const triggerStep = Math.max(5.5, lOpt * 0.42);
+
+        st.plotId = plotId || 'norte';
+        st.surveyAlt = safeAlt;
+        st.activeMission = true;
+        st.reconstructed = false;
+
+        this.missionPlanner.customMappedMission = null;
+        this.missionPlanner.selectedPlot = st.plotId;
+        this.missionPlanner.relativeHeight = safeAlt;
+        this.missionPlanner.takeoffAltitude = Math.max(13.0, safeAlt + 1.0);
+        this.missionPlanner.flightSpeed = 12.5;
+        this.missionPlanner.swathSpacing = lateralSpacing;
+        this.missionPlanner.show3DRoute = true;
+        this.missionPlanner.recalculate();
+        if (this.missionPlanner.routeGroup) this.missionPlanner.routeGroup.visible = true;
+
+        const bounds = this.missionPlanner.getPlotBounds(st.plotId);
+        const numRows = Math.max(2, Math.round(Math.abs(bounds.endZ - bounds.startZ) / (this.missionPlanner.effectiveZStep || lateralSpacing)) + 1);
+        const shotsPerRow = Math.max(3, Math.floor(bounds.width / triggerStep) + 1);
+        st.expectedPhotos = numRows * shotsPerRow;
+
+        // Encuadrar camara de persecucion a distancia ideal para ver el Mavic, su camara -90° y el recuadro 4:3 en tierra
+        if (typeof this.setCameraMode === 'function') {
+            this.setCameraMode('follow');
+        }
+        this.targetFollowDistance = 2.55;
+        this.followDistance = 2.55;
+
+        this.drone.rechargeBattery();
+        this.missionPlanner.startMission(true);
+
+        const tmw = this.taskMap || this.taskMapWidget || window.taskMapWidget;
+        if (tmw) {
+            tmw.resetCoverage();
+            tmw._staticKey = '';
+            if (typeof tmw._draw === 'function') tmw._draw();
+        }
+
+        const hud = document.getElementById('m3m-flight-hud');
+        if (hud) hud.classList.add('visible');
+        this.updateM3MFlightHUD(wOpt, lOpt, safeAlt);
+        this.showHUDAlert(`Mision Mavic 3M iniciada: Ruta tipo Agras (${numRows} lineas a ${safeAlt.toFixed(0)} m) · Gimbal -90° Nadir`, 4200, '');
+        return true;
+    }
+
+    addM3M3DPhotoPin(photo) {
+        const st = this.ensureM3MSurveyInitialized();
+        if (!st.markersGroup) return;
+
+        const pinGroup = new THREE.Group();
+        // 1. Punto aereo de disparo RTK en la ruta de vuelo
+        const octGeo = new THREE.OctahedronGeometry(0.32, 0);
+        const octMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const octMesh = new THREE.Mesh(octGeo, octMat);
+        octMesh.position.set(photo.x, photo.droneY - 0.15, photo.z);
+        pinGroup.add(octMesh);
+
+        // 2. Hilo optico vertical sutil + esquinas del fotograma individual sobre la superficie
+        const gY = photo.groundY + 0.06;
+        const hw = photo.w * 0.5;
+        const hl = photo.l * 0.5;
+        const cYaw = Math.cos(photo.yaw);
+        const sYaw = Math.sin(photo.yaw);
+        const toWorld = (lx, lz) => [
+            photo.x + lx * cYaw + lz * sYaw,
+            photo.z - lx * sYaw + lz * cYaw
+        ];
+        const c0 = toWorld(-hw, -hl);
+        const c1 = toWorld( hw, -hl);
+        const c2 = toWorld( hw,  hl);
+        const c3 = toWorld(-hw,  hl);
+
+        const lineVerts = new Float32Array([
+            c0[0], gY, c0[1],  c1[0], gY, c1[1],
+            c1[0], gY, c1[1],  c2[0], gY, c2[1],
+            c2[0], gY, c2[1],  c3[0], gY, c3[1],
+            c3[0], gY, c3[1],  c0[0], gY, c0[1]
+        ]);
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute('position', new THREE.BufferAttribute(lineVerts, 3));
+        const lMat = new THREE.LineBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false
+        });
+        const frameOutline = new THREE.LineSegments(lGeo, lMat);
+        frameOutline.renderOrder = 8;
+        pinGroup.add(frameOutline);
+
+        st.markersGroup.add(pinGroup);
+    }
+
+    triggerM3MDiscretePhoto(wx, wz, droneY, groundY, altAGL, yawRad, wOpt, lOpt) {
+        const st = this.ensureM3MSurveyInitialized();
+        const idx = st.photos.length + 1;
+        const photo = {
+            index: idx,
+            x: wx,
+            z: wz,
+            droneY: droneY,
+            groundY: groundY,
+            altAGL: altAGL,
+            yaw: yawRad,
+            w: wOpt,
+            l: lOpt
+        };
+        st.photos.push(photo);
+        st.lastShotX = wx;
+        st.lastShotZ = wz;
+        st.shutterFlashTimer = 0.20;
+
+        // Registrar huella en la mascara interna 3D (invisible mientras uM3MViewMode === 0 durante el vuelo)
+        if (this.terrain && typeof this.terrain.stampM3MPhotoFootprint === 'function') {
+            this.terrain.stampM3MPhotoFootprint(wx, wz, wOpt * 1.08, lOpt * 1.08, yawRad);
+        }
+
+        // Agregar marcador 3D de foto individual
+        if (st.photos.length <= 160) {
+            this.addM3M3DPhotoPin(photo);
+        }
+
+        // Pulso visual en el HUD de vuelo
+        const hud = document.getElementById('m3m-flight-hud');
+        if (hud) {
+            hud.classList.add('visible', 'shutter-flash');
+            if (this._m3mHudFlashTO) clearTimeout(this._m3mHudFlashTO);
+            this._m3mHudFlashTO = setTimeout(() => {
+                hud.classList.remove('shutter-flash');
+            }, 160);
+        }
+        this.updateM3MFlightHUD(wOpt, lOpt, altAGL);
+    }
+
+    updateM3MFlightHUD(wOpt, lOpt, altAGL) {
+        const st = this.ensureM3MSurveyInitialized();
+        const counterEl = document.getElementById('m3m-hud-photo-counter');
+        const metaEl = document.getElementById('m3m-hud-footprint');
+        const pillEl = document.getElementById('m3m-hud-gimbal-pill');
+        const taken = st.photos.length;
+        const total = Math.max(taken, st.expectedPhotos || taken || 24);
+        if (counterEl) {
+            counterEl.textContent = st.activeMission ? `Foto ${taken} / ${total}` : `Fotos capturadas: ${taken}`;
+        }
+        if (metaEl) {
+            const gsdCm = Math.max(0.2, altAGL * 0.046);
+            metaEl.textContent = `Huella ${wOpt.toFixed(1)} \u00d7 ${lOpt.toFixed(1)} m \u2022 GSD ${gsdCm.toFixed(2)} cm/px`;
+        }
+        if (pillEl) {
+            const deg = Math.round(-(st.gimbalPitchRad * 180.0) / Math.PI);
+            pillEl.textContent = `GIMBAL ${deg}\u00b0 NADIR`;
+        }
+    }
+
+    updateM3MPhotogrammetryFrame(dt, isScanningNow, altAGL, udM3M) {
+        const st = this.ensureM3MSurveyInitialized();
+        const isFlying = !!(this.drone && this.drone.isFlying);
+        const inMission = !!(this.drone && this.drone.flightMode === 'mission');
+        const rthActive = !!(this.drone && this.drone.rthState && this.drone.rthState !== 'idle');
+
+        // 1. Giro fisico del cabezal de la camara: -90 grados (hacia abajo, +PI/2 alrededor de +X) al escanear/mapear
+        const shouldPointNadir = isFlying && !rthActive && (isScanningNow || inMission);
+        const targetGimbalPitch = shouldPointNadir ? (Math.PI * 0.5) : 0.0;
+        const lerpRate = Math.min(1.0, (dt || 0.016) * 7.5);
+        st.gimbalPitchRad += (targetGimbalPitch - st.gimbalPitchRad) * lerpRate;
+        if (udM3M && udM3M.camPitchPivot) {
+            udM3M.camPitchPivot.rotation.x = st.gimbalPitchRad;
+        }
+
+        // 2. Piramide optica y recuadro 4:3 estabilizados a nadir sobre el suelo + pulso de obturador
+        const wOpt = CONFIG.spray.calculateSwathWidth(altAGL, 0, 0, 'M3M');
+        const lOpt = Math.max(0.9, Math.min(48.0, wOpt * 0.75));
+        if (st.shutterFlashTimer > 0) {
+            st.shutterFlashTimer = Math.max(0, st.shutterFlashTimer - (dt || 0.016));
+        }
+
+        if (udM3M && udM3M.scanBeamGroup) {
+            const showBeam = isScanningNow && st.gimbalPitchRad > 0.45;
+            udM3M.scanBeamGroup.visible = showBeam;
+            if (showBeam) {
+                // Estabilizacion de gimbal 3 ejes: compensar cabeceo y alabeo del chasis para apuntar vertical puro al suelo
+                udM3M.scanBeamGroup.rotation.order = 'YXZ';
+                udM3M.scanBeamGroup.rotation.x = -(this.drone.pitchAngle || 0);
+                udM3M.scanBeamGroup.rotation.z = -(this.drone.rollAngle || 0);
+
+                if (udM3M.scanConeMesh) {
+                    udM3M.scanConeMesh.scale.set(wOpt, altAGL, lOpt);
+                    const flash = st.shutterFlashTimer > 0 ? (st.shutterFlashTimer / 0.20) : 0.0;
+                    udM3M.scanConeMesh.material.opacity = 0.11 + flash * 0.34;
+                    udM3M.scanConeMesh.material.color.setHex(flash > 0.25 ? 0xffffff : 0x06b6d4);
+                }
+                if (udM3M.scanFrameLines) {
+                    udM3M.scanFrameLines.scale.set(wOpt, altAGL, lOpt);
+                    const flash = st.shutterFlashTimer > 0 ? (st.shutterFlashTimer / 0.20) : 0.0;
+                    udM3M.scanFrameLines.material.color.setHex(flash > 0.20 ? 0xffffff : 0x22d3ee);
+                }
+            }
+        }
+
+        // 3. Disparo discreto de fotos individuales segun avance fotogrametrico (traslape frontal ~65%)
+        if (isScanningNow && this.drone && this.drone.position) {
+            const px = this.drone.position.x;
+            const pz = this.drone.position.z;
+            const py = this.drone.position.y;
+            const groundH = py - 0.44 - altAGL;
+            const triggerDist = Math.max(5.2, lOpt * 0.40);
+            const distFromLast = (st.lastShotX === null)
+                ? Infinity
+                : Math.hypot(px - st.lastShotX, pz - st.lastShotZ);
+            if (distFromLast >= triggerDist) {
+                this.triggerM3MDiscretePhoto(px, pz, py, groundH, altAGL, this.drone.yawAngle || 0, wOpt, lOpt);
+            }
+        }
+
+        // 4. Visibilidad del HUD de vuelo y deteccion de aterrizaje para ensamblar el Modelo 3D
+        const flightHud = document.getElementById('m3m-flight-hud');
+        if (flightHud) {
+            if (isFlying && (isScanningNow || inMission || st.photos.length > 0)) {
+                flightHud.classList.add('visible');
+                this.updateM3MFlightHUD(wOpt, lOpt, altAGL);
+            } else if (!isFlying) {
+                flightHud.classList.remove('visible');
+            }
+        }
+
+        if (this._m3mWasFlying && !isFlying && st.photos.length > 0 && !st.reconstructed && !st.processing) {
+            st.activeMission = false;
+            this.runM3MPostLandingReconstruction();
+        }
+        this._m3mWasFlying = isFlying;
+    }
+
+    runM3MPostLandingReconstruction(instant = false) {
+        const st = this.ensureM3MSurveyInitialized();
+        if (st.processing) return;
+        const card = document.getElementById('m3m-processing-card');
+        const fill = document.getElementById('m3m-proc-bar-fill');
+        const pctEl = document.getElementById('m3m-proc-pct');
+        const stepEl = document.getElementById('m3m-proc-step');
+        const nPhotos = Math.max(1, st.photos.length);
+
+        const finishReconstruction = () => {
+            st.processing = false;
+            st.reconstructed = true;
+            if (card) card.classList.remove('visible');
+            // Si fue una mision completa sobre una parcela, asegurar cobertura limpia sin bordes dentados en la parcela
+            if (nPhotos >= 12 && this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
+                this.terrain.fillM3MParcelMask(st.plotId || 'norte');
+            }
+            this.computeM3MElevationBounds(st.plotId || 'norte');
+            this.openM3MResultDock(1);
+        };
+
+        if (instant) {
+            finishReconstruction();
+            return;
+        }
+
+        st.processing = true;
+        if (card) card.classList.add('visible');
+        const steps = [
+            [22, `Alineando ${nPhotos} fotografias individuales con poses RTK...`],
+            [54, 'Triangulando nube densa 3D y Modelo Digital de Superficie (DSM)...'],
+            [84, 'Calibrando reflectancia 4 bandas (G, R, Red Edge, NIR)...'],
+            [100, 'Modelo 3D Multiespectral y Capa de Elevacion listos.']
+        ];
+        let idx = 0;
+        const tick = () => {
+            if (idx >= steps.length) {
+                finishReconstruction();
+                return;
+            }
+            const [pct, msg] = steps[idx++];
+            if (fill) fill.style.width = pct + '%';
+            if (pctEl) pctEl.textContent = pct + '%';
+            if (stepEl) stepEl.textContent = msg;
+            setTimeout(tick, 380);
+        };
+        tick();
+    }
+
+    generateInstantM3MModel3D(plotId = 'norte', altMeters = 15.0) {
+        const st = this.ensureM3MSurveyInitialized();
+        this.clearM3MPhotoMarkers();
+        st.plotId = plotId || 'norte';
+        st.surveyAlt = altMeters || 15.0;
+
+        // Sintetizar la cuadricula real de fotos individuales sobre la parcela para mostrar sus pines y huellas
+        const bounds = this.missionPlanner ? this.missionPlanner.getPlotBounds(st.plotId) : { xMin: -50, xMax: 50, startZ: 9, endZ: 106, dirZ: 1, width: 100 };
+        const wOpt = CONFIG.spray.calculateSwathWidth(st.surveyAlt, 0, 0, 'M3M');
+        const lOpt = Math.max(1.2, wOpt * 0.75);
+        const zStep = Math.max(8.0, wOpt * 0.62);
+        const xStep = Math.max(7.0, lOpt * 0.45);
+        const zMin = Math.min(bounds.startZ, bounds.endZ);
+        const zMax = Math.max(bounds.startZ, bounds.endZ);
+        let row = 0;
+        for (let z = zMin; z <= zMax + 0.1; z += zStep) {
+            const zClamped = Math.min(zMax, z);
+            const xs = [];
+            for (let x = bounds.xMin + 4.0; x <= bounds.xMax - 3.5; x += xStep) xs.push(x);
+            if (row % 2 === 1) xs.reverse();
+            for (const x of xs) {
+                const gY = (this.terrain && typeof this.terrain.getGroundHeightAt === 'function')
+                    ? (this.terrain.getGroundHeightAt(x, zClamped) || 0.0)
+                    : 0.0;
+                const photo = {
+                    index: st.photos.length + 1,
+                    x,
+                    z: zClamped,
+                    droneY: gY + st.surveyAlt,
+                    groundY: gY,
+                    altAGL: st.surveyAlt,
+                    yaw: (row % 2 === 0) ? (Math.PI * 0.5) : (-Math.PI * 0.5),
+                    w: wOpt,
+                    l: lOpt
+                };
+                st.photos.push(photo);
+                if (st.photos.length <= 160) this.addM3M3DPhotoPin(photo);
+            }
+            row++;
+        }
+        if (this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
+            this.terrain.fillM3MParcelMask(st.plotId);
+        }
+        this.runM3MPostLandingReconstruction(true);
+    }
+
+    openM3MResultDock(initialMode = 1) {
+        const st = this.ensureM3MSurveyInitialized();
+        const dock = document.getElementById('m3m-result-dock');
+        if (dock) dock.classList.add('visible');
+        const titleEl = document.getElementById('m3m-dock-title-text');
+        const plotNames = { norte: 'Parcela Norte', sur: 'Parcela Sur', both: 'Campo Completo' };
+        if (titleEl) {
+            titleEl.textContent = `Modelo 3D Mavic 3M \u2022 ${plotNames[st.plotId] || 'Parcela'} \u2022 ${st.photos.length} Fotos RTK`;
+        }
+        this.setM3MViewMode(initialMode);
+        // Elevar ligeramente la camara para apreciar en 3D toda la parcela reconstruida y sus variaciones
+        if (this.drone && !this.drone.isFlying && typeof this.setCameraMode === 'function') {
+            const zLook = (st.plotId === 'sur') ? -52 : 52;
+            this.setCameraMode('orbit');
+            this.camera.position.set(-34, 28, (st.plotId === 'sur') ? -6 : 6);
+            if (this.controls) {
+                this.controls.target.set(0, 1.2, zLook);
+                this.controls.update();
+            }
+        }
+    }
+
+    closeM3MResultDock() {
+        const dock = document.getElementById('m3m-result-dock');
+        if (dock) dock.classList.remove('visible');
+        this.setM3MViewMode(0);
+    }
+
+    setM3MViewMode(mode = 0) {
+        const st = this.ensureM3MSurveyInitialized();
+        st.viewMode = mode;
+        if (this.terrain && this.terrain.wetUniforms && this.terrain.wetUniforms.uM3MViewMode) {
+            this.terrain.wetUniforms.uM3MViewMode.value = Number(mode);
+        }
+
+        const btns = document.querySelectorAll('#m3m-result-dock .m3m-mode-btn');
+        btns.forEach((b) => {
+            const m = parseInt(b.getAttribute('data-m3m-mode') || '0', 10);
+            b.classList.toggle('active', m === mode && mode !== 4);
+            b.classList.toggle('active-dsm', m === mode && mode === 4);
+        });
+
+        const bar = document.getElementById('m3m-legend-bar');
+        const minLbl = document.getElementById('m3m-legend-min');
+        const maxLbl = document.getElementById('m3m-legend-max');
+        const statsEl = document.getElementById('m3m-dock-stats');
+
+        if (mode === 4) {
+            const eMin = (this.terrain && this.terrain.wetUniforms) ? this.terrain.wetUniforms.uM3MElevMin.value : 0.0;
+            const eMax = (this.terrain && this.terrain.wetUniforms) ? this.terrain.wetUniforms.uM3MElevMax.value : 1.5;
+            if (bar) bar.classList.add('dsm');
+            if (minLbl) minLbl.textContent = `Bajo (Azul): ${eMin.toFixed(1)} m`;
+            if (maxLbl) maxLbl.textContent = `Alto (Blanco): ${eMax.toFixed(1)} m`;
+            if (statsEl) statsEl.textContent = `Desnivel 3D: ${(eMax - eMin).toFixed(2)} m \u2022 DSM RTK`;
+        } else {
+            if (bar) bar.classList.remove('dsm');
+            if (mode === 0) {
+                if (minLbl) minLbl.textContent = 'Vista RGB Natural';
+                if (maxLbl) maxLbl.textContent = 'Estres oculto a simple vista';
+                if (statsEl) statsEl.textContent = 'Alterna a NDVI / NDRE / DSM para revelar lectura M3M';
+            } else {
+                const names = { 1: 'NDVI', 2: 'NDRE', 3: 'GNDVI' };
+                if (minLbl) minLbl.textContent = `${names[mode]} Bajo (Rojo)`;
+                if (maxLbl) maxLbl.textContent = `${names[mode]} Alto (Verde)`;
+                const stats = this.computeM3MSpectralStats(mode);
+                if (statsEl) statsEl.textContent = `Vigor \u00d3ptimo: ${stats.healthyPct}% \u2022 Focos Rojos: ${stats.stressPct}%`;
+            }
+        }
+
+        if (st.orthoOpen) {
+            this.renderM3MOrthoPreviewCanvas();
+        }
+    }
+
+    computeM3MSpectralStats(mode = 1) {
+        if (!this.terrain || typeof this.terrain.sampleM3MVigorJS !== 'function') {
+            return { healthyPct: 79, stressPct: 21 };
+        }
+        const st = this.ensureM3MSurveyInitialized();
+        const zRanges = (st.plotId === 'sur') ? [[-105, -10]] : ((st.plotId === 'both') ? [[-105, -10], [10, 105]] : [[10, 105]]);
+        let total = 0, stress = 0;
+        for (const [z0, z1] of zRanges) {
+            for (let z = z0; z <= z1; z += 5.0) {
+                for (let x = -48; x <= 48; x += 5.0) {
+                    total++;
+                    if (this.terrain.sampleM3MVigorJS(x, z, mode) < 0.44) stress++;
+                }
+            }
+        }
+        const stressPct = total > 0 ? Math.round((stress / total) * 100) : 20;
+        return { healthyPct: 100 - stressPct, stressPct };
+    }
+
+    renderM3MOrthoPreviewCanvas() {
+        const canvas = document.getElementById('m3m-ortho-canvas');
+        if (!canvas || !this.terrain) return;
+        const ctx = canvas.getContext('2d');
+        const st = this.ensureM3MSurveyInitialized();
+        const W = canvas.width, H = canvas.height;
+        const img = ctx.createImageData(W, H);
+        const zMin = (st.plotId === 'sur') ? -108 : ((st.plotId === 'both') ? -108 : 8);
+        const zMax = (st.plotId === 'sur') ? -8 : 108;
+        const mode = st.viewMode || 1;
+        const eMin = this.terrain.wetUniforms ? this.terrain.wetUniforms.uM3MElevMin.value : 0.0;
+        const eMax = this.terrain.wetUniforms ? this.terrain.wetUniforms.uM3MElevMax.value : 1.5;
+
+        for (let py = 0; py < H; py++) {
+            const wz = zMax - (py / (H - 1)) * (zMax - zMin);
+            for (let px = 0; px < W; px++) {
+                const wx = -50 + (px / (W - 1)) * 100.0;
+                const p = (py * W + px) * 4;
+                let r = 46, g = 110, b = 44;
+                if (mode === 4) {
+                    let gY = 0.0;
+                    if (typeof this.terrain.getGroundHeightAt === 'function') {
+                        gY = Number(this.terrain.getGroundHeightAt(wx, wz) || 0.0);
+                    }
+                    const span = Math.max(0.4, eMax - eMin);
+                    const rowCrown = Math.pow(0.5 + 0.5 * Math.cos(wz * 2.5), 2.2) * (0.5 + 0.5 * Math.cos(wx * 2.2));
+                    const synthY = (Math.abs(wz) < 6.5) ? gY : (gY + span * (0.12 + 0.84 * rowCrown));
+                    const hN = Math.max(0, Math.min(1, (synthY - eMin) / span));
+                    if (hN < 0.33) {
+                        const t = hN / 0.33;
+                        r = Math.round(9 + t * 25); g = Math.round(32 + t * 65); b = Math.round(107 + t * 90);
+                    } else if (hN < 0.72) {
+                        const t = (hN - 0.33) / 0.39;
+                        r = Math.round(34 + t * 170); g = Math.round(97 + t * 138); b = Math.round(197 + t * 58);
+                    } else {
+                        const t = (hN - 0.72) / 0.28;
+                        r = Math.round(204 + t * 51); g = Math.round(235 + t * 20); b = 255;
+                    }
+                } else if (mode >= 1 && mode <= 3 && typeof this.terrain.sampleM3MVigorJS === 'function') {
+                    const v = this.terrain.sampleM3MVigorJS(wx, wz, mode);
+                    if (v < 0.26) { r = 208; g = 34; b = 28; }
+                    else if (v < 0.44) { r = 234; g = 132; b = 28; }
+                    else if (v < 0.65) { r = 132; g = 198; b = 42; }
+                    else { r = 22; g = 148; b = 56; }
+                }
+                img.data[p] = r; img.data[p + 1] = g; img.data[p + 2] = b; img.data[p + 3] = 255;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // Dibujar centros RTK de las fotos individuales tomadas
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        for (const ph of st.photos) {
+            if (ph.z < zMin - 4 || ph.z > zMax + 4) continue;
+            const cx = ((ph.x + 50.0) / 100.0) * W;
+            const cy = ((zMax - ph.z) / Math.max(1, zMax - zMin)) * H;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
     }
 
     onKeycasterKeyUp(e) {
@@ -75144,30 +76582,7 @@ updateCamera(dt = 0.016) {
                     : 0.0;
                 const altAGL = dronePos ? Math.max(0.4, (dronePos.y - 0.44) - groundH) : 1.0;
                 const isScanningNow = !!(activeDroneSpraying && this.drone && this.drone.isFlying && dronePos);
-
-                if (udM3M && udM3M.scanBeamGroup) {
-                    udM3M.scanBeamGroup.visible = isScanningNow;
-                    if (isScanningNow) {
-                        const wOpt = CONFIG.spray.calculateSwathWidth(altAGL, 0, 0, 'M3M');
-                        const lOpt = Math.max(0.9, Math.min(48.0, wOpt * 0.75));
-                        if (udM3M.scanConeMesh) {
-                            udM3M.scanConeMesh.scale.set(wOpt, altAGL, lOpt);
-                        }
-                        if (udM3M.scanFrameLines) {
-                            udM3M.scanFrameLines.scale.set(wOpt, altAGL, lOpt);
-                        }
-                    }
-                }
-                if (isScanningNow && this.heatmap && typeof this.heatmap.addMultispectralScan === 'function') {
-                    this.heatmap.addMultispectralScan(
-                        dronePos.x,
-                        dronePos.z,
-                        altAGL,
-                        this.drone.velocity || null,
-                        this.drone.quaternion || null,
-                        dt
-                    );
-                }
+                this.updateM3MPhotogrammetryFrame(dt, isScanningNow, altAGL, udM3M);
             } else if (depMode === 'packets' && this.orchestrator) {
                 let depCtx = null;
                 if (activeSprayValid) {
