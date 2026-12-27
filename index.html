@@ -10056,7 +10056,7 @@ html body.sidebar-collapsed #virtual-rc-screen .dji-white-action-btn {
                     <label class="toggle-item">
                         <span>Heatmap Cobertura Suelo</span>
                         <div class="switch">
-                            <input type="checkbox" id="toggle-heatmap" checked>
+                            <input type="checkbox" id="toggle-heatmap">
                             <span class="switch-slider"></span>
                         </div>
                     </label>
@@ -14100,6 +14100,8 @@ class HeatmapSystem {
         this.mesh.renderOrder = 1; // Renderizado sobre el suelo antes de la estela en el aire (renderOrder 10)
         this.mesh.position.y = 0.035; // Sobre el suelo y helipuerto para perfecta visibilidad
         this.mesh.receiveShadow = false;
+        this.visibleState = false;
+        this.mesh.visible = false;
         this.scene.add(this.mesh);
 
         // Control de actualización de textura (throttling + subida parcial GPU texSubImage2D)
@@ -15488,11 +15490,8 @@ class HeatmapSystem {
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
         const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
         this.mesh.visible = this.visibleState && !isSpreaderNow && (waterColorOn || isDye);
-        if (typeof window !== 'undefined' && window.app && window.app.spray && typeof window.app.spray.setDepositedGranulesVisible === 'function') {
-            window.app.spray.setDepositedGranulesVisible(this.visibleState);
-        }
         if (typeof window !== 'undefined' && window.app && window.app.terrain && typeof window.app.terrain.setHeatmapVisible === 'function') {
-            window.app.terrain.setHeatmapVisible(visible);
+            window.app.terrain.setHeatmapVisible(this.visibleState);
         }
     }
 
@@ -15501,7 +15500,7 @@ class HeatmapSystem {
         const waterColorOn = !!enabled;
         const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
         if (this.mesh) {
-            this.mesh.visible = (this.visibleState !== false) && !isSpreaderNow && (waterColorOn || isDye);
+            this.mesh.visible = (this.visibleState === true) && !isSpreaderNow && (waterColorOn || isDye);
         }
     }
 }
@@ -15894,7 +15893,7 @@ class MassPacketAggregator {
                     swathWidthM: swathWidthM,
                     flowRateLMin: ctx.flowRateLMin || 0.0,
                     targetDoseLHa: ctx.targetDoseLHa || 70.0,
-                    maxLifeS: isSpreader ? 2.5 : 4.2
+                    maxLifeS: isSpreader ? 2.5 : 9.0
                 });
                 spawned++;
             }
@@ -16132,23 +16131,7 @@ class MassPacketTransport {
                 p.sigmaM = Math.min(targetSig, p.sigmaM + Math.max(0.0, targetSig - p.sigmaM) * Math.min(1.0, subDt * 6.5));
             }
 
-            // Evaporacion con transferencia exacta al balance de masa (solo liquido)
-            if (!p.isSpreader && p.massKg > 1e-12) {
-                const Sh = 2.0 + 0.506 * Math.sqrt(Rep);
-                const kEvap = 1.8e-10 * (0.35 + fD * 0.65);
-                const minCoreDiam = p.initialDiameterM * 0.55;
-                const dOld = p.diameterM;
-                const currentD2 = Math.max(minCoreDiam * minCoreDiam, dOld * dOld - kEvap * Sh * subDt);
-                const dNew = Math.sqrt(currentD2);
-                if (dNew < dOld) {
-                    const newMassKg = p.massKg * Math.pow(dNew / dOld, 3);
-                    const evapKg = Math.max(0.0, p.massKg - newMassKg);
-                    p.massKg = newMassKg;
-                    p.diameterM = dNew;
-                    p.diamUm = dNew * 1e6;
-                    this.balance.evaporatedKg += evapKg;
-                }
-            }
+            // Sin evaporacion: diametro y masa se conservan al 100% incluso en gota ultra fina (50 um)
 
             let groundY = 0.0;
             if (terrain) {
@@ -17017,8 +17000,8 @@ class SpraySystem {
         p.radialRatio = Math.min(1.0, radialFrac);
         p.expectedFallTime = expectedFall;
         p.life = 0;
-        // Vida acoplada al tiempo real de caída (gotas finas quedan más tiempo suspendidas en aire)
-        p.maxLife = Math.min(2.8, Math.max(0.55, expectedFall * (1.28 + fineFactor * 0.42) + 0.18 + fineFactor * 0.35));
+        // Vida holgada para garantizar que incluso la gota mas fina (50 um) llegue al suelo sin desaparecer en el aire
+        p.maxLife = Math.min(7.5, Math.max(0.85, expectedFall * (1.85 + fineFactor * 0.95) + 0.45 + fineFactor * 0.70));
         p.vortexMode = 0;
     }
 
@@ -17278,7 +17261,7 @@ class SpraySystem {
                 const vDownRef = 1.45 + 5.45 * Math.pow(fD, 0.85);
                 p.expectedFallTime = Math.max(0.22, distToGround / vDownRef);
                 p.life = fraction * p.expectedFallTime * 0.72;
-                p.maxLife = Math.min(2.8, Math.max(0.55, p.expectedFallTime * (1.28 + fineFactor * 0.42) + 0.18 + fineFactor * 0.35));
+                p.maxLife = Math.min(7.5, Math.max(0.85, p.expectedFallTime * (1.85 + fineFactor * 0.95) + 0.45 + fineFactor * 0.70));
             }
         }
     }
@@ -17846,21 +17829,7 @@ class SpraySystem {
                     }
                 }
 
-                // 5. Evaporación de gota (solo gotas líquidas, urea sólida no se evapora)
-                if (!p.isUrea) {
-                    const Sh = 2.0 + 0.506 * Math.sqrt(Rep);
-                    const K_evap = 1.8e-10 * (0.35 + fD * 0.65);
-                    const dD2_dt = K_evap * Sh;
-                    // Retención de núcleo líquido (caldo de aplicación con ingrediente activo):
-                    // Evita que la gota desaparezca en el aire antes de tocar el suelo o cultivo
-                    const minCoreDiam = p.initialDiameter * 0.55;
-                    const currentD2 = Math.max(minCoreDiam * minCoreDiam, p.diameter * p.diameter - dD2_dt * stepDt);
-                    const dEvap = Math.sqrt(currentD2);
-                    p.diameter = dEvap;
-
-                    p.mass = rho_w * (Math.PI / 6.0) * (dEvap * dEvap * dEvap);
-                    p.area = (Math.PI / 4.0) * currentD2;
-                }
+                // 5. Sin evaporación: las gotas conservan diámetro y masa íntegros hasta el suelo incluso en gota más fina (50 um)
 
                 // --- DETECCIÓN DE IMPACTO CON EL SUELO O CULTIVO ---
                 // Para granulado solido siempre evaluar contra la superficie visual real (incluye relieve/lomas)
@@ -43770,7 +43739,7 @@ class AgriTerrain {
 
         this.wetUniforms = {
             wetMap: { value: dummyTex },
-            heatmapVisible: { value: 1.0 },
+            heatmapVisible: { value: 0.0 },
             showWaterColor: { value: 0.0 },
             uSunDir: { value: (this.currentSunDir ? this.currentSunDir.clone() : new THREE.Vector3(38, 46, 26).normalize()) },
             uSunColor: { value: new THREE.Color(0xfff2dc) },
@@ -49644,7 +49613,7 @@ if (this.cropType === 'potrero') {
         const isDye = !!(CONFIG.spray && CONFIG.spray.dyeEnabled);
         const waterColorOn = (CONFIG.spray && CONFIG.spray.waterColorEnabled !== false);
         const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
-        const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : true;
+        const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : false;
         const allowFlatOverlay = hVis && !isSpreaderNow && (waterColorOn || isDye);
         if (this.moundHeatmapMesh) {
             this.moundHeatmapMesh.visible = isNaranjo && allowFlatOverlay;
@@ -49817,7 +49786,7 @@ if (this.cropType === 'potrero') {
 
         const isSpreaderNow = !!(typeof window !== 'undefined' && window.app && window.app.drone && window.app.drone.payloadType === 'spreader');
 
-        const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : true;
+        const hVis = (this.wetUniforms && this.wetUniforms.heatmapVisible) ? (this.wetUniforms.heatmapVisible.value > 0.5) : false;
 
         const allowFlatOverlay = hVis && !isSpreaderNow && (enabled || isDye);
 
@@ -68380,6 +68349,8 @@ class AgriSimulatorApp3 {
 
         this.spray = new SpraySystem(this.scene, this.drone, this.downwash, this.heatmap);
 
+        this.heatmap.setVisible(false);
+
         if (typeof SimulationOrchestrator !== 'undefined') {
             this.orchestrator = new SimulationOrchestrator(this);
         }
@@ -71787,10 +71758,10 @@ class AgriSimulatorApp3 {
             }
         }
         if (this.heatmap && typeof this.heatmap.setVisible === 'function') {
-            this.heatmap.setVisible(this.heatmap.visibleState !== false);
+            this.heatmap.setVisible(this.heatmap.visibleState === true);
         }
         if (this.terrain && typeof this.terrain.setHeatmapVisible === 'function') {
-            const hVisNow = this.heatmap ? (this.heatmap.visibleState !== false) : true;
+            const hVisNow = this.heatmap ? (this.heatmap.visibleState === true) : false;
             this.terrain.setHeatmapVisible(hVisNow);
         }
         if (typeof this.updateHUD === 'function') this.updateHUD(0);
@@ -74219,16 +74190,6 @@ class AgriSimulatorApp3 {
             this.ui.btnSprayToggle.classList.add('active');
 
             this.ui.btnSprayToggle.innerHTML = isM3MMode ? 'CAPTURA NDVI: ACTIVA' : 'ASPERSIÓN: ACTIVA';
-
-            // Garantizar que el heatmap y su checkbox estén encendidos al rociar/escanear para ver la cobertura
-
-            if (this.ui.toggleHeatmap && !this.ui.toggleHeatmap.checked) {
-
-                this.ui.toggleHeatmap.checked = true;
-
-                this.heatmap.setVisible(true);
-
-            }
 
             this.showHUDAlert(isM3MMode ? 'Captura multiespectral NDVI activada (G, R, RE, NIR)' : 'Aspersión activada (Gatillo L1)', 2200, '');
 
