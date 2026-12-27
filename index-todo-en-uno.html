@@ -42690,33 +42690,42 @@ class AgriTerrain {
         this.hemiLight.position.set(0, 50, 0);
         this.scene.add(this.hemiLight);
 
-        // Luz solar principal cálida con sombras HD bloqueadas al dron (2.5 cm/texel en escritorio)
+        // Luz direccional principal coherente 100% con el Sol (dia) y la Luna llena (noche)
+        // Frustum fijo de campo completo (264m x 296m @ 4096px) para que NINGUNA sombra desaparezca ni cambie segun la vista
         this.dirLight = new THREE.DirectionalLight(0xfff2dc, 1.42);
-        this.dirLight.position.set(38, 46, 26);
         this.dirLight.castShadow = true;
         const isMobShadow = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        const sMapSize = isMobShadow ? 1024 : 2048;
+        const sMapSize = isMobShadow ? 1024 : 4096;
         this.shadowMapSize = sMapSize;
-        this.shadowFrustumHalf = 26.0;
+        this.shadowFrustumHalfX = 132.0;
+        this.shadowFrustumHalfZ = 148.0;
         this.dirLight.shadow.mapSize.width = sMapSize;
         this.dirLight.shadow.mapSize.height = sMapSize;
-        this.dirLight.shadow.camera.near = 2.0;
-        this.dirLight.shadow.camera.far = 175.0;
+        this.dirLight.shadow.camera.near = 10.0;
+        this.dirLight.shadow.camera.far = 480.0;
 
-        this.dirLight.shadow.camera.left = -this.shadowFrustumHalf;
-        this.dirLight.shadow.camera.right = this.shadowFrustumHalf;
-        this.dirLight.shadow.camera.top = this.shadowFrustumHalf;
-        this.dirLight.shadow.camera.bottom = -this.shadowFrustumHalf;
-        this.dirLight.shadow.bias = -0.00032;
-        this.dirLight.shadow.normalBias = 0.026;
+        this.dirLight.shadow.camera.left = -this.shadowFrustumHalfX;
+        this.dirLight.shadow.camera.right = this.shadowFrustumHalfX;
+        this.dirLight.shadow.camera.top = this.shadowFrustumHalfZ;
+        this.dirLight.shadow.camera.bottom = -this.shadowFrustumHalfZ;
+        this.dirLight.shadow.bias = -0.00035;
+        this.dirLight.shadow.normalBias = 0.048;
+        this.dirLight.target.position.set(0.0, 0.0, 0.0);
         this.scene.add(this.dirLight);
         this.scene.add(this.dirLight.target);
 
         this.currentSunDir = new THREE.Vector3(38, 46, 26).normalize();
+        this.currentMoonDir = new THREE.Vector3(62, 46, -48).normalize();
         this.currentSunColor = new THREE.Color(0xfff2dc);
         this.currentGoldenMix = 0.0;
         this.currentSolarHour = 11.5;
         this.currentSolarPhase = 'day';
+        this.dirLight.position.copy(this.currentSunDir).multiplyScalar(220.0);
+
+        // Grupo celeste anclado a la camara (infinito real: cero paralaje entre Sol/Luna y sombras)
+        this.celestialGroup = new THREE.Group();
+        this.celestialGroup.name = 'Celestial_Infinity_Vault';
+        this.scene.add(this.celestialGroup);
 
         // Niebla exponencial exclusiva para el modo noche; en día se desactiva manteniendo montañas y nubes
         this.nightFog = new THREE.FogExp2(0x0e1a33, 0.0030);
@@ -42801,10 +42810,9 @@ class AgriTerrain {
                     vec3 goldenBeltCol = vec3(1.0, 0.54, 0.22) * pow(sunCos, 3.2) * horBelt * uGoldenMix * 0.58;
                     dayCol += goldenBeltCol;
 
-                    // Brillo solar atmosférico suave (dispersión Mie + disco solar)
-                    vec3 sunGlow = uSunColor * pow(sunCos, 8.0) * (0.24 + 0.22 * uGoldenMix)
-                                 + uSunColor * pow(sunCos, 84.0) * (0.65 + 0.35 * uGoldenMix)
-                                 + mix(vec3(1.0, 0.99, 0.96), vec3(1.0, 0.88, 0.68), uGoldenMix) * smoothstep(0.9974, 0.9993, sunCos) * 1.25;
+                    // Brillo solar atmosférico suave (dispersión Mie sutil que deja nítido el disco solar 3D)
+                    vec3 sunGlow = uSunColor * pow(sunCos, 9.0) * (0.18 + 0.16 * uGoldenMix)
+                                 + uSunColor * pow(sunCos, 72.0) * (0.28 + 0.18 * uGoldenMix);
                     dayCol += sunGlow;
 
                     // Nubes cúmulos/cirros suavemente difuminadas con borde dorado al amanecer/atardecer
@@ -42841,7 +42849,208 @@ class AgriTerrain {
         this.skyDomeMesh = new THREE.Mesh(skyGeo, skyMat);
         this.skyDomeMesh.renderOrder = -10;
         this.skyDomeMesh.frustumCulled = false;
-        this.scene.add(this.skyDomeMesh);
+        this.celestialGroup.add(this.skyDomeMesh);
+
+        // =========================================================================
+        // SOL 3D VISIBLE (Dia / Amanecer / Atardecer) Y LUNA LLENA 3D (Noche siempre llena)
+        // Colineales 100% con dirLight para coherencia exacta de sombras en cualquier camara
+        // =========================================================================
+        const buildSunVisual = () => {
+            const sunGrp = new THREE.Group();
+            sunGrp.name = 'Celestial_Sun_3D';
+
+            // Disco solar nitido proporcionado (~2.3 deg angulares como referencia fotografica clara)
+            const discGeo = new THREE.SphereGeometry(8.2, 24, 16);
+            const discMat = new THREE.MeshBasicMaterial({
+                color: 0xfff8e2,
+                fog: false,
+                toneMapped: false,
+                depthWrite: false
+            });
+            const discMesh = new THREE.Mesh(discGeo, discMat);
+            discMesh.renderOrder = -6;
+            discMesh.frustumCulled = false;
+            sunGrp.add(discMesh);
+            this.sunDiscMat = discMat;
+            this.sunDiscMesh = discMesh;
+
+            // Corona atmosferica solar refinada (sin sobreexponer el disco)
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            const gr = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+            gr.addColorStop(0.00, 'rgba(255, 253, 238, 0.95)');
+            gr.addColorStop(0.22, 'rgba(255, 238, 194, 0.58)');
+            gr.addColorStop(0.48, 'rgba(255, 206, 132, 0.20)');
+            gr.addColorStop(0.78, 'rgba(255, 174, 96, 0.05)');
+            gr.addColorStop(1.00, 'rgba(255, 155, 76, 0.00)');
+            ctx.fillStyle = gr;
+            ctx.fillRect(0, 0, 256, 256);
+            const coronaTex = new THREE.CanvasTexture(c);
+            coronaTex.encoding = THREE.sRGBEncoding;
+
+            const coronaMat = new THREE.SpriteMaterial({
+                map: coronaTex,
+                color: 0xffeed0,
+                transparent: true,
+                opacity: 0.78,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            const coronaSprite = new THREE.Sprite(coronaMat);
+            coronaSprite.scale.set(44, 44, 1);
+            coronaSprite.renderOrder = -5;
+            coronaSprite.frustumCulled = false;
+            sunGrp.add(coronaSprite);
+            this.sunCoronaMat = coronaMat;
+            this.sunCoronaSprite = coronaSprite;
+
+            sunGrp.position.copy(this.currentSunDir).multiplyScalar(415.0);
+            return sunGrp;
+        };
+
+        const buildFullMoonVisual = () => {
+            const moonGrp = new THREE.Group();
+            moonGrp.name = 'Celestial_Full_Moon_3D';
+
+            // Textura realista de Luna Llena con mares lunares (maria), tierras altas y crateres (siempre llena)
+            const mc = document.createElement('canvas');
+            mc.width = 512; mc.height = 512;
+            const mctx = mc.getContext('2d');
+
+            // Disco base blanco-marfil lunar uniforme (100% llena)
+            const bg = mctx.createRadialGradient(256, 256, 20, 256, 256, 256);
+            bg.addColorStop(0.00, '#f4f6fa');
+            bg.addColorStop(0.76, '#e4e9f2');
+            bg.addColorStop(0.94, '#cfd6e2');
+            bg.addColorStop(1.00, '#b5bfd0');
+            mctx.fillStyle = bg;
+            mctx.fillRect(0, 0, 512, 512);
+
+            // Mares lunares caracteristicos (Imbrium, Serenitatis, Tranquillitatis, Procellarum, Crisium, Nubium)
+            const maria = [
+                { x: 202, y: 185, rx: 74, ry: 62, rot: -0.25, a: 0.34 }, // Mare Imbrium
+                { x: 298, y: 192, rx: 46, ry: 44, rot: 0.15,  a: 0.32 }, // Mare Serenitatis
+                { x: 332, y: 262, rx: 52, ry: 42, rot: 0.35,  a: 0.35 }, // Mare Tranquillitatis
+                { x: 378, y: 312, rx: 38, ry: 30, rot: -0.20, a: 0.28 }, // Mare Fecunditatis
+                { x: 405, y: 215, rx: 24, ry: 20, rot: 0.10,  a: 0.36 }, // Mare Crisium
+                { x: 132, y: 258, rx: 64, ry: 88, rot: 0.18,  a: 0.30 }, // Oceanus Procellarum
+                { x: 206, y: 318, rx: 52, ry: 36, rot: -0.15, a: 0.26 }, // Mare Nubium
+                { x: 158, y: 345, rx: 30, ry: 26, rot: 0.05,  a: 0.25 }  // Mare Humorum
+            ];
+            for (const m of maria) {
+                mctx.save();
+                mctx.translate(m.x, m.y);
+                mctx.rotate(m.rot);
+                const mg = mctx.createRadialGradient(0, 0, m.rx * 0.15, 0, 0, Math.max(m.rx, m.ry));
+                mg.addColorStop(0.0, `rgba(92, 102, 118, ${m.a})`);
+                mg.addColorStop(0.65, `rgba(108, 118, 134, ${m.a * 0.72})`);
+                mg.addColorStop(1.0, 'rgba(130, 140, 155, 0.0)');
+                mctx.fillStyle = mg;
+                mctx.beginPath();
+                mctx.ellipse(0, 0, m.rx, m.ry, 0, 0, Math.PI * 2);
+                mctx.fill();
+                mctx.restore();
+            }
+
+            // Crateres finos deterministas + destello radial sutil de Tycho en el sur
+            let mSeed = 19690720;
+            const mRand = () => { mSeed = (mSeed * 1664525 + 1013904223) >>> 0; return mSeed / 4294967296; };
+            for (let k = 0; k < 260; k++) {
+                const cx = 36 + mRand() * 440;
+                const cy = 36 + mRand() * 440;
+                const r = 1.5 + mRand() * 9.5;
+                const shade = mRand() > 0.45 ? 'rgba(110,118,132,0.16)' : 'rgba(255,255,255,0.20)';
+                mctx.fillStyle = shade;
+                mctx.beginPath();
+                mctx.arc(cx, cy, r, 0, Math.PI * 2);
+                mctx.fill();
+            }
+            // Crater Tycho con rayos tenues
+            mctx.save();
+            mctx.translate(232, 392);
+            mctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+            mctx.lineWidth = 2.0;
+            for (let r = 0; r < 9; r++) {
+                const ang = (r / 9) * Math.PI * 2 + 0.2;
+                mctx.beginPath();
+                mctx.moveTo(0, 0);
+                mctx.lineTo(Math.cos(ang) * (42 + (r % 3) * 28), Math.sin(ang) * (42 + (r % 3) * 28));
+                mctx.stroke();
+            }
+            mctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            mctx.beginPath();
+            mctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+            mctx.fill();
+            mctx.restore();
+
+            // Mascara circular suave para disco lleno limpio
+            mctx.globalCompositeOperation = 'destination-in';
+            const mask = mctx.createRadialGradient(256, 256, 232, 256, 256, 254);
+            mask.addColorStop(0.0, 'rgba(0,0,0,1.0)');
+            mask.addColorStop(0.95, 'rgba(0,0,0,1.0)');
+            mask.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+            mctx.fillStyle = mask;
+            mctx.fillRect(0, 0, 512, 512);
+            mctx.globalCompositeOperation = 'source-over';
+
+            const moonTex = new THREE.CanvasTexture(mc);
+            moonTex.encoding = THREE.sRGBEncoding;
+
+            // Sprite disco de Luna Llena (siempre 100% iluminada y orientada a la camara sin fases oscuras)
+            const moonDiscMat = new THREE.SpriteMaterial({
+                map: moonTex,
+                color: 0xf6f9ff,
+                transparent: true,
+                opacity: 1.0,
+                depthWrite: false,
+                fog: false,
+                toneMapped: false
+            });
+            const moonDisc = new THREE.Sprite(moonDiscMat);
+            moonDisc.scale.set(22.0, 22.0, 1);
+            moonDisc.renderOrder = -6;
+            moonDisc.frustumCulled = false;
+            moonGrp.add(moonDisc);
+
+            // Halo atmosferico lunar plateado suave
+            const hc = document.createElement('canvas');
+            hc.width = 256; hc.height = 256;
+            const hctx = hc.getContext('2d');
+            const hg = hctx.createRadialGradient(128, 128, 18, 128, 128, 126);
+            hg.addColorStop(0.00, 'rgba(220, 236, 255, 0.55)');
+            hg.addColorStop(0.32, 'rgba(170, 202, 248, 0.24)');
+            hg.addColorStop(0.68, 'rgba(115, 158, 228, 0.08)');
+            hg.addColorStop(1.00, 'rgba(80, 120, 200, 0.00)');
+            hctx.fillStyle = hg;
+            hctx.fillRect(0, 0, 256, 256);
+            const haloTex = new THREE.CanvasTexture(hc);
+            haloTex.encoding = THREE.sRGBEncoding;
+
+            const haloMat = new THREE.SpriteMaterial({
+                map: haloTex,
+                transparent: true,
+                opacity: 0.78,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            const haloSprite = new THREE.Sprite(haloMat);
+            haloSprite.scale.set(66.0, 66.0, 1);
+            haloSprite.renderOrder = -7;
+            haloSprite.frustumCulled = false;
+            moonGrp.add(haloSprite);
+
+            moonGrp.position.copy(this.currentMoonDir).multiplyScalar(410.0);
+            moonGrp.visible = false;
+            return moonGrp;
+        };
+
+        this.sunGroup = buildSunVisual();
+        this.celestialGroup.add(this.sunGroup);
+        this.moonGroup = buildFullMoonVisual();
+        this.celestialGroup.add(this.moonGroup);
 
         // =========================================================================
         // CAMPO ESTELAR NOCTURNO 360°:
@@ -43138,7 +43347,7 @@ class AgriTerrain {
             return pts;
         };
         this.nightStarfield = buildNightStarfield();
-        this.scene.add(this.nightStarfield);
+        this.celestialGroup.add(this.nightStarfield);
 
         // Cordilleras / lomas rurales lejanas en 360° detrás de los árboles rompeviento (profundidad real de valle)
         const createMountainRing = (radius, baseH, ampH, segs, colorHex, seedOff) => {
@@ -43356,13 +43565,23 @@ class AgriTerrain {
         if (isNight) {
             this.currentGoldenMix = 0.0;
             this.currentSolarPhase = 'night';
-            this.currentSunDir.set(62, 28.0, -48).normalize();
-            this.currentSunColor.setHex(0x708ec2);
+            this.currentMoonDir.set(62, 46.0, -48).normalize();
+            this.currentSunColor.setHex(0x8eaad9);
             if (!wasNight || !this._solarInitDone) {
                 this.setNightMode(true);
             }
+            if (this.sunGroup) this.sunGroup.visible = false;
+            if (this.moonGroup) {
+                this.moonGroup.visible = true;
+                this.moonGroup.position.copy(this.currentMoonDir).multiplyScalar(410.0);
+            }
+            if (this.dirLight) {
+                this.dirLight.target.position.set(0.0, 0.0, 0.0);
+                this.dirLight.position.copy(this.currentMoonDir).multiplyScalar(220.0);
+                this.dirLight.target.updateMatrixWorld();
+            }
             if (this.wetUniforms) {
-                if (this.wetUniforms.uSunDir) this.wetUniforms.uSunDir.value.copy(this.currentSunDir);
+                if (this.wetUniforms.uSunDir) this.wetUniforms.uSunDir.value.copy(this.currentMoonDir);
                 if (this.wetUniforms.uSunColor) this.wetUniforms.uSunColor.value.copy(this.currentSunColor);
                 if (this.wetUniforms.uGoldenMix) this.wetUniforms.uGoldenMix.value = 0.0;
                 if (this.wetUniforms.uNightMix) this.wetUniforms.uNightMix.value = 1.0;
@@ -43381,21 +43600,21 @@ class AgriTerrain {
 
         // Progreso solar diario 0 (amanecer 5:27) -> 0.5 (mediodia 12:24) -> 1 (ocaso 19:21)
         const dayProg = THREE.MathUtils.clamp((h - 5.45) / (19.35 - 5.45), 0.0, 1.0);
-        // Elevacion solar realista: baja suavemente en las ultimas 2 horas para Hora Dorada cinematografica
+        // Elevacion solar visible sobre las montanas (8.5 deg en amanecer/ocaso -> 64 deg al mediodia)
         const sinDay = Math.max(0.0, Math.sin(dayProg * Math.PI));
-        const elevRad = THREE.MathUtils.degToRad(4.2 + 59.8 * Math.pow(sinDay, 1.28));
-        // Acimut solar: Este (+86 deg) -> Sur (0 deg) -> Oeste (-86 deg)
-        const azRad = THREE.MathUtils.degToRad(86.0 - 172.0 * dayProg);
+        const elevRad = THREE.MathUtils.degToRad(8.5 + 55.5 * Math.pow(sinDay, 1.22));
+        // Acimut solar: Este (+84 deg) -> Sur (0 deg) -> Oeste (-84 deg)
+        const azRad = THREE.MathUtils.degToRad(84.0 - 168.0 * dayProg);
 
         const cosEl = Math.cos(elevRad);
         const sx = Math.sin(azRad) * cosEl;
         const sy = Math.sin(elevRad);
-        const sz = Math.cos(azRad) * cosEl * 0.68 + 0.18 * (1.0 - Math.abs(dayProg - 0.5) * 2.0);
-        this.currentSunDir.set(sx, Math.max(0.075, sy), sz).normalize();
+        const sz = Math.cos(azRad) * cosEl * 0.72 + 0.16 * (1.0 - Math.abs(dayProg - 0.5) * 2.0);
+        this.currentSunDir.set(sx, Math.max(0.145, sy), sz).normalize();
 
         // Factor Hora Dorada (pico sostenido en 05:45-07:25 y 17:20-19:10) y crepusculo civil
-        const goldenAmt = THREE.MathUtils.clamp(1.0 - THREE.MathUtils.smoothstep(elevRad, THREE.MathUtils.degToRad(4.2), THREE.MathUtils.degToRad(34.5)), 0.0, 1.0);
-        const twilightAmt = THREE.MathUtils.clamp(1.0 - THREE.MathUtils.smoothstep(elevRad, THREE.MathUtils.degToRad(4.2), THREE.MathUtils.degToRad(10.5)), 0.0, 1.0);
+        const goldenAmt = THREE.MathUtils.clamp(1.0 - THREE.MathUtils.smoothstep(elevRad, THREE.MathUtils.degToRad(8.5), THREE.MathUtils.degToRad(35.0)), 0.0, 1.0);
+        const twilightAmt = THREE.MathUtils.clamp(1.0 - THREE.MathUtils.smoothstep(elevRad, THREE.MathUtils.degToRad(8.5), THREE.MathUtils.degToRad(13.5)), 0.0, 1.0);
         this.currentGoldenMix = goldenAmt;
 
         let phase = 'day';
@@ -43486,6 +43705,24 @@ class AgriTerrain {
             if (this.wetUniforms.uCloudShadowStrength) this.wetUniforms.uCloudShadowStrength.value = THREE.MathUtils.lerp(0.15, 0.08, goldenAmt);
         }
 
+        // Posicionar Sol 3D en direccion exacta de la luz solar (ocultar Luna de dia)
+        if (this.sunGroup) {
+            this.sunGroup.visible = true;
+            this.sunGroup.position.copy(this.currentSunDir).multiplyScalar(415.0);
+            if (this.sunDiscMat) {
+                this.sunDiscMat.color.setHex(0xfffaf0).lerp(new THREE.Color(0xffc978), goldenAmt * 0.72);
+            }
+            if (this.sunCoronaMat) {
+                this.sunCoronaMat.color.setHex(0xffeed0).lerp(new THREE.Color(0xff9f44), goldenAmt * 0.85);
+                this.sunCoronaMat.opacity = THREE.MathUtils.lerp(0.72, 0.88, goldenAmt);
+            }
+            if (this.sunCoronaSprite) {
+                const cSc = THREE.MathUtils.lerp(42.0, 56.0, goldenAmt);
+                this.sunCoronaSprite.scale.set(cSc, cSc, 1);
+            }
+        }
+        if (this.moonGroup) this.moonGroup.visible = false;
+
         if (this.birdsGroup) this.birdsGroup.visible = true;
         if (this.shootingStarsGroup) this.shootingStarsGroup.visible = false;
         this._solarInitDone = true;
@@ -43495,28 +43732,32 @@ class AgriTerrain {
     }
 
     /**
-     * Centra el frustum HD de sombras (±26 m) sobre el dron activo con cuantizacion a texeles
-     * para eliminar parpadeos (shadow shimmer) y lograr nitidez milimetrica en helices, patines y cultivo.
+     * Mantiene la direccion de sombras 100% fija en el mundo (coherente con el Sol o Luna llena)
+     * cubriendo toda la parcela sin importar hacia donde orbite o mire la camara del usuario.
      */
-    updateShadowFocus(dronePos) {
-        if (!this.dirLight || !this.dirLight.castShadow || this.isNight) return;
-        const px = (dronePos && isFinite(dronePos.x)) ? dronePos.x : 0.0;
-        const pz = (dronePos && isFinite(dronePos.z)) ? dronePos.z : 0.0;
-        const span = (this.shadowFrustumHalf || 26.0) * 2.0;
-        const mapSz = this.shadowMapSize || 2048;
-        const texelStep = (span / mapSz) * 4.0;
-        const snapX = Math.round(px / texelStep) * texelStep;
-        const snapZ = Math.round(pz / texelStep) * texelStep;
-
-        const sDir = this.currentSunDir || new THREE.Vector3(0.58, 0.70, 0.40).normalize();
-        const dist = 78.0;
-        this.dirLight.target.position.set(snapX, 0.0, snapZ);
+    updateShadowFocus() {
+        if (!this.dirLight) return;
+        const activeDir = this.isNight
+            ? (this.currentMoonDir || new THREE.Vector3(62, 46, -48).normalize())
+            : (this.currentSunDir || new THREE.Vector3(38, 46, 26).normalize());
+        const dist = 220.0;
+        this.dirLight.target.position.set(0.0, 0.0, 0.0);
         this.dirLight.position.set(
-            snapX + sDir.x * dist,
-            Math.max(10.0, sDir.y * dist),
-            snapZ + sDir.z * dist
+            activeDir.x * dist,
+            activeDir.y * dist,
+            activeDir.z * dist
         );
         this.dirLight.target.updateMatrixWorld();
+    }
+
+    /**
+     * Ancla el cielo, Sol, Luna llena, estrellas y estrellas fugaces a la posicion de la camara
+     * para colocarlos en el infinito real y garantizar 0.00 deg de paralaje respecto a las sombras.
+     */
+    syncCelestialToCamera(camera) {
+        if (this.celestialGroup && camera && camera.position) {
+            this.celestialGroup.position.copy(camera.position);
+        }
     }
 
     setNightMode(enabled) {
@@ -43533,15 +43774,18 @@ class AgriTerrain {
             if (this.mistRingClose) this.mistRingClose.visible = true;
             if (this.mistRingNear) this.mistRingNear.visible = true;
             if (this.mistRingFar) this.mistRingFar.visible = true;
+            if (!this.currentMoonDir) this.currentMoonDir = new THREE.Vector3(62, 46.0, -48).normalize();
             if (this.dirLight) {
-                // Luz lunar tenue azul-plateada para siluetas; sin sombra direccional para ceder el mapa de sombras al foco del dron
-                this.dirLight.color.setHex(0x708ec2);
-                this.dirLight.intensity = 0.24;
-                this.dirLight.position.set(62, 28.0, -48);
-                this.dirLight.castShadow = false;
+                // Luz lunar plateada colineal con la Luna llena 3D + sombras lunares suaves coherentes en todo el campo
+                this.dirLight.color.setHex(0x88a8dc);
+                this.dirLight.intensity = 0.30;
+                this.dirLight.castShadow = !isMobNight;
+                this.dirLight.target.position.set(0.0, 0.0, 0.0);
+                this.dirLight.position.copy(this.currentMoonDir).multiplyScalar(220.0);
+                this.dirLight.target.updateMatrixWorld();
             }
             if (this.hemiLight) {
-                // Ambiente nocturno azul oscuro neutro: conserva siluetas sin aplanar el contraste (Guía §3.1)
+                // Ambiente nocturno azul oscuro neutro: conserva siluetas sin aplanar el contraste
                 this.hemiLight.color.setHex(0x233556);
                 this.hemiLight.groundColor.setHex(0x0d131e);
                 this.hemiLight.intensity = 0.25;
@@ -43549,7 +43793,12 @@ class AgriTerrain {
             if (this.mistUniforms) this.mistUniforms.uNightMix.value = 1.0;
             if (this.skyUniforms) {
                 this.skyUniforms.uNightMix.value = 1.0;
-                this.skyUniforms.uSunDir.value.set(62, 28.0, -48).normalize();
+                this.skyUniforms.uSunDir.value.copy(this.currentMoonDir);
+            }
+            if (this.sunGroup) this.sunGroup.visible = false;
+            if (this.moonGroup) {
+                this.moonGroup.visible = true;
+                this.moonGroup.position.copy(this.currentMoonDir).multiplyScalar(410.0);
             }
             if (this.nightStarfield) this.nightStarfield.visible = true;
             if (this.firefliesPoints) this.firefliesPoints.visible = true;
@@ -43568,8 +43817,10 @@ class AgriTerrain {
             if (this.dirLight) {
                 this.dirLight.color.setHex(0xfff2dc);
                 this.dirLight.intensity = 1.38;
-                this.dirLight.position.set(38, 46, 26);
                 this.dirLight.castShadow = !isMobNight;
+                this.dirLight.target.position.set(0.0, 0.0, 0.0);
+                this.dirLight.position.copy(this.currentSunDir).multiplyScalar(220.0);
+                this.dirLight.target.updateMatrixWorld();
             }
             if (this.hemiLight) {
                 this.hemiLight.color.setHex(0xcbe3ff);
@@ -43579,8 +43830,13 @@ class AgriTerrain {
             if (this.mistUniforms) this.mistUniforms.uNightMix.value = 0.0;
             if (this.skyUniforms) {
                 this.skyUniforms.uNightMix.value = 0.0;
-                this.skyUniforms.uSunDir.value.set(38, 46, 26).normalize();
+                this.skyUniforms.uSunDir.value.copy(this.currentSunDir);
             }
+            if (this.sunGroup) {
+                this.sunGroup.visible = true;
+                this.sunGroup.position.copy(this.currentSunDir).multiplyScalar(415.0);
+            }
+            if (this.moonGroup) this.moonGroup.visible = false;
             if (this.nightStarfield) this.nightStarfield.visible = false;
             if (this.firefliesPoints) this.firefliesPoints.visible = false;
             if (this.distantHillsNear && this.distantHillsNear.material) this.distantHillsNear.material.color.setHex(0x436647);
@@ -43616,7 +43872,7 @@ class AgriTerrain {
         if (this.wetUniforms) {
             if (this.wetUniforms.uNightMix) this.wetUniforms.uNightMix.value = this.isNight ? 1.0 : 0.0;
             if (this.wetUniforms.uCloudShadowStrength) this.wetUniforms.uCloudShadowStrength.value = this.isNight ? 0.0 : 0.14;
-            if (this.wetUniforms.uSunDir) this.wetUniforms.uSunDir.value.copy(this.isNight ? new THREE.Vector3(62, 28, -48).normalize() : (this.currentSunDir || new THREE.Vector3(38, 46, 26).normalize()));
+            if (this.wetUniforms.uSunDir) this.wetUniforms.uSunDir.value.copy(this.isNight ? (this.currentMoonDir || new THREE.Vector3(62, 46, -48).normalize()) : (this.currentSunDir || new THREE.Vector3(38, 46, 26).normalize()));
             if (this.wetUniforms.uSunColor) this.wetUniforms.uSunColor.value.setHex(this.isNight ? 0x708ec2 : 0xfff2dc);
             if (this.wetUniforms.uGoldenMix) this.wetUniforms.uGoldenMix.value = this.isNight ? 0.0 : (this.currentGoldenMix || 0.0);
         }
@@ -56710,10 +56966,10 @@ if (this.cropType === 'potrero') {
         this.shootingStarsGroup = new THREE.Group();
         this.shootingStarsGroup.name = 'Night_Shooting_Stars';
         this.shootingStarsGroup.visible = !!this.isNight;
-        this.scene.add(this.shootingStarsGroup);
+        (this.celestialGroup || this.scene).add(this.shootingStarsGroup);
 
         const dprStar = (typeof window !== 'undefined' && window.devicePixelRatio) ? Math.min(window.devicePixelRatio, 2.0) : 1.0;
-        const meteorSlots = 1;
+        const meteorSlots = 2;
         const tailSegs = 14;
         this._shootingStars = [];
         for (let m = 0; m < meteorSlots; m++) {
@@ -56784,7 +57040,7 @@ if (this.cropType === 'potrero') {
                 active: false,
                 age: 0.0,
                 duration: 0.52,
-                cooldown: 60.0,
+                cooldown: (m === 0) ? 30.0 : 60.0,
                 arcRad: 0.16,
                 uStart: new THREE.Vector3(0, 1, 0),
                 uTang: new THREE.Vector3(1, 0, 0),
@@ -57013,8 +57269,11 @@ if (this.cropType === 'potrero') {
                 this.wetUniforms.uCloudWindVec.value.copy(this.downwashUniforms.uWindVec.value);
             }
         }
-        if (appRef && appRef.drone && appRef.drone.position && typeof this.updateShadowFocus === 'function') {
-            this.updateShadowFocus(appRef.drone.position);
+        if (appRef && appRef.camera && typeof this.syncCelestialToCamera === 'function') {
+            this.syncCelestialToCamera(appRef.camera);
+        }
+        if (typeof this.updateShadowFocus === 'function') {
+            this.updateShadowFocus();
         }
         if (typeof this.updateLivingEnvironmentDetails === 'function') {
             this.updateLivingEnvironmentDetails(safeDtEnv);
@@ -68328,6 +68587,17 @@ class AgriSimulatorApp3 {
     initEntities() {
 
         this.terrain = new AgriTerrain(this.scene);
+        if (this.renderer && this.renderer.capabilities && this.terrain && this.terrain.dirLight && !this.isMobileDevice) {
+            const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
+            const targetSz = Math.min(4096, maxTex >= 4096 ? 4096 : 2048);
+            this.terrain.shadowMapSize = targetSz;
+            this.terrain.dirLight.shadow.mapSize.width = targetSz;
+            this.terrain.dirLight.shadow.mapSize.height = targetSz;
+            if (this.terrain.dirLight.shadow.map) {
+                this.terrain.dirLight.shadow.map.dispose();
+                this.terrain.dirLight.shadow.map = null;
+            }
+        }
 
         this.drone = new AgriDrone3(this.scene);
         if (typeof this.terrain.setMixerForDroneModel === 'function') {
@@ -77484,6 +77754,9 @@ updateCamera(dt = 0.016) {
         if (this.mapping2D && this.mapping2D.isOpen) {
             this.mapping2D.renderIfNeeded();
         } else {
+            if (this.terrain && typeof this.terrain.syncCelestialToCamera === 'function') {
+                this.terrain.syncCelestialToCamera(this.camera);
+            }
             this.renderer.render(this.scene, this.camera);
 
             if (this.cenitalWidget) {
