@@ -56713,7 +56713,7 @@ if (this.cropType === 'potrero') {
         this.scene.add(this.shootingStarsGroup);
 
         const dprStar = (typeof window !== 'undefined' && window.devicePixelRatio) ? Math.min(window.devicePixelRatio, 2.0) : 1.0;
-        const meteorSlots = 2;
+        const meteorSlots = 1;
         const tailSegs = 14;
         this._shootingStars = [];
         for (let m = 0; m < meteorSlots; m++) {
@@ -56784,7 +56784,7 @@ if (this.cropType === 'potrero') {
                 active: false,
                 age: 0.0,
                 duration: 0.52,
-                cooldown: (m === 0) ? (2.6 + rand() * 2.8) : (6.8 + rand() * 4.2),
+                cooldown: 60.0,
                 arcRad: 0.16,
                 uStart: new THREE.Vector3(0, 1, 0),
                 uTang: new THREE.Vector3(1, 0, 0),
@@ -56880,7 +56880,7 @@ if (this.cropType === 'potrero') {
                     st.line.visible = false;
                     st.head.visible = false;
                     st.headUniforms.uAlpha.value = 0.0;
-                    st.cooldown = 5.5 + Math.random() * 8.5;
+                    st.cooldown = Math.max(58.0, 60.0 - st.duration);
                     continue;
                 }
 
