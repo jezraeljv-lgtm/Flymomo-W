@@ -43400,7 +43400,7 @@ class AgriTerrain {
                 if (this.wetUniforms.uCloudShadowStrength) this.wetUniforms.uCloudShadowStrength.value = 0.0;
             }
             if (this.birdsGroup) this.birdsGroup.visible = false;
-            if (this.nightMothsPoints) this.nightMothsPoints.visible = true;
+            if (this.shootingStarsGroup) this.shootingStarsGroup.visible = true;
             this._solarInitDone = true;
             return { isNight: true, phase: 'night', goldenMix: 0.0, envMode: 'night' };
         }
@@ -43518,7 +43518,7 @@ class AgriTerrain {
         }
 
         if (this.birdsGroup) this.birdsGroup.visible = true;
-        if (this.nightMothsPoints) this.nightMothsPoints.visible = false;
+        if (this.shootingStarsGroup) this.shootingStarsGroup.visible = false;
         this._solarInitDone = true;
 
         const envMode = (twilightAmt > 0.48) ? 'twilight' : ((goldenAmt > 0.42) ? 'golden' : 'day');
@@ -43652,7 +43652,7 @@ class AgriTerrain {
             if (this.wetUniforms.uGoldenMix) this.wetUniforms.uGoldenMix.value = this.isNight ? 0.0 : (this.currentGoldenMix || 0.0);
         }
         if (this.birdsGroup) this.birdsGroup.visible = !this.isNight;
-        if (this.nightMothsPoints) this.nightMothsPoints.visible = !!this.isNight;
+        if (this.shootingStarsGroup) this.shootingStarsGroup.visible = !!this.isNight;
         // Actualizar orientación y luces de la camioneta según modo Día/Noche
         this.updateTruckNightMode(this.isNight);
 
@@ -56737,36 +56737,132 @@ if (this.cropType === 'potrero') {
         this.birdsGroup.visible = !this.isNight;
         this.scene.add(this.birdsGroup);
 
-        // 4. POLILLAS E INSECTOS NOCTURNOS ATRAIDOS A LOS FAROS (solo en modo noche)
-        const mothCount = 32;
-        const mPos = new Float32Array(mothCount * 3);
-        const mGeo = new THREE.BufferGeometry();
-        mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
-        const mMat = new THREE.PointsMaterial({
-            color: 0xfff2c6,
-            size: 0.042,
-            transparent: true,
-            opacity: 0.62,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending
-        });
-        this.nightMothsPoints = new THREE.Points(mGeo, mMat);
-        this.nightMothsPoints.name = 'Night_Light_Moths';
-        this.nightMothsPoints.frustumCulled = false;
-        this.nightMothsPoints.visible = !!this.isNight;
-        this.scene.add(this.nightMothsPoints);
+        // 4. ESTRELLAS FUGACES PEQUENAS Y REPENTINAS EN EL CIELO NOCTURNO (solo en modo noche)
+        this.shootingStarsGroup = new THREE.Group();
+        this.shootingStarsGroup.name = 'Night_Shooting_Stars';
+        this.shootingStarsGroup.visible = !!this.isNight;
+        this.scene.add(this.shootingStarsGroup);
 
-        this._mothsMeta = [];
-        for (let m = 0; m < mothCount; m++) {
-            this._mothsMeta.push({
-                anchor: (m < 16) ? 'truck' : 'drone',
-                r: 0.45 + rand() * 1.9,
-                yOff: (rand() - 0.5) * 1.1,
-                ph1: rand() * Math.PI * 2,
-                ph2: rand() * Math.PI * 2,
-                spd: 1.6 + rand() * 2.4
+        const dprStar = (typeof window !== 'undefined' && window.devicePixelRatio) ? Math.min(window.devicePixelRatio, 2.0) : 1.0;
+        const meteorSlots = 2;
+        const tailSegs = 14;
+        this._shootingStars = [];
+        for (let m = 0; m < meteorSlots; m++) {
+            const linePos = new Float32Array(tailSegs * 3);
+            const lineCol = new Float32Array(tailSegs * 3);
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+            lineGeo.setAttribute('color', new THREE.BufferAttribute(lineCol, 3));
+            const lineMat = new THREE.LineBasicMaterial({
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.92,
+                depthWrite: false,
+                fog: false,
+                blending: THREE.AdditiveBlending
+            });
+            const lineMesh = new THREE.Line(lineGeo, lineMat);
+            lineMesh.frustumCulled = false;
+            lineMesh.renderOrder = -3;
+            lineMesh.visible = false;
+            this.shootingStarsGroup.add(lineMesh);
+
+            const headPos = new Float32Array(3);
+            const headGeo = new THREE.BufferGeometry();
+            headGeo.setAttribute('position', new THREE.BufferAttribute(headPos, 3));
+            const headUniforms = {
+                uAlpha: { value: 0.0 },
+                uColor: { value: new THREE.Color(0xeef6ff) },
+                uSize: { value: 4.8 * dprStar }
+            };
+            const headMat = new THREE.ShaderMaterial({
+                uniforms: headUniforms,
+                transparent: true,
+                depthWrite: false,
+                fog: false,
+                blending: THREE.AdditiveBlending,
+                vertexShader: `
+                    uniform float uSize;
+                    void main() {
+                        gl_PointSize = uSize;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }`,
+                fragmentShader: `
+                    uniform float uAlpha;
+                    uniform vec3 uColor;
+                    void main() {
+                        if (uAlpha <= 0.005) discard;
+                        vec2 uv = gl_PointCoord - vec2(0.5);
+                        float d2 = dot(uv, uv);
+                        if (d2 > 0.25) discard;
+                        float core = exp(-d2 * 28.0);
+                        float halo = exp(-d2 * 8.0) * 0.45;
+                        float a = (core + halo) * uAlpha;
+                        gl_FragColor = vec4(uColor * a, clamp(a, 0.0, 1.0));
+                    }`
+            });
+            const headPoint = new THREE.Points(headGeo, headMat);
+            headPoint.frustumCulled = false;
+            headPoint.renderOrder = -3;
+            headPoint.visible = false;
+            this.shootingStarsGroup.add(headPoint);
+
+            this._shootingStars.push({
+                line: lineMesh,
+                head: headPoint,
+                headUniforms,
+                segs: tailSegs,
+                active: false,
+                age: 0.0,
+                duration: 0.52,
+                cooldown: (m === 0) ? (2.6 + rand() * 2.8) : (6.8 + rand() * 4.2),
+                arcRad: 0.16,
+                uStart: new THREE.Vector3(0, 1, 0),
+                uTang: new THREE.Vector3(1, 0, 0),
+                tint: new THREE.Color(0xeef6ff)
             });
         }
+    }
+
+    /**
+     * Lanza una estrella fugaz pequena y repentina en la boveda nocturna.
+     */
+    triggerShootingStar(slotIdx = 0, customAzDeg = null, customElDeg = null) {
+        if (!this._shootingStars || this._shootingStars.length === 0) return;
+        const st = this._shootingStars[slotIdx % this._shootingStars.length];
+        const az = (customAzDeg !== null && customAzDeg !== undefined)
+            ? THREE.MathUtils.degToRad(customAzDeg)
+            : (Math.random() * Math.PI * 2.0);
+        const el = (customElDeg !== null && customElDeg !== undefined)
+            ? THREE.MathUtils.degToRad(customElDeg)
+            : THREE.MathUtils.degToRad(20.0 + Math.random() * 42.0);
+
+        const cosEl = Math.cos(el);
+        st.uStart.set(Math.sin(az) * cosEl, Math.sin(el), -Math.cos(az) * cosEl).normalize();
+
+        // Base tangente local (Este y Arriba en la esfera celeste)
+        const east = new THREE.Vector3(Math.cos(az), 0.0, Math.sin(az)).normalize();
+        const northUp = new THREE.Vector3().crossVectors(east, st.uStart).normalize();
+        if (northUp.y < 0) northUp.negate();
+
+        // Trayectoria diagonal descendente natural (-18 deg a -56 deg) hacia izquierda o derecha
+        const sideSign = (Math.random() < 0.5) ? 1.0 : -1.0;
+        const downAngle = THREE.MathUtils.degToRad(18.0 + Math.random() * 38.0);
+        st.uTang.copy(east).multiplyScalar(sideSign * Math.cos(downAngle))
+            .addScaledVector(northUp, -Math.sin(downAngle))
+            .normalize();
+
+        st.arcRad = THREE.MathUtils.degToRad(6.5 + Math.random() * 6.0);
+        st.duration = 0.40 + Math.random() * 0.34;
+        st.age = 0.0;
+        st.active = true;
+
+        // Tinte sutil de meteoro (blanco frio estelar o ligero azul-hielo / blanco calido)
+        const pick = Math.random();
+        if (pick < 0.55) st.tint.setRGB(0.95, 0.98, 1.00);
+        else if (pick < 0.85) st.tint.setRGB(0.84, 0.94, 1.00);
+        else st.tint.setRGB(1.00, 0.96, 0.88);
+        st.headUniforms.uColor.value.copy(st.tint);
     }
 
     updateLivingEnvironmentDetails(dt) {
@@ -56795,33 +56891,75 @@ if (this.cropType === 'potrero') {
             }
         }
 
-        // Polillas diminutas cerca de los faros de noche
-        if (this.nightMothsPoints && this.nightMothsPoints.visible && this._mothsMeta) {
-            const pa = this.nightMothsPoints.geometry.attributes.position.array;
-            const appRef = (typeof window !== 'undefined' && window.app) ? window.app : null;
-            const dObj = (appRef && appRef.drone) ? appRef.drone : null;
-            const droneLit = !!(dObj && dObj.headlightEnabled && dObj.position);
-            let dFwdX = 0, dFwdZ = 1;
-            if (droneLit) {
-                const yaw = dObj.yawAngle || 0;
-                dFwdX = Math.sin(yaw);
-                dFwdZ = Math.cos(yaw);
-            }
-            for (let i = 0; i < this._mothsMeta.length; i++) {
-                const mm = this._mothsMeta[i];
-                const i3 = i * 3;
-                let ax = -15.2, ay = 1.45, az = 0.0;
-                if (mm.anchor === 'drone' && droneLit) {
-                    ax = dObj.position.x + dFwdX * 3.4;
-                    ay = Math.max(0.6, dObj.position.y - 0.35);
-                    az = dObj.position.z + dFwdZ * 3.4;
+        // Estrellas fugaces pequenas y repentinas en modo noche
+        if (this.shootingStarsGroup && this.shootingStarsGroup.visible && this._shootingStars) {
+            const R_METEOR = 428.0;
+            for (let i = 0; i < this._shootingStars.length; i++) {
+                const st = this._shootingStars[i];
+                if (!st.active) {
+                    st.cooldown -= safeDt;
+                    if (st.cooldown <= 0.0) {
+                        this.triggerShootingStar(i);
+                    }
+                    continue;
                 }
-                const ang = t * mm.spd + mm.ph1;
-                pa[i3 + 0] = ax + Math.cos(ang) * mm.r + Math.sin(t * 3.9 + mm.ph2) * 0.25;
-                pa[i3 + 1] = Math.max(0.25, ay + mm.yOff + Math.sin(t * 2.8 + mm.ph1) * 0.32);
-                pa[i3 + 2] = az + Math.sin(ang * 1.13) * mm.r + Math.cos(t * 3.4 + mm.ph2) * 0.25;
+
+                st.age += safeDt;
+                const prog = st.age / st.duration;
+                if (prog >= 1.0) {
+                    st.active = false;
+                    st.line.visible = false;
+                    st.head.visible = false;
+                    st.headUniforms.uAlpha.value = 0.0;
+                    st.cooldown = 5.5 + Math.random() * 8.5;
+                    continue;
+                }
+
+                // Destello rapido al aparecer y desvanecimiento limpio al final
+                const fadeIn = Math.min(1.0, prog / 0.16);
+                const fadeOut = Math.max(0.0, 1.0 - Math.max(0.0, (prog - 0.58) / 0.42));
+                const env = fadeIn * fadeOut;
+
+                const headAng = prog * st.arcRad;
+                const tailSpan = st.arcRad * (0.26 + 0.18 * Math.sin(prog * Math.PI));
+                const tailAng = Math.max(0.0, headAng - tailSpan);
+
+                const lPos = st.line.geometry.attributes.position.array;
+                const lCol = st.line.geometry.attributes.color.array;
+                const segs = st.segs;
+                const tr = st.tint.r, tg = st.tint.g, tb = st.tint.b;
+
+                for (let s = 0; s < segs; s++) {
+                    const f = s / (segs - 1); // 0 = cola, 1 = punta
+                    const ang = tailAng + (headAng - tailAng) * f;
+                    const ca = Math.cos(ang), sa = Math.sin(ang);
+                    const px = (st.uStart.x * ca + st.uTang.x * sa) * R_METEOR;
+                    const py = (st.uStart.y * ca + st.uTang.y * sa) * R_METEOR;
+                    const pz = (st.uStart.z * ca + st.uTang.z * sa) * R_METEOR;
+                    const i3 = s * 3;
+                    lPos[i3 + 0] = px;
+                    lPos[i3 + 1] = py;
+                    lPos[i3 + 2] = pz;
+
+                    const w = Math.pow(f, 2.35) * env;
+                    lCol[i3 + 0] = tr * w;
+                    lCol[i3 + 1] = tg * w;
+                    lCol[i3 + 2] = tb * w;
+                }
+                st.line.geometry.attributes.position.needsUpdate = true;
+                st.line.geometry.attributes.color.needsUpdate = true;
+                st.line.visible = true;
+
+                // Punta luminosa diminuta al frente del trazo
+                const hPos = st.head.geometry.attributes.position.array;
+                const lastI3 = (segs - 1) * 3;
+                hPos[0] = lPos[lastI3 + 0];
+                hPos[1] = lPos[lastI3 + 1];
+                hPos[2] = lPos[lastI3 + 2];
+                st.head.geometry.attributes.position.needsUpdate = true;
+                st.headUniforms.uAlpha.value = env * 0.95;
+                st.head.visible = true;
             }
-            this.nightMothsPoints.geometry.attributes.position.needsUpdate = true;
         }
     }
 
