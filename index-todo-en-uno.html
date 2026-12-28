@@ -41741,6 +41741,7 @@ class AgriTerrain {
         this.m3mMaskCtx.fillStyle = '#000000';
         this.m3mMaskCtx.fillRect(0, 0, 256, 256);
         this.m3mMaskTexture = new THREE.CanvasTexture(this.m3mMaskCanvas);
+        this.m3mMaskTexture.flipY = false;
         this.m3mMaskTexture.minFilter = THREE.LinearFilter;
         this.m3mMaskTexture.magFilter = THREE.LinearFilter;
         this.m3mMaskTexture.wrapS = THREE.ClampToEdgeWrapping;
@@ -41780,7 +41781,7 @@ class AgriTerrain {
             const pl = Math.max(4.0, (lScan / this.fieldLength) * 256.0);
             ctx.save();
             ctx.translate(u, v);
-            ctx.rotate(-yawRad);
+            ctx.rotate(yawRad);
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(-pw * 0.5, -pl * 0.5, pw, pl);
             ctx.restore();
@@ -71900,6 +71901,12 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
         const inMission = !!(this.drone && this.drone.flightMode === 'mission');
         const rthActive = !!(this.drone && this.drone.rthState && this.drone.rthState !== 'idle');
 
+        // Si despega en un nuevo vuelo despues de haber reconstruido uno previo, limpiar marcadores anteriores automaticamente
+        if (!this._m3mWasFlying && isFlying && st.reconstructed) {
+            this.closeM3MResultDock();
+            this.clearM3MPhotoMarkers();
+        }
+
         // 1. Giro fisico del cabezal de la camara: -90 grados (hacia abajo, +PI/2 alrededor de +X) al escanear/mapear
         const shouldPointNadir = isFlying && !rthActive && (isScanningNow || inMission);
         const targetGimbalPitch = shouldPointNadir ? (Math.PI * 0.5) : 0.0;
@@ -71985,9 +71992,35 @@ this.controls.keys = {}; // Bloquea paneo para que el dron SIEMPRE sea el centro
             st.processing = false;
             st.reconstructed = true;
             if (card) card.classList.remove('visible');
-            // Si fue una mision completa sobre una parcela, asegurar cobertura limpia sin bordes dentados en la parcela
-            if (nPhotos >= 12 && this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
-                this.terrain.fillM3MParcelMask(st.plotId || 'norte');
+
+            // Determinar exactamente en que lado/zona se tomaron las fotos reales para que el resultado 3D coincida 1:1
+            let nNorte = 0, nSur = 0;
+            for (const ph of st.photos) {
+                if (ph.z > 4.0) nNorte++;
+                else if (ph.z < -4.0) nSur++;
+            }
+            const isCustomPoly = !!(this.missionPlanner && this.missionPlanner.customMappedMission);
+            if (!instant && st.photos.length > 0) {
+                if (!isCustomPoly && nNorte >= 12 && nSur === 0) {
+                    st.plotId = 'norte';
+                    if (this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
+                        this.terrain.fillM3MParcelMask('norte');
+                    }
+                } else if (!isCustomPoly && nSur >= 12 && nNorte === 0) {
+                    st.plotId = 'sur';
+                    if (this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
+                        this.terrain.fillM3MParcelMask('sur');
+                    }
+                } else if (!isCustomPoly && nNorte >= 10 && nSur >= 10) {
+                    st.plotId = 'both';
+                    if (this.terrain && typeof this.terrain.fillM3MParcelMask === 'function') {
+                        this.terrain.fillM3MParcelMask('both');
+                    }
+                } else {
+                    // Mapeo 2D personalizado o vuelo manual parcial: conservar unicamente las huellas exactas donde tomo fotos
+                    st.plotId = (nSur > nNorte) ? 'sur' : ((nNorte > 0 && nSur > 0) ? 'both' : 'norte');
+                    st.isCustomFootprint = true;
+                }
             }
             this.computeM3MElevationBounds(st.plotId || 'norte');
             this.openM3MResultDock(1);
