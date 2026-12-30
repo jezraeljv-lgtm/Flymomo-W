@@ -41589,11 +41589,12 @@ class AgriTerrain {
         // Balizas solares del helipuerto y manga de viento en modo noche/tarde
 
         if (this.padBeaconMat) {
-
-            this.padBeaconMat.emissive.setHex(this.isNight ? 0x00ffaa : 0x000000);
-
-            this.padBeaconMat.emissiveIntensity = this.isNight ? 2.0 : 0.0;
-
+            this.padBeaconMat.emissive.setHex(0xf4f8ff);
+            this.padBeaconMat.emissiveIntensity = this.isNight ? 1.35 : 0.22;
+        }
+        if (this.padMarkingMat) {
+            this.padMarkingMat.emissive.setHex(0xf4f8ff);
+            this.padMarkingMat.emissiveIntensity = this.isNight ? 0.92 : 0.34;
         }
 
         if (this.windSockBeaconMat) {
@@ -48122,246 +48123,374 @@ if (this.cropType === 'potrero') {
      */
 
     createLandingPad() {
-
         const padGroup = new THREE.Group();
-
+        padGroup.name = 'DTS_Concrete_Helipad_GrayWhite';
         padGroup.position.set(0, 0.012, 0);
 
-
-
-        // Base circular de concreto (altura superior 0.024m < heatmap 0.035m para no cortar el agua)
-
-        const baseGeo = new THREE.CylinderGeometry(2.5, 2.6, 0.024, 48);
-
+        // Base circular de concreto gris arquitectonico (altura superior 0.024m < heatmap 0.035m para no cortar el agua)
+        const baseGeo = new THREE.CylinderGeometry(2.54, 2.60, 0.024, 64);
         const baseMat = new THREE.MeshStandardMaterial({
-
-            color: 0x3a3f44,
-
-            roughness: 0.8,
-
-            metalness: 0.2
-
+            color: 0x7d807b,
+            roughness: 0.92,
+            metalness: 0.04
         });
-
         if (typeof this.setupWetShader === 'function') {
-
-            this.setupWetShader(baseMat, 0.65, 0.85);
-
+            this.setupWetShader(baseMat, 0.68, 0.85);
         }
-
         const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-
         baseMesh.receiveShadow = true;
-
         padGroup.add(baseMesh);
 
+        // Generador determinista para textura PBR de losas de concreto + marcas blancas iluminadas (1024x1024)
+        const S = 1024;
+        const C = S * 0.5;
+        const R_OUT = 502;
+        const R_CURB_IN = 476;
 
+        const diffCanvas = document.createElement('canvas');
+        diffCanvas.width = S;
+        diffCanvas.height = S;
+        const ctx = diffCanvas.getContext('2d');
 
-        // Textura con la 'H' y círculos de seguridad
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = S;
+        bumpCanvas.height = S;
+        const bCtx = bumpCanvas.getContext('2d');
 
-        const canvas = document.createElement('canvas');
+        const emisCanvas = document.createElement('canvas');
+        emisCanvas.width = S;
+        emisCanvas.height = S;
+        const eCtx = emisCanvas.getContext('2d');
+        eCtx.fillStyle = '#000000';
+        eCtx.fillRect(0, 0, S, S);
 
-        canvas.width = 512;
+        let seed = 918273;
+        const prng = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296.0;
+        };
 
-        canvas.height = 512;
+        // 1. Base de concreto gris con grano mineral, nubes tonales de fraguado y mapa de relieve
+        const diffImg = ctx.createImageData(S, S);
+        const bumpImg = bCtx.createImageData(S, S);
+        const dData = diffImg.data;
+        const bData = bumpImg.data;
 
-        const ctx = canvas.getContext('2d');
+        for (let y = 0; y < S; y++) {
+            const dy = y - C;
+            for (let x = 0; x < S; x++) {
+                const dx = x - C;
+                const r = Math.hypot(dx, dy);
+                const idx = (y * S + x) * 4;
+                if (r > R_OUT + 1.5) {
+                    dData[idx + 3] = 0;
+                    bData[idx] = bData[idx + 1] = bData[idx + 2] = 128;
+                    bData[idx + 3] = 255;
+                    continue;
+                }
 
+                // Variacion suave macro + micro agregado mineral de concreto gris neutro
+                const cloud1 = Math.sin(x * 0.017 + Math.cos(y * 0.015) * 1.4) * Math.cos(y * 0.019 - Math.sin(x * 0.013));
+                const cloud2 = Math.sin((x + y) * 0.043) * Math.cos((x - y) * 0.039);
+                const grain = (prng() - 0.5) * 15.0 + (prng() - 0.5) * 7.0;
 
+                // Bordillo perimetral ligeramente mas claro y biselado
+                const isCurb = (r >= R_CURB_IN);
+                let baseGray = isCurb ? 150.0 : 143.0;
+                baseGray += cloud1 * 8.5 + cloud2 * 4.5 + grain;
 
-        // Borde circular amarillo/negro
+                // Sombreado sutil en el bisel exterior del bordillo
+                if (r > R_OUT - 7.0) {
+                    baseGray -= ((r - (R_OUT - 7.0)) / 7.0) * 26.0;
+                }
 
-        ctx.strokeStyle = '#f5b000';
+                const gVal = Math.max(82, Math.min(205, Math.round(baseGray)));
+                // Matiz gris concreto natural muy ligeramente calido (como en Imagen 1)
+                dData[idx + 0] = Math.min(255, gVal + 2);
+                dData[idx + 1] = Math.min(255, gVal + 2);
+                dData[idx + 2] = Math.max(0, gVal - 2);
+                dData[idx + 3] = (r > R_OUT) ? Math.round(Math.max(0, (R_OUT + 1.5 - r) / 1.5) * 255) : 255;
 
-        ctx.lineWidth = 20;
+                const bumpV = Math.max(40, Math.min(220, Math.round(132 + grain * 2.1 + cloud2 * 6.0)));
+                bData[idx] = bData[idx + 1] = bData[idx + 2] = bumpV;
+                bData[idx + 3] = 255;
+            }
+        }
+        ctx.putImageData(diffImg, 0, 0);
+        bCtx.putImageData(bumpImg, 0, 0);
 
+        // Recortar todo el dibujo subsiguiente al disco del helipuerto
+        ctx.save();
         ctx.beginPath();
+        ctx.arc(C, C, R_OUT, 0, Math.PI * 2);
+        ctx.clip();
 
-        ctx.arc(256, 256, 230, 0, Math.PI * 2);
+        // 2. Manchas sutiles de intemperie y marcas circulares tenues de patines/neumaticos en zona central
+        for (let s = 0; s < 26; s++) {
+            const ang = prng() * Math.PI * 2;
+            const rad = 40 + prng() * (R_CURB_IN - 70);
+            const sx = C + Math.cos(ang) * rad;
+            const sy = C + Math.sin(ang) * rad;
+            const sr = 6 + prng() * 20;
+            const grd = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr);
+            const alpha = 0.04 + prng() * 0.07;
+            grd.addColorStop(0, `rgba(48, 50, 47, ${alpha.toFixed(3)})`);
+            grd.addColorStop(1, 'rgba(48, 50, 47, 0)');
+            ctx.fillStyle = grd;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(60, 62, 58, 0.10)';
+        for (let a = 0; a < 5; a++) {
+            ctx.lineWidth = 4 + (a % 3) * 3;
+            ctx.beginPath();
+            const startA = 0.3 + a * 1.25;
+            ctx.arc(C + (a - 2) * 5, C + (1 - (a % 3)) * 5, 148 + a * 14, startA, startA + 1.35);
+            ctx.stroke();
+        }
 
+        // 3. Cuadricula 4x4 de juntas de dilatacion de losas de concreto (solo dentro del anillo del bordillo)
+        const joints = [C - 238, C, C + 238];
+        const drawGroove = (x0, y0, x1, y1, wDark = 2.6) => {
+            ctx.strokeStyle = 'rgba(222, 225, 218, 0.28)';
+            ctx.lineWidth = wDark + 1.6;
+            ctx.beginPath(); ctx.moveTo(x0 + 1.2, y0 + 1.2); ctx.lineTo(x1 + 1.2, y1 + 1.2); ctx.stroke();
 
+            ctx.strokeStyle = 'rgba(42, 44, 41, 0.72)';
+            ctx.lineWidth = wDark;
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 
-        ctx.strokeStyle = '#00ffcc';
-
-        ctx.lineWidth = 8;
-
-        ctx.beginPath();
-
-        ctx.arc(256, 256, 170, 0, Math.PI * 2);
-
-        ctx.stroke();
-
-
-
-        // Letra H
-
-        ctx.fillStyle = '#ffffff';
-
-        ctx.font = 'bold 210px Arial';
-
-        ctx.textAlign = 'center';
-
-        ctx.textBaseline = 'middle';
-
-        ctx.fillText('H', 256, 256);
-
-
-
-        // Texto perimetral arqueado "Drone Technology Solutions"
+            bCtx.strokeStyle = 'rgb(42, 42, 42)';
+            bCtx.lineWidth = wDark + 1.2;
+            bCtx.beginPath(); bCtx.moveTo(x0, y0); bCtx.lineTo(x1, y1); bCtx.stroke();
+        };
 
         ctx.save();
+        ctx.beginPath();
+        ctx.arc(C, C, R_CURB_IN, 0, Math.PI * 2);
+        ctx.clip();
+        bCtx.save();
+        bCtx.beginPath();
+        bCtx.arc(C, C, R_CURB_IN, 0, Math.PI * 2);
+        bCtx.clip();
 
-        ctx.translate(256, 256);
-
-        ctx.fillStyle = '#f5b000';
-
-        ctx.font = 'bold 22px Arial';
-
-        ctx.textAlign = 'center';
-
-        ctx.textBaseline = 'middle';
-
-
-
-        const padText = 'Drone Technology Solutions';
-
-        const arcRadius = 198;
-
-        
-
-        // Medir ancho de cada caracter con espaciado natural
-
-        const charWidths = [];
-
-        let totalArcLen = 0;
-
-        for (let i = 0; i < padText.length; i++) {
-
-            const ch = padText[i];
-
-            const extra = (ch === ' ') ? 7.0 : 3.0;
-
-            const w = ctx.measureText(ch).width + extra;
-
-            charWidths.push(w);
-
-            totalArcLen += w;
-
+        for (const j of joints) {
+            drawGroove(j, C - R_CURB_IN, j, C + R_CURB_IN, 2.5);
+            drawGroove(C - R_CURB_IN, j, C + R_CURB_IN, j, 2.5);
         }
 
-
-
-        const totalAngle = totalArcLen / arcRadius;
-
-        let currentAngle = -totalAngle / 2;
-
-
-
-        for (let i = 0; i < padText.length; i++) {
-
-            const charAngle = charWidths[i] / arcRadius;
-
-            const midAngle = currentAngle + charAngle / 2;
-
-
-
-            ctx.save();
-
-            const cx = arcRadius * Math.sin(midAngle);
-
-            const cy = arcRadius * Math.cos(midAngle);
-
-            ctx.translate(cx, cy);
-
-            ctx.rotate(-midAngle);
-
-            ctx.fillText(padText[i], 0, 0);
-
-            ctx.restore();
-
-
-
-            currentAngle += charAngle;
-
-        }
+        // Microfisuras organicas finas en algunas losas (fiel a Imagen 1)
+        const drawCrack = (sx, sy, dirRad, segs, stepLen) => {
+            ctx.strokeStyle = 'rgba(52, 54, 50, 0.36)';
+            ctx.lineWidth = 1.15;
+            bCtx.strokeStyle = 'rgb(72, 72, 72)';
+            bCtx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(sx, sy);
+            bCtx.beginPath(); bCtx.moveTo(sx, sy);
+            let cxp = sx, cyp = sy, ang = dirRad;
+            for (let k = 0; k < segs; k++) {
+                ang += (prng() - 0.5) * 0.62;
+                cxp += Math.cos(ang) * stepLen;
+                cyp += Math.sin(ang) * stepLen;
+                ctx.lineTo(cxp, cyp);
+                bCtx.lineTo(cxp, cyp);
+            }
+            ctx.stroke();
+            bCtx.stroke();
+        };
+        drawCrack(320, 210, 0.75, 14, 11);
+        drawCrack(685, 295, 2.25, 12, 10);
+        drawCrack(255, 640, -0.55, 15, 11);
+        drawCrack(720, 705, -2.35, 13, 10);
+        drawCrack(470, 385, 1.35, 10, 9);
 
         ctx.restore();
+        bCtx.restore();
 
+        // 4. Junta circular del bordillo exterior + divisiones radiales de bloques prefabricados
+        ctx.strokeStyle = 'rgba(38, 40, 37, 0.78)';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.arc(C, C, R_CURB_IN, 0, Math.PI * 2); ctx.stroke();
 
+        bCtx.strokeStyle = 'rgb(36, 36, 36)';
+        bCtx.lineWidth = 3.6;
+        bCtx.beginPath(); bCtx.arc(C, C, R_CURB_IN, 0, Math.PI * 2); bCtx.stroke();
 
-        const padTexture = new THREE.CanvasTexture(canvas);
-        padTexture.encoding = THREE.sRGBEncoding;
-
-        const circleGeo = new THREE.CircleGeometry(2.45, 48);
-
-        circleGeo.rotateX(-Math.PI / 2);
-
-        const circleMat = new THREE.MeshBasicMaterial({
-
-            map: padTexture,
-
-            transparent: true,
-
-            depthWrite: false,
-
-            alphaTest: 0.04
-
-        });
-
-        const markMesh = new THREE.Mesh(circleGeo, circleMat);
-
-        markMesh.position.y = 0.026; // Mundo Y = 0.038m (> heatmap 0.035m) sin escritura de profundidad para no cortar el agua
-
-        markMesh.renderOrder = 2;
-
-        padGroup.add(markMesh);
-
-
-
-        // Balizas solares LED perimetrales del helipuerto (visibles en modo noche/tarde)
-
-        this.padBeaconGroup = new THREE.Group();
-
-        const beaconGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.05, 12);
-
-        this.padBeaconMat = new THREE.MeshStandardMaterial({
-
-            color: 0x00ff88,
-
-            emissive: this.isNight ? 0x00ffaa : 0x000000,
-
-            emissiveIntensity: this.isNight ? 2.0 : 0.0,
-
-            roughness: 0.3
-
-        });
-
-        const beaconCount = 8;
-
-        for (let i = 0; i < beaconCount; i++) {
-
-            const angle = (i / beaconCount) * Math.PI * 2;
-
-            const bx = Math.cos(angle) * 2.52;
-
-            const bz = Math.sin(angle) * 2.52;
-
-            const beaconMesh = new THREE.Mesh(beaconGeo, this.padBeaconMat);
-
-            beaconMesh.position.set(bx, 0.025, bz);
-
-            this.padBeaconGroup.add(beaconMesh);
-
+        const curbSegs = 24;
+        for (let i = 0; i < curbSegs; i++) {
+            const a = (i / curbSegs) * Math.PI * 2;
+            const x0 = C + Math.cos(a) * R_CURB_IN;
+            const y0 = C + Math.sin(a) * R_CURB_IN;
+            const x1 = C + Math.cos(a) * R_OUT;
+            const y1 = C + Math.sin(a) * R_OUT;
+            drawGroove(x0, y0, x1, y1, 2.0);
         }
 
+        // 5. Pintura blanca arquitectonica + mapa emisivo de iluminacion suave
+        //    - Anillo circular blanco exterior
+        //    - Letra 'H' central mas gruesa y solida
+        //    - Flecha / chevron direccional blanco a la izquierda de la 'H'
+        //    - Leyenda curva blanca 'DRONE TECHNOLOGY SOLUTIONS' en el arco inferior interno
+        const paintMarkings = (targetCtx, isEmissive) => {
+            targetCtx.save();
+            const whiteFill = isEmissive ? '#ffffff' : 'rgba(248, 250, 252, 0.94)';
+            const whiteStroke = isEmissive ? '#ffffff' : 'rgba(248, 250, 252, 0.94)';
+            if (isEmissive) {
+                targetCtx.shadowColor = 'rgba(235, 246, 255, 0.95)';
+                targetCtx.shadowBlur = 18;
+            }
+
+            // A. Anillo circular blanco exterior
+            targetCtx.strokeStyle = whiteStroke;
+            targetCtx.lineWidth = 34;
+            targetCtx.beginPath();
+            targetCtx.arc(C, C, 398, 0, Math.PI * 2);
+            targetCtx.stroke();
+
+            // B. Letra 'H' central reforzada (mas gruesa que el estandar para maxima lectura aerea)
+            targetCtx.fillStyle = whiteFill;
+            const hCenterY = C - 6;
+            const hHalfH = 148;    // Altura total = 296 px
+            const hHalfW = 100;    // Ancho total = 200 px
+            const legW = 50;       // Pilares verticales gruesos (50 px)
+            const barH = 46;       // Travesaño central grueso (46 px)
+
+            // Pilar izquierdo
+            targetCtx.fillRect(C - hHalfW, hCenterY - hHalfH, legW, hHalfH * 2);
+            // Pilar derecho
+            targetCtx.fillRect(C + hHalfW - legW, hCenterY - hHalfH, legW, hHalfH * 2);
+            // Travesaño central
+            targetCtx.fillRect(C - hHalfW + legW - 2, hCenterY - barH * 0.5, (hHalfW - legW) * 2 + 4, barH);
+
+            // C. Flecha / chevron blanco con muesca inferior a la izquierda de la 'H' (inspiracion Imagen 1)
+            const arrowCx = C - 178;
+            const arrowTopY = hCenterY - 86;
+            const arrowBotY = hCenterY + 18;
+            const arrowNotchY = hCenterY - 6;
+            const arrowHalfW = 41;
+            targetCtx.beginPath();
+            targetCtx.moveTo(arrowCx, arrowTopY);
+            targetCtx.lineTo(arrowCx + arrowHalfW, arrowBotY);
+            targetCtx.lineTo(arrowCx, arrowNotchY);
+            targetCtx.lineTo(arrowCx - arrowHalfW, arrowBotY);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            // D. Texto curvo inferior en mayusculas blancas 'DRONE TECHNOLOGY SOLUTIONS'
+            targetCtx.translate(C, C);
+            targetCtx.fillStyle = whiteFill;
+            targetCtx.font = '800 32px "Inter", "Segoe UI", Arial, sans-serif';
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+
+            const padText = 'DRONE TECHNOLOGY SOLUTIONS';
+            const arcRadius = 342;
+            const charWidths = [];
+            let totalArcLen = 0;
+            for (let i = 0; i < padText.length; i++) {
+                const ch = padText[i];
+                const extra = (ch === ' ') ? 10.5 : 4.2;
+                const w = targetCtx.measureText(ch).width + extra;
+                charWidths.push(w);
+                totalArcLen += w;
+            }
+
+            const totalAngle = totalArcLen / arcRadius;
+            let currentAngle = -totalAngle * 0.5;
+            for (let i = 0; i < padText.length; i++) {
+                const charAngle = charWidths[i] / arcRadius;
+                const midAngle = currentAngle + charAngle * 0.5;
+                targetCtx.save();
+                const cx = arcRadius * Math.sin(midAngle);
+                const cy = arcRadius * Math.cos(midAngle);
+                targetCtx.translate(cx, cy);
+                targetCtx.rotate(-midAngle);
+                targetCtx.fillText(padText[i], 0, 0);
+                targetCtx.restore();
+                currentAngle += charAngle;
+            }
+
+            targetCtx.restore();
+        };
+
+        paintMarkings(ctx, false);
+        paintMarkings(eCtx, true);
+
+        // Reaplicar muy sutilmente las juntas de dilatacion sobre la pintura blanca (efecto pintura real sobre losa)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(C, C, R_CURB_IN, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(58, 60, 56, 0.32)';
+        ctx.lineWidth = 1.8;
+        for (const j of joints) {
+            ctx.beginPath(); ctx.moveTo(j, C - R_CURB_IN); ctx.lineTo(j, C + R_CURB_IN); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(C - R_CURB_IN, j); ctx.lineTo(C + R_CURB_IN, j); ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.restore(); // fin clip disco exterior
+
+        const padTexture = new THREE.CanvasTexture(diffCanvas);
+        padTexture.encoding = THREE.sRGBEncoding;
+        padTexture.anisotropy = 8;
+        padTexture.userData = { __flymomoShared: true };
+
+        const padBumpTex = new THREE.CanvasTexture(bumpCanvas);
+        padBumpTex.anisotropy = 4;
+        padBumpTex.userData = { __flymomoShared: true };
+
+        const padEmissiveTex = new THREE.CanvasTexture(emisCanvas);
+        padEmissiveTex.encoding = THREE.sRGBEncoding;
+        padEmissiveTex.anisotropy = 4;
+        padEmissiveTex.userData = { __flymomoShared: true };
+
+        const circleGeo = new THREE.CircleGeometry(2.53, 64);
+        circleGeo.rotateX(-Math.PI / 2);
+        this.padMarkingMat = new THREE.MeshStandardMaterial({
+            map: padTexture,
+            bumpMap: padBumpTex,
+            bumpScale: 0.012,
+            emissive: new THREE.Color(0xf4f8ff),
+            emissiveMap: padEmissiveTex,
+            emissiveIntensity: this.isNight ? 0.92 : 0.34,
+            roughness: 0.84,
+            metalness: 0.03,
+            transparent: true,
+            depthWrite: false,
+            alphaTest: 0.05
+        });
+
+        const markMesh = new THREE.Mesh(circleGeo, this.padMarkingMat);
+        markMesh.position.y = 0.026; // Mundo Y = 0.038m (> heatmap 0.035m) sin escritura de profundidad para no cortar el agua
+        markMesh.receiveShadow = true;
+        markMesh.renderOrder = 2;
+        padGroup.add(markMesh);
+
+        // Balizas perimetrales empotradas al ras en tono gris/blanco frio (coherentes con estetica gris y blanco)
+        this.padBeaconGroup = new THREE.Group();
+        const beaconGeo = new THREE.CylinderGeometry(0.036, 0.045, 0.018, 14);
+        this.padBeaconMat = new THREE.MeshStandardMaterial({
+            color: 0xd8dee6,
+            emissive: new THREE.Color(0xf4f8ff),
+            emissiveIntensity: this.isNight ? 1.35 : 0.22,
+            roughness: 0.32,
+            metalness: 0.25
+        });
+        const beaconCount = 8;
+        for (let i = 0; i < beaconCount; i++) {
+            const angle = (i / beaconCount) * Math.PI * 2;
+            const bx = Math.cos(angle) * 2.50;
+            const bz = Math.sin(angle) * 2.50;
+            const beaconMesh = new THREE.Mesh(beaconGeo, this.padBeaconMat);
+            beaconMesh.position.set(bx, 0.020, bz);
+            this.padBeaconGroup.add(beaconMesh);
+        }
         padGroup.add(this.padBeaconGroup);
 
-
-
         this.scene.add(padGroup);
-
     }
 
 
@@ -53811,18 +53940,24 @@ if (this.cropType === 'potrero') {
             const satShift = (rand() - 0.5) * 0.14;
             const lumShift = (rand() - 0.5) * 0.20;
 
+            const obsData = {
+                x: posX,
+                z: posZ,
+                baseY: 0.0,
+                topY: totalHeight,
+                trunkHeight: trunkClearH,
+                canopyBottomY: Math.max(1.05, trunkClearH * 0.72),
+                crownRadius: maxRadialReach,
+                trunkRadius: Math.max(0.24, trunkBaseR * 1.45),
+                side: coord.side,
+                name: `Árbol Perimetral #${idx + 1} (${totalHeight.toFixed(1)}m)`
+            };
             treeSpecs.push({
                 idx, posX, posZ, totalHeight, widthMult, variant, crownGeoType,
                 trunkBaseR, trunkTopR, trunkHeight: trunkClearH, maxBranchReach: maxRadialReach,
                 leanX, leanZ, branches, side: coord.side, hasLeafDetail,
-                hueShift, satShift, lumShift
+                hueShift, satShift, lumShift, obsData
             });
-
-            const obsData = {
-                x: posX, z: posZ, baseY: 0.0, topY: totalHeight,
-                trunkHeight: trunkClearH, crownRadius: maxRadialReach, trunkRadius: trunkBaseR,
-                name: `Árbol Perimetral #${idx + 1} (${totalHeight.toFixed(1)}m)`
-            };
             this.windbreakObstaclesDefault.push(obsData);
             this.treeObstacles.push(obsData);
         });
@@ -53960,8 +54095,25 @@ if (this.cropType === 'potrero') {
             const hKey = Math.sin(px * 0.73 + pz * 0.41 + py * 1.19);
             const vStretch = 0.80 + Math.abs(hKey) * 0.44;
             const wStretch = 0.84 + Math.abs(Math.cos(px * 0.51 - pz * 0.67)) * 0.42;
+            const effSX = sx * wStretch;
+            const effSY = sy * vStretch;
+            const effSZ = sz * (0.85 + Math.abs(Math.sin(pz * 0.91)) * 0.34);
+            // Ajustar envolvente fisica exacta del radar al volumen 3D real deformado de cada copa
+            if (spec && spec.obsData) {
+                const styleHorizMult = (matGroup === 1) ? 1.12 : ((matGroup === 2) ? 1.04 : 0.96);
+                const styleVertMult = (matGroup === 0) ? 1.32 : ((matGroup === 2) ? 1.12 : 0.88);
+                const maxSafeCrownR = (spec.obsData.side === 'east' || spec.obsData.side === 'west')
+                    ? Math.max(2.6, Math.abs(spec.posX) - 52.35)
+                    : Math.max(2.8, Math.abs(spec.posZ) - 108.40);
+                const horizReach = Math.min(maxSafeCrownR, Math.hypot(px - spec.posX, pz - spec.posZ) * 0.82 + Math.max(effSX, effSZ) * styleHorizMult);
+                const lowY = Math.max(0.65, Math.min(1.85, py - effSY * styleVertMult));
+                const highY = py + effSY * styleVertMult;
+                if (horizReach > spec.obsData.crownRadius) spec.obsData.crownRadius = horizReach;
+                if (lowY < spec.obsData.canopyBottomY) spec.obsData.canopyBottomY = lowY;
+                if (highY > spec.obsData.topY) spec.obsData.topY = highY;
+            }
             dummy.position.set(px, py, pz);
-            dummy.scale.set(sx * wStretch, sy * vStretch, sz * (0.85 + Math.abs(Math.sin(pz * 0.91)) * 0.34));
+            dummy.scale.set(effSX, effSY, effSZ);
             dummy.rotation.set(rx + hKey * 0.18, ry + hKey * 1.4, rz + Math.cos(px * 0.37) * 0.16);
             dummy.updateMatrix();
 
@@ -54049,6 +54201,15 @@ if (this.cropType === 'potrero') {
                     dummy.position.set(spec.posX + Math.cos(ca) * cr, cy, spec.posZ + Math.sin(ca) * cr);
                     dummy.rotation.set((rand() - 0.5) * 0.35, ca + rand() * 1.2, (rand() - 0.5) * 0.35);
                     dummy.scale.set(cs, cs * (0.85 + rand() * 0.32), cs);
+                    if (spec.obsData) {
+                        const maxSafeCardR = (spec.obsData.side === 'east' || spec.obsData.side === 'west')
+                            ? Math.max(2.6, Math.abs(spec.posX) - 52.35)
+                            : Math.max(2.8, Math.abs(spec.posZ) - 108.40);
+                        const cardReach = Math.min(maxSafeCardR, cr + cs * 0.85);
+                        const cardLowY = Math.max(0.85, Math.min(1.85, cy - cs * 0.95));
+                        if (cardReach > spec.obsData.crownRadius) spec.obsData.crownRadius = cardReach;
+                        if (cardLowY < spec.obsData.canopyBottomY) spec.obsData.canopyBottomY = cardLowY;
+                    }
                     dummy.updateMatrix();
                     puffColor.setHSL(0.28 + spec.hueShift, 0.20, 0.78 + spec.lumShift * 0.6);
                     leafCardInstMesh.setColorAt(cardIdx, puffColor);
@@ -54090,6 +54251,7 @@ if (this.cropType === 'potrero') {
         this.windbreakGroup.add(folInstMeshC);
         this.windbreakGroup.add(leafCardInstMesh);
 
+        this.windbreakTrees = [this.windbreakGroup];
         this.scene.add(this.windbreakGroup);
     }
 
@@ -56323,22 +56485,44 @@ class OmnidirectionalRadar {
         }
 
         // -------------------------------------------------------------
-        // 2. ÁRBOLES ROMPEVIENTO PERIMETRALES (180 árboles de 8m, 6m y 10m con ramas sobresalientes)
+        // 2. ÁRBOLES ROMPEVIENTO PERIMETRALES (Todos los árboles perimetrales calibrados 1:1 con su volumen 3D)
         // -------------------------------------------------------------
-        if (this.terrain && this.terrain.treeObstacles && this.terrain.treeObstacles.length > 0) {
-            const trees = this.terrain.treeObstacles;
-            const len = trees.length;
+        const perimTrees = (this.terrain && this.terrain.treeObstacles && this.terrain.treeObstacles.length > 0)
+            ? this.terrain.treeObstacles
+            : ((this.terrain && this.terrain.windbreakObstaclesDefault) ? this.terrain.windbreakObstaclesDefault : null);
+        if (perimTrees && perimTrees.length > 0) {
+            const len = perimTrees.length;
+            const maxScanSpan = (this.maxDistance || 15.0) + 6.5;
 
             for (let i = 0; i < len; i++) {
-                const tree = trees[i];
+                const tree = perimTrees[i];
                 const dx = tree.x - radarPos.x;
+                if (Math.abs(dx) > maxScanSpan) continue;
                 const dz = tree.z - radarPos.z;
+                if (Math.abs(dz) > maxScanSpan) continue;
 
-                // Filtrado espacial rápido: si está a más de 16.5m en ejes X o Z, omitir
-                if (Math.abs(dx) > 16.5 || Math.abs(dz) > 16.5) continue;
+                const treeBaseY = tree.baseY || 0.0;
+                const treeTopY = tree.topY || 8.5;
 
-                const dHorizontal = Math.sqrt(dx * dx + dz * dz);
-                const effRadius = (radarPos.y > tree.trunkHeight) ? tree.crownRadius : tree.trunkRadius;
+                // Si el dron vuela claramente por encima de la cuspide del arbol sin descender, no generar freno fantasma
+                if (radarPos.y >= treeTopY + 0.25 && (!this.drone || !this.drone.velocity || this.drone.velocity.y >= -0.2)) {
+                    continue;
+                }
+
+                const dHorizontal = Math.hypot(dx, dz);
+                const crownR = tree.crownRadius || 2.8;
+                const trunkR = tree.trunkRadius || 0.28;
+                const canopyLowY = (tree.canopyBottomY !== undefined)
+                    ? tree.canopyBottomY
+                    : Math.max(1.1, (tree.trunkHeight || 2.2) * 0.65);
+
+                // Transicion continua desde el cuello radicular/tronco hasta el radio real de la copa baja
+                let effRadius = crownR;
+                const relY = radarPos.y - treeBaseY;
+                if (relY < canopyLowY) {
+                    const t = Math.max(0.0, relY / Math.max(0.35, canopyLowY));
+                    effRadius = trunkR + (crownR - trunkR) * Math.pow(t, 1.35);
+                }
 
                 if (dHorizontal - effRadius <= this.maxDistance) {
                     let surfaceX, surfaceZ;
@@ -56352,14 +56536,14 @@ class OmnidirectionalRadar {
                         surfaceZ = tree.z - nz * effRadius;
                     }
 
-                    // Clampear altura al cuerpo vertical del árbol (tronco y copa)
-                    const clampedY = Math.max(tree.baseY, Math.min(tree.topY, radarPos.y));
+                    // Clampear altura al cuerpo vertical real del arbol (tronco y copa)
+                    const clampedY = Math.max(treeBaseY, Math.min(treeTopY, radarPos.y));
                     const pt = new THREE.Vector3(surfaceX, clampedY, surfaceZ);
                     const v = pt.clone().sub(radarPos);
                     const dist = v.length();
 
                     if (dist <= this.maxDistance && !shouldIgnoreDownward(v, dist)) {
-                        recordObstacle(pt, v, dist, tree.name, 'Árbol Rompeviento');
+                        recordObstacle(pt, v, dist, tree.name || 'Árbol Perimetral', 'Árbol Rompeviento');
                     }
                 }
             }
